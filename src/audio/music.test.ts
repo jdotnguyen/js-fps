@@ -31,6 +31,21 @@ import { LAB_B_LOOP } from './scores/labB.ts';
 import { SCORE_RENDERS } from './scores/index.ts';
 import scoresJson from '../data/scores.json' with { type: 'json' };
 
+test('upper deck cues have complete, playable stereo buffers on the same clock', () => {
+  const spec = scoresJson.upperDeck;
+  const score = SCORE_RENDERS.upperDeck!.render(SR, new Rng('score:upperDeck'));
+  const length = Math.round(SR * spec.beat * spec.beatsPerBar * spec.bars);
+  for (const name of spec.layers) assert.equal(score.layers[name]?.left.length, length, name);
+  for (const name of Object.keys(spec.stingers)) assert.ok(score.stingers[name]?.length, name);
+  for (const part of [...Object.values(score.layers), ...Object.values(score.stingers).flat()]) {
+    assert.equal(part.left.length, part.right.length);
+    for (const ch of [part.left, part.right]) {
+      const { peak, rms } = stats(ch);
+      assert.ok(ch.every(Number.isFinite) && peak <= 1 && rms > 0);
+    }
+  }
+});
+
 const labB = SCORE_RENDERS['labB']!.render(SR, new Rng('score:labB'));
 
 test('labB: every layer in scores.json is rendered, 20.8 s long, finite and audible', () => {

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { at, pipe, rounded } from './geom.ts';
+import { at, MergeBuilder, pipe, rounded } from './geom.ts';
 import { resolvePalette } from './palettes.ts';
 import { PieceBuilder, boolParam, numParam, type PieceDef, type Vec3 } from './types.ts';
 import { addCageLamp, canvasTexture, glow, mul, std } from './upperIndustryShared.ts';
+import { bindSteam, STEAM_RADIUS, steam } from './upperSteam.ts';
 
 // Upper Deck service works, G1–G3. Frames and instruments face local +Z.
 const quarter = Math.PI / 2;
@@ -16,15 +17,20 @@ const petrol = enamel(0x375d59);
 const bronze = enamel(0xbd8a52, 0.62);
 const gasket = enamel(0x191e20);
 const amber = glow(0xff9436, 1.85);
-amber.userData.glow = true;
+const opal = glow(0xa6d6dc, 0.48);
+amber.userData.glow = opal.userData.glow = true;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-// Keep the station's paint relief and gloss variation on the big sheets and rolled shells.
+// Keep the worn patches as well as the station's paint relief. The teal
+// sheet is already tinted, so use the neutral paint for both enamel colours.
 const finishes = new WeakMap<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
-function painted(base: THREE.MeshStandardMaterial, tone: THREE.MeshStandardMaterial) {
+function painted(base: THREE.MeshStandardMaterial, tone: THREE.MeshStandardMaterial, colour = base) {
   let mat = finishes.get(base);
   if (!mat) {
     mat = tone.clone();
+    delete mat.userData.flat;
+    mat.map = colour.map;
+    mat.color.multiplyScalar(1.18);
     mat.normalMap = base.normalMap;
     mat.normalScale.setScalar(0.39);
     mat.roughnessMap = base.roughnessMap;
@@ -80,27 +86,57 @@ function gauge(b: PieceBuilder, frame: THREE.Matrix4, r: number, angle: number) 
   });
   b.add(new THREE.CylinderGeometry(r, r, 0.072, 32), gasket, mul(frame, at(0, 0, 0.034, quarter)));
   b.add(new THREE.TorusGeometry(r * 0.94, r * 0.09, 6, 32), bronze, mul(frame, at(0, 0, 0.07)));
-  b.add(new THREE.CircleGeometry(r * 0.89, 32), std(0xffffff, 0.3, 0, { map }), mul(frame, at(0, 0, 0.074)));
+  const dial = std(0xffffff, 0.3, 0, { map, emissiveMap: map, emissive: 0xffeac7, emissiveIntensity: 0.29 });
+  b.add(new THREE.CircleGeometry(r * 0.89, 32), dial, mul(frame, at(0, 0, 0.074)));
   b.add(new THREE.CylinderGeometry(0.021, 0.021, 0.07, 8), bronze, mul(frame, at(0, -r - 0.03, 0.025)));
 }
 
 /** A continuous pressure skin. The pipe shelf and recessed plates share the standard 25 cm wall footprint. */
 const skin: PieceDef = {
   id: 'wall_ud_works', family: 'structure', footprint: [1, 1],
-  generate(p, _rng, m) {
+  generate(p, rng, m) {
     const b = new PieceBuilder();
     const h = numParam(p, 'height', 3.2);
     box(b, m.steelDark, [4, h + 0.1, 0.204], [0, h / 2, -1.896]);
     box(b, m.steelBrushed, [4, 0.24, 0.064], [0, 0.12, -1.77]);
     for (const x of [-1, 1]) {
-      box(b, painted(m.paintTeal, petrol), [1.994, 0.715, 0.05], [x, 0.6, -1.77], 0.008);
-      box(b, painted(m.paintBone, cream), [1.994, 1.435, 0.05], [x, 1.68, -1.77], 0.008);
+      box(b, painted(m.paintTeal, petrol, m.paintBone), [1.994, 0.715, 0.05], [x, 0.6, -1.77], 0.008);
+      // Replacement panels break up the two-metre corrosion repeat.
+      const finish = rng.chance(0.4) ? m.cleanWall : m.paintBone;
+      box(b, painted(finish, cream), [1.994, 1.435, 0.05], [x, 1.68, -1.77], 0.008);
       box(b, h > 4 ? m.steelDark : m.paintBone, [1.994, h - 2.4, 0.05], [x, (h + 2.4) / 2, -1.77]);
       for (const dx of [-0.95, 0.95]) for (const y of [0.31, 0.89, 1.03, 2.33]) {
         b.add(new THREE.CylinderGeometry(0.012, 0.014, 0.012, 6), m.steelBrushed, at(x + dx, y, -1.742, quarter));
       }
     }
     box(b, m.steel, [4, 0.09, 0.11], [0, 2.44, -1.739]);
+    // A rolled rub strip, with a dark gap under the folded edge of the panel.
+    box(b, m.steelDark, [4, 0.072, 0.063], [0, 0.959, -1.738]);
+    box(b, m.steelBrushed, [4, 0.022, 0.072], [0, 0.981, -1.733]);
+    if (h <= 4) {
+      // Shallow air returns above head height, clear of the service pipes.
+      for (const x of [-1, 1]) {
+        box(b, gasket, [1.74, 0.299, 0.026], [x, 2.757, -1.74]);
+        for (let i = -2; i <= 2; i++) {
+          b.add(new THREE.BoxGeometry(1.72, 0.018, 0.055), m.steelBrushed, at(x, 2.76 + i * 0.057, -1.708, 0.46));
+        }
+        for (const dx of [-0.83, 0, 0.83]) box(b, m.steel, [0.028, 0.352, 0.075], [x + dx, 2.764, -1.708]);
+      }
+    }
+    // Above the service ledge, set the return-air slots back between folded
+    // steel cheeks. Leave the lower wall free for the valves and steam mains.
+    if (h > 4) {
+      const y = h - 1.02;
+      box(b, m.steel, [3.78, 1.12, 0.088], [0, y, -1.718]);
+      box(b, gasket, [3.6, 0.95, 0.021], [0, y, -1.666]);
+      for (const x of [-1.76, -0.86, 0, 0.86, 1.76]) {
+        box(b, m.steelBrushed, [0.036, 1.06, 0.126], [x, y, -1.616]);
+      }
+      for (let i = -3; i <= 3; i++) {
+        b.add(new THREE.BoxGeometry(3.55, 0.025, 0.127), m.steel, at(0, y + i * 0.127, -1.605, 0.49));
+      }
+      box(b, opal, [2.86, 0.034, 0.038], [0, y - 0.433, -1.636]);
+    }
     box(b, cream, [0.09, h, 0.1], [-1.95, h / 2, -1.741], 0.014);
     b.keepout({ min: [-1.995, 0, -1.75], max: [-1.905, h, -1.691] });
     b.keepout({ min: [-2, 2.395, -1.75], max: [2, 2.485, -1.684] });
@@ -154,9 +190,25 @@ const junction: PieceDef = {
     const length = numParam(p, 'length', 4);
     const end = length / 2;
     const bays = Math.round(length / 2);
-    box(b, petrol, [0.21, 0.88, length], [0, 0.44, 0], 0.034);
+    box(b, painted(m.paintTeal, petrol, m.paintBone), [0.21, 0.88, length], [0, 0.44, 0], 0.034);
     box(b, m.steelBrushed, [0.234, 0.17, length], [0, 0.085, 0]);
-    box(b, cream, [0.22, 0.81, length], [0, 2.795, 0], 0.032);
+    box(b, painted(m.paintBone, cream), [0.22, 0.81, length], [0, 2.795, 0], 0.032);
+    for (const s of [-1, 1]) {
+      box(b, bronze, [0.034, 0.023, length], [s * 0.113, 2.51, 0]);
+      for (let i = 0; i < bays; i++) {
+        const z = (i + 0.5) * length / bays - end;
+        const span = length / bays - 0.52;
+        box(b, m.steelDark, [0.048, 0.294, span], [s * 0.119, 2.837, z], 0.019);
+        for (const y of [2.74, 2.8, 2.86, 2.92]) {
+          box(b, m.steelBrushed, [0.028, 0.019, span - 0.07], [s * 0.145, y, z]);
+        }
+        box(b, opal, [0.018, 0.029, span - 0.09], [s * 0.146, 2.71, z]);
+        // Short safety marks on the glass stay below the eye line.
+        for (let j = -4; j <= 4; j++) {
+          box(b, cream, [0.002, 0.018, 0.084], [s * 0.004, 1.15, z + j * 0.163]);
+        }
+      }
+    }
     for (const y of [0.89, 2.39]) {
       box(b, cream, [0.245, 0.086, length], [0, y, 0], 0.02);
       box(b, gasket, [0.147, 0.142, length], [0, y, 0], 0.013);
@@ -182,6 +234,17 @@ const junction: PieceDef = {
       box(b, petrol, [w, 0.94, 0.44], [0, 0.47, s * end], 0.12);
       box(b, m.steelDark, [w + 0.016, 0.15, 0.457], [0, 0.075, s * end], 0.11);
       b.solidC(0, 1.6, s * end, w, 3.2, 0.44);
+      if (boolParam(p, 'sump', false)) {
+        // The pump is visible through the partition. Point around its two solid ends.
+        const face = at(-w / 2, 1.57, s * end, 0, -quarter);
+        b.add(rounded(0.36, 0.55, 0.031, 0.018), gasket, mul(face, at(0, 0, 0.012)));
+        plaque(b, mul(face, at(0, 0.108, 0.022)).scale(V(0.74, 0.74, 1)), 'SUMP');
+        for (const x of [-0.052, 0.052]) for (const k of [-1, 1]) {
+          b.add(rounded(0.122, 0.036, 0.012, 0.005), amber,
+            mul(face, at(x, -0.112 + k * 0.04, 0.034, 0, 0, -k * s * 0.88)));
+        }
+        for (const y of [0.95, 2.17]) box(b, bronze, [w + 0.018, 0.036, 0.45], [0, y, s * end], 0.01);
+      }
     }
     if (gate) {
       for (const z of [-1.3, 0.65, 2.6]) {
@@ -219,8 +282,19 @@ const mains: PieceDef = {
         const x = (i / count - 0.5) * (length - 0.12);
         b.add(new THREE.CylinderGeometry(0.14, 0.14, 0.092, 18), m.steelBrushed, at(x, y, 0.152, 0, 0, quarter));
         box(b, m.steelDark, [0.146, 0.35, 0.072], [x, y, 0.028], 0.014);
-        if (i !== count) for (let j = 1; j < 5; j++) {
-          b.add(new THREE.TorusGeometry(0.124, 0.005, 4, 16), m.steel, at(x + j * (length - 0.12) / count / 5, y, 0.152, 0, quarter));
+        if (i !== count) {
+          const pitch = (length - 0.12) / count;
+          // Paired circuit bands at the couplings distinguish feed from return.
+          for (const dx of [0.14, 0.22]) {
+            b.add(new THREE.CylinderGeometry(0.129, 0.129, dx === 0.14 ? 0.09 : 0.029, 18, 1, true),
+              y > 1.5 ? bronze : petrol, at(x + dx, y, 0.152, 0, 0, quarter));
+          }
+          // Follow the shell's 18 facets. A thin open band avoids both the
+          // hidden back half of a torus and gaps along the pipe silhouette.
+          for (let j = 1; j < 5; j++) {
+            b.add(new THREE.CylinderGeometry(0.129, 0.129, 0.01, 18, 1, true), m.steel,
+              at(x + j * pitch / 5, y, 0.152, 0, 0, quarter));
+          }
         }
       }
     }
@@ -260,6 +334,146 @@ const line: PieceDef = {
   },
 };
 
+/** Two resident faces so switching or restoring needs no texture upload. */
+function steamDisplay(b: PieceBuilder, y: number, z: number, w: number, h: number, wayfinding: boolean) {
+  for (const isolated of [false, true]) {
+    const status = isolated ? '#85f5cb' : '#ffb054';
+    const map = canvasTexture(wayfinding ? 1536 : 768, 256, c => {
+      c.fillStyle = '#10262c';
+      c.fillRect(0, 0, c.canvas.width, 256);
+      c.textAlign = 'center';
+      if (wayfinding) {
+        // Approaching from Laundry, north is on Jay's left.
+        for (const [i, top, sub, tint] of [
+          [0, 'SHUTOFF', 'STEAM  /  CARD', '#94e4ff'],
+          [1, 'PLANT', isolated ? 'STEAM OFF' : 'LIVE STEAM', status],
+          [2, 'CREW', 'LOCKER', '#ffe6b7'],
+        ] as const) {
+          const x = 256 + i * 512;
+          c.fillStyle = tint;
+          c.fillRect(x - 247, 6, 494, 10);
+          c.save();
+          c.translate(x, 62);
+          c.rotate((i - 1) * quarter);
+          c.lineWidth = 15;
+          c.strokeStyle = tint;
+          c.beginPath();
+          c.moveTo(-33, 6);
+          c.lineTo(0, -25);
+          c.lineTo(33, 6);
+          c.moveTo(0, -25);
+          c.lineTo(0, 33);
+          c.stroke();
+          c.restore();
+          c.font = 'bold 85px Arial';
+          c.fillText(top, x, 176, 465);
+          c.font = 'bold 57px Arial';
+          c.fillText(sub, x, 238, 470);
+        }
+      } else {
+        c.fillStyle = '#f6ecd0';
+        c.font = 'bold 78px Arial';
+        c.fillText('STEAM SHUTOFF', 384, 89, 730);
+        c.fillStyle = status;
+        c.fillRect(0, 120, 768, 136);
+        c.fillStyle = '#182329';
+        c.font = 'bold 88px Arial';
+        c.fillText(isolated ? 'ISOLATED' : 'SWIPE CARD', 384, 219, 705);
+      }
+    });
+    const display = b.dynamic(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map })));
+    display.position.set(0, y, z);
+    display.userData.noShadow = true;
+    bindSteam(b, off => { display.visible = off === isolated; });
+  }
+}
+
+const wayfinding: PieceDef = {
+  id: 'ud_plant_routes', family: 'prop', footprint: [0, 0],
+  generate() {
+    const b = new PieceBuilder();
+    box(b, bronze, [3.42, 0.61, 0.07], [0, 2.78, 0.035], 0.024);
+    for (const s of [-1, 1]) {
+      box(b, gasket, [0.158, 2.455, 0.113], [s * 1.605, 1.235, 0.018]);
+      for (const y of [0.32, 1.98]) {
+        box(b, bronze, [0.136, 0.508, 0.108], [s * 1.605, y, 0.052]);
+        box(b, s > 0 ? amber : opal, [0.061, 0.424, 0.118], [s * 1.605, y, 0.061]);
+      }
+    }
+    steamDisplay(b, 2.78, 0.076, 3.34, 0.556, true);
+    return b.build();
+  },
+};
+
+/** The north service mains terminate in a bank of two solenoid valves. */
+const isolationPanel: PieceDef = {
+  id: 'ud_steam_panel', family: 'prop', footprint: [0, 0],
+  generate(_p, _rng, m) {
+    const b = new PieceBuilder();
+    box(b, gasket, [1.24, 1.16, 0.13], [0, 1.48, 0.045], 0.036);
+    box(b, cream, [1.19, 1.1, 0.07], [0, 1.48, 0.135], 0.024);
+    box(b, bronze, [1.08, 0.398, 0.04], [0, 1.75, 0.184], 0.019);
+    steamDisplay(b, 1.75, 0.21, 1.032, 0.344, false);
+    box(b, gasket, [0.78, 0.244, 0.075], [0, 1.34, 0.197], 0.023);
+    box(b, m.steelBrushed, [0.71, 0.119, 0.046], [0, 1.325, 0.245], 0.012);
+    box(b, gasket, [0.62, 0.035, 0.021], [0, 1.327, 0.262]);
+    for (const x of [-0.535, 0.535]) {
+      for (const y of [1.01, 1.44, 1.91]) {
+        b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.025, 6), bronze, at(x, y, 0.176, quarter));
+      }
+    }
+    for (const y of [1.22, 1.79]) {
+      b.add(new THREE.CylinderGeometry(0.11, 0.11, 0.48, 16), m.steel, at(0.8, y, 0.112, 0, 0, quarter));
+      for (const x of [0.67, 0.93, 1]) {
+        b.add(new THREE.CylinderGeometry(0.146, 0.146, 0.041, 16), bronze, at(x, y, 0.112, 0, 0, quarter));
+      }
+    }
+    const led = glow(0xff913a, 1.35);
+    const bar = b.dynamic(new THREE.Mesh(rounded(0.7, 0.049, 0.02, 0.009, 1), led));
+    bar.position.set(0, 1.426, 0.235);
+    bar.userData.noShadow = true;
+    bindSteam(b, off => {
+      led.emissive.setHex(off ? 0x55da9e : 0xff913a);
+      led.color.copy(led.emissive);
+    });
+    return b.build();
+  },
+};
+
+/** A blown steam trap in the trench. The outer ends of the interrupted
+ * warning ring mark the burn radius even when approached from the side. */
+const steamTrap: PieceDef = {
+  id: 'ud_steam_trap', family: 'prop', footprint: [0, 0],
+  generate(_p, _rng, m) {
+    const b = new PieceBuilder();
+    const warning = enamel(0xffb33f);
+    const indicator = new MergeBuilder();
+    const status = glow(0xff9436, 1.85);
+    for (let i = 0; i < 24; i++) {
+      const arc = new THREE.RingGeometry(STEAM_RADIUS - 0.08, STEAM_RADIUS, 5, 1, i * Math.PI / 12, 0.17);
+      if (i % 3) b.add(arc, warning, at(0, 0.023, 0, -quarter));
+      else indicator.add(arc, status, at(0, 0.023, 0, -quarter));
+    }
+    for (const s of [-1, 1]) {
+      box(b, m.steelDark, [0.04, 0.043, 0.68], [0.25 * s, 0.023, 0]);
+      indicator.add(new THREE.BoxGeometry(0.025, 0.01, 0.41), status, at(0.25 * s, 0.047, 0));
+      for (const z of [-0.28, 0.28]) {
+        b.add(new THREE.CylinderGeometry(0.017, 0.017, 0.02, 6), bronze, at(s * 0.25, 0.049, z));
+      }
+    }
+    for (let i = -4; i <= 4; i++) box(b, m.steelBrushed, [0.45, 0.025, 0.032], [0, 0.031, i * 0.072]);
+    b.dynamic(indicator.build('steam-trap-lights')).userData.noShadow = true;
+    const plume = steam(b, [0, 0.035, 0], true);
+    bindSteam(b, off => {
+      plume.visible = !off;
+      status.emissive.setHex(off ? 0x55da9e : 0xff9436);
+      status.color.copy(status.emissive);
+    });
+    b.soundLoop({ sound: 'ductHiss', pos: [0, 0.38, 0], gain: 0.7, rate: 1.36, maxDist: 8, reverb: 0.31, active: () => plume.visible });
+    return b.build();
+  },
+};
+
 /** A watertight vessel with a rolled shell, bolted manway, gauge glass and saddles. */
 const separator: PieceDef = {
   id: 'ud_separator', family: 'prop', footprint: [0, 0],
@@ -268,7 +482,7 @@ const separator: PieceDef = {
     const cylinder = (r: number, h: number, y: number, mat: THREE.Material) =>
       b.add(new THREE.CylinderGeometry(r, r, h, 40), mat, at(0, y, 0));
     const r = 1.08;
-    cylinder(r, 2.19, 1.88, painted(m.paintTeal, petrol));
+    cylinder(r, 2.19, 1.88, painted(m.paintTeal, petrol, m.paintBone));
     cylinder(r, 0.82, 3.382, painted(m.paintBone, cream));
     for (const s of [-1, 1]) {
       const dome = new THREE.SphereGeometry(r, 40, 10, 0, Math.PI * 2, s === 1 ? 0 : quarter, quarter);
@@ -328,6 +542,7 @@ const separator: PieceDef = {
     gauge(b, at(0, 2.54, 1.08), 0.138, -0.62);
     // An insulated riser turns up from a flanged nozzle on the side.
     const side = boolParam(p, 'left', false) ? -1 : 1;
+    if (side < 0) b.soundLoop({ sound: 'fertigationPump', pos: [-1.4, 1.35, 0], gain: 0.22, maxDist: 9 });
     b.add(pipe([V(0.82 * side, 1.35, 0), V(1.25 * side, 1.35, 0), V(1.46 * side, 1.52, 0),
       V(1.5 * side, 1.84, 0), V(1.5 * side, 3.82, 0), V(1.5 * side, 5, 0)], 0.155, 1, 16), m.paintBone);
     for (const x of [1.09, 1.18]) {
@@ -525,6 +740,8 @@ const lock: PieceDef = {
       box(b, cream, [0.675, 1.708, 0.29], [x, 1.806, -1.51], 0.046);
       box(b, m.steelDark, [0.675, 0.133, 0.303], [x, 0.066, -1.51], 0.017);
       b.solidC(x, 1.33, -1.51, 0.715, 2.66, 0.325);
+      // The north wall now opens onto the drive return. Leave that socket clear.
+      if (s < 0) continue;
       // Satin rail folds back to its two bronze wall shoes.
       for (const z of [-1.12, 1.12]) {
         b.add(new THREE.CylinderGeometry(0.095, 0.095, 0.044, 22), bronze, at(1.72 * s, 0.82, z, 0, 0, quarter));
@@ -541,7 +758,8 @@ const lock: PieceDef = {
     surround(b, bronze, 1.081, 2.519, 0.207, 0.023, -1.383, 0.087);
     surround(b, cream, 1.105, 2.543, 0.207, 0.053, -1.389, 0.106);
     for (const z of [-1.33, -0.43, 0.44, 1.36]) {
-      surround(b, cream, 1.674, 2.773, 0.388, 0.077, z, 0.117);
+      // The Cable Return opens in the side of this bay. Keep only the overhead web.
+      box(b, cream, [3.36, 0.077, 0.117], [0, 2.799, z], 0.016);
     }
     handset(b, at(-1.414, 1.737, -1.36));
     b.solid(-1.64, 1.43, -1.37, -1.18, 2.06, -1.04);
@@ -575,4 +793,72 @@ const lock: PieceDef = {
   },
 };
 
-export const UPPER_WORKS_PIECES: PieceDef[] = [skin, junction, mains, deck, line, separator, crossover, post, crane, lock];
+// Sealed instrument housings flank the bypass. The two sight glasses use
+// different floats. Their scales and Bourdon dials are read-only.
+const telltales: PieceDef = {
+  id: 'ud_pressure_telltales', family: 'prop', footprint: [0, 0],
+  generate(_p, _rng, m) {
+    const b = new PieceBuilder();
+    box(b, m.steelDark, [1.48, 1.12, 0.066], [0, 1.64, 0.024], 0.025);
+    box(b, petrol, [1.431, 1.068, 0.031], [0, 1.64, 0.066], 0.022);
+    box(b, bronze, [1.5, 0.052, 0.165], [0, 2.21, 0.069]);
+    box(b, opal, [1.28, 0.056, 0.075], [0, 2.15, 0.143]);
+    for (const s of [-1, 1]) {
+      gauge(b, at(0.236 * s, 1.792, 0.083), 0.181, 0.31 + 0.56 * s);
+      const x = s * 0.56;
+      box(b, gasket, [0.142, 0.818, 0.035], [x, 1.62, 0.096]);
+      box(b, opal, [0.048, 0.735, 0.01], [x, 1.62, 0.119]);
+      const h = s < 0 ? 0.261 : 0.506;
+      box(b, bronze, [0.05, h, 0.011], [x, 1.25 + h / 2, 0.127]);
+      for (let j = 0; j < 17; j++) {
+        box(b, cream, [j % 4 ? 0.012 : 0.032, 0.009, 0.01], [x + s * 0.046, 1.28 + j * 0.042, 0.116]);
+      }
+      for (const y of [1.213, 2.041]) box(b, m.steelBrushed, [0.176, 0.052, 0.048], [x, y, 0.117]);
+      for (const dx of [0.16, 0.309]) {
+        b.add(new THREE.CylinderGeometry(0.021, 0.021, 1.08, 8), bronze, at(dx * s, 0.553, 0.044));
+        for (const y of [0.09, 0.963, 1.04]) b.add(new THREE.CylinderGeometry(0.04, 0.04, 0.061, 6), m.steelBrushed, at(s * dx, y, 0.044));
+      }
+      for (const x of [0.09, 0.2, 0.31, 0.42]) {
+        box(b, m.steelDark, [0.051, 0.192, 0.044], [x * s, 1.323, 0.1]);
+        box(b, cream, [0.036, 0.022, 0.015], [x * s, 1.365, 0.13]);
+      }
+    }
+    return b.build();
+  },
+};
+
+// The branch cables swing down onto porcelain carriers before rising
+// over the airlock. Keep every run above the junction's sight line.
+const bus: PieceDef = {
+  id: 'ud_return_feeders', family: 'prop', footprint: [0, 0],
+  generate(_p, _rng, m) {
+    const b = new PieceBuilder();
+    for (let k = 0; k < 3; k++) {
+      const z = -0.53 - k * 0.14;
+      const points = [];
+      for (let i = 0; i <= 10; i++) points.push(V(-5.74 + i * 1.148, i % 2 ? 2.52 - k * 0.028 : 2.705, z));
+      b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 50, 0.047, 8), k === 1 ? bronze : m.cable);
+    }
+    for (const i of [-3, -1, 1, 3]) {
+      const x = i * 1.148;
+      box(b, m.steel, [0.126, 0.079, 3.46], [x, 3.112, 0]);
+      for (const s of [-1, 1]) {
+        box(b, m.steelBrushed, [0.098, 0.4, 0.078], [x, 2.891, -0.67 + s * 0.315]);
+        // Leave the Operations Lock header clear on the last south-facing bracket.
+        if (i === -3 && s > 0) continue;
+        box(b, gasket, [0.16, 0.233, 0.717], [x, 2.86, s * 1.34]);
+        box(b, s < 0 ? opal : amber, [0.173, 0.049, 0.544], [x, 2.823, s * 1.34]);
+      }
+      box(b, m.steelDark, [0.122, 0.053, 0.74], [x, 2.615, -0.67]);
+      for (const z of [-0.53, -0.67, -0.81]) {
+        for (const y of [2.668, 2.742]) b.add(new THREE.CylinderGeometry(0.065, 0.06, 0.043, 10), cream, at(x, y, z));
+      }
+    }
+    return b.build();
+  },
+};
+
+export const UPPER_WORKS_PIECES: PieceDef[] = [
+  telltales, bus,
+  skin, junction, mains, deck, line, wayfinding, isolationPanel, steamTrap, separator, crossover, post, crane, lock,
+];

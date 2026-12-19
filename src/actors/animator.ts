@@ -148,6 +148,7 @@ function pistolOverlay(name: string): boolean {
 
 const STANDING_ARMS_OVERLAY: ReadonlySet<string> = new Set([
   'offer_mug',
+  'priya_window_seat',
   // An open hand held out, asking for something or holding out what has no model (ep02-josh-arrival D6).
   'offer_hand',
   'drink',
@@ -1318,6 +1319,15 @@ export class Animator {
   }
 
   // ---------------------------------------------------------------- base pose + staggered follow-through
+
+  /** Start a new rig's motion at the outgoing rig's actual pose, including its root offset. */
+  inheritPose(other: Animator): void {
+    copyPose(other.finalPose, this.current);
+    copyPose(other.finalPose, this.finalPose);
+    copyPose(other.finalPose, this.from);
+    this.blendT = 0;
+    this.blendDur = 0.44;
+  }
 
   private startBlend(target: CompiledPose, dur: number): void {
     copyPose(this.current, this.from);

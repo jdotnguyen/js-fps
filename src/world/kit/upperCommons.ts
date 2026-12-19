@@ -4,15 +4,15 @@ import { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { commonsFinish, commonsWall } from './commonsHall.ts';
 import { breakfastFinish } from './commonsBreakfast.ts';
-import { landingWindowWall } from './commonsWindow.ts';
+import { landingWindowWall, UD_COMMONS_WINDOW } from './commonsWindow.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import { resolvePalette } from './palettes.ts';
 import { lathe, slab } from './shapes.ts';
 import { doorSign } from './signage.ts';
-import { addCageLamp, canvasTexture } from './upperIndustryShared.ts';
+import { addCageLamp, canvasTexture, lcg } from './upperIndustryShared.ts';
 import { PieceBuilder, WALL_T, WINDOW_HEAD, WINDOW_SILL, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 
-export { UD_COMMONS_WINDOW } from './commonsWindow.ts';
+export { UD_COMMONS_WINDOW };
 
 /**
  * The Commons Stair (Episode 4 `U10`) and the view it gives into the Commons (ep04-upper-deck-art D3).
@@ -96,6 +96,49 @@ function commonsStair(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   }
   // Wall handrail on brackets along the west wall.
   const railX = -IN + 0.13;
+  // Glazed wave tiles climb the same rake as the handrail. A single
+  // continuous sheet keeps the crests in register across the grout lines.
+  const frieze = canvasTexture(1536, 256, c => {
+    c.fillStyle = '#d9c49a';
+    c.fillRect(0, 0, 1536, 256);
+    for (const [row, shade] of ['#76a8a0', '#336e6f', '#153844'].entries()) {
+      for (let i = -1; i < 7; i++) {
+        const x = i * 256 + (row % 2) * 128;
+        const y = 106 + row * 53;
+        c.fillStyle = shade;
+        c.beginPath();
+        c.arc(x, y + 69, 141, PI, 2 * PI);
+        c.lineTo(x + 141, 256);
+        c.lineTo(x - 141, 256);
+        c.fill();
+        c.strokeStyle = '#efcf91';
+        c.lineWidth = 5;
+        for (let r = 90; r <= 130; r += 20) {
+          c.beginPath();
+          c.arc(x, y + 69, r, PI, 2 * PI);
+          c.stroke();
+        }
+      }
+    }
+    for (let x = 0; x <= 1536; x += 128) {
+      c.fillStyle = '#1a302d';
+      c.fillRect(x, 0, 4, 256);
+      c.fillStyle = '#fff5cf88';
+      c.fillRect(x + 4, 0, 2, 256);
+    }
+  });
+  const ceramic = new THREE.MeshStandardMaterial({
+    map: frieze, emissiveMap: frieze, emissive: 0xffffff, emissiveIntensity: 0.18, roughness: 0.31,
+  });
+  const length = Math.hypot(FOOT_Z - TOP_Z, RISE);
+  const rake = Math.atan2(RISE, FOOT_Z - TOP_Z);
+  const mid = (TOP_Z + FOOT_Z) / 2;
+  const width = length - 0.46;
+  pb.add(new THREE.PlaneGeometry(width, 0.49).rotateZ(rake), ceramic, at(-IN + 0.056, 2.72, mid, 0, PI / 2));
+  for (const s of [-1, 1]) {
+    pb.add(slab(0.071, 0.034, width + 0.04), m.steelBrushed,
+      at(-IN + 0.041, 2.72 + s * 0.26 * Math.cos(rake), mid + s * 0.26 * Math.sin(rake), rake));
+  }
   pb.add(cylinderBetween(V(railX, 0.95, FOOT_Z), V(railX, 0.95 + RISE, TOP_Z), 0.026, 14), m.steelBrushed);
   for (const [z, y, run] of [[FOOT_Z, 0.95, 0.39], [TOP_Z, 0.95 + RISE, -0.24]] as const) {
     pb.add(cylinderBetween(V(railX, y, z), V(railX, y, z + run), 0.026, 14), m.steelBrushed);
@@ -283,13 +326,75 @@ function commonsStair(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   return pb.build();
 }
 
+/** Sunrise over the water, like the breakfast room's illuminated skyline.
+ * The brass edge is worn through to the cream undercoat at the corners. */
+function commonsEnamel() {
+  const map = canvasTexture(1024, 256, c => {
+    c.fillStyle = '#163c3b';
+    c.fillRect(0, 0, 1024, 256);
+    c.lineWidth = 4;
+    c.strokeStyle = '#c29559';
+    c.strokeRect(16, 16, 992, 224);
+    c.fillStyle = '#edbb70';
+    c.beginPath();
+    c.arc(148, 137, 62, Math.PI, 2 * Math.PI);
+    c.fill();
+    for (let k = 0; k < 4; k++) c.fillRect(62 + k * 14, 146 + k * 16, 172 - k * 28, 8);
+    c.fillRect(268, 45, 4, 166);
+    c.fillStyle = '#f4e3bf';
+    c.font = 'bold 112px Georgia, serif';
+    c.fillText('COMMONS', 314, 164, 646);
+    const random = lcg(140);
+    for (let j = 0; j < 800; j++) {
+      const x = 1024 * random();
+      const inset = 29 * random() ** 3;
+      c.fillStyle = j % 3 ? '#eedfc452' : '#66371d80';
+      c.fillRect(x, j % 2 ? inset : 255 - inset, 1 + random() * 6, 1 + random() * 2);
+    }
+  });
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.4, emissive: 0xffdb9e, emissiveMap: map, emissiveIntensity: 0.18 });
+}
+
 /** Landing face, looking south. Keep the shared glass and the sill free across the entire opening. */
 function landingTrim(m: Materials): PieceOutput {
   const pb = new PieceBuilder();
   const { green } = commonsFinish(m);
   const bronze = new THREE.MeshStandardMaterial({ color: 0xb58649, metalness: 0.62, roughness: 0.36 });
   const screw = new THREE.CylinderGeometry(0.013, 0.013, 0.009, 6);
+  const centre = UD_COMMONS_WINDOW.x - 32;
+  pb.add(rounded(1.96, 0.52, 0.078, 0.024, 1), bronze, at(centre, 2.46, 1.711));
+  pb.add(new THREE.PlaneGeometry(1.9, 0.475), commonsEnamel(), at(centre, 2.46, 1.667, 0, PI));
+  // Dark louvres under the pipe heads, carried by a pair of flanged uprights.
+  pb.add(slab(2.91, 0.66, 0.083), green, at(0, 3.55, 1.703));
+  pb.add(slab(2.78, 0.53, 0.018), m.steelDark, at(0, 3.55, 1.651));
+  for (let k = -2; k <= 2; k++) {
+    pb.add(slab(2.76, 0.027, 0.12), m.steelBrushed, at(0, 3.55 + k * 0.094, 1.601, -0.43));
+  }
   for (const s of [-1, 1]) {
+    const x = s * 1.51;
+    // Fluted shades and bronze end caps frame the descent in both directions.
+    const glass = new THREE.MeshStandardMaterial({ color: 0xffdfac, emissive: 0xffd498, emissiveIntensity: 0.68 });
+    for (const z of [-1.19, 1.12]) {
+      pb.add(slab(0.093, 0.904, 0.284), green, at(s * 1.683, 2.277, z));
+      pb.add(new THREE.CylinderGeometry(0.092, 0.092, 0.733, 12), glass, at(s * 1.638, 2.277, z));
+      for (const y of [1.892, 2.662]) pb.add(new THREE.CylinderGeometry(0.109, 0.109, 0.06, 12), bronze, at(s * 1.638, y, z));
+      for (const dz of [-0.067, 0, 0.067]) {
+        pb.add(slab(0.016, 0.731, 0.012), bronze, at(s * (dz ? 1.574 : 1.547), 2.277, z + dz));
+      }
+    }
+    pb.add(slab(0.113, 5.19, 0.126), green, at(x, 2.595, 1.673));
+    pb.add(slab(0.147, 5.19, 0.031), m.steelBrushed, at(x, 2.595, 1.601));
+    for (const y of [0.29, 1.03, 1.91, 2.82, 3.91, 4.76]) {
+      pb.add(slab(0.17, 0.114, 0.05), green, at(x, y, 1.576));
+      pb.add(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 6), bronze, at(x, y, 1.547, PI / 2));
+    }
+    // Wrap the old green chair rail around both sides of the landing.
+    pb.add(slab(0.064, 0.163, 3.28), green, at(s * 1.702, 1.032, -0.1));
+    pb.add(slab(0.035, 0.022, 3.28), bronze, at(s * 1.662, 1.09, -0.1));
+    for (const z of [-1.58, 0, 1.38]) {
+      pb.add(slab(0.063, 0.234, 0.088), m.steelBrushed, at(s * 1.671, 1.032, z));
+      pb.add(screw, bronze, at(s * 1.635, 1.032, z, 0, 0, PI / 2));
+    }
     pb.add(slab(1.735, 0.403, 0.016), green, at(s * 0.87, 0.32, 1.739));
     pb.add(rounded(0.026, 0.69, 3.5, 0.008, 1), green, at(s * 1.713, 0.464, -0.04));
     pb.add(slab(0.039, 0.038, 3.5), m.steelBrushed, at(s * 1.71, 0.82, -0.04));

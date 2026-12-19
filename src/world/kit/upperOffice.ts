@@ -28,11 +28,13 @@ function finishes(m: Materials) {
     mat.color.setHex(color);
     mat.metalnessMap = null;
     mat.metalness = 0.12;
-    mat.roughness = 0.47;
+    mat.roughness = 0.39;
     return mat;
   }
   const deck = m.concretePainted.clone();
-  deck.roughness = 0.45;
+  deck.color.setHex(0xacb6b6);
+  deck.roughness = 0.4;
+  deck.normalScale.multiplyScalar(0.65);
   return { bone: enamel(0xe6d8be), petrol: enamel(0x29554e), bottle: enamel(0x224137), deck };
 }
 
@@ -53,16 +55,22 @@ function stud(b: PieceBuilder, mat: THREE.Material, x: number, y: number, z: num
 
 const tiles: PieceDef = {
   id: 'floor_ud_office', family: 'structure', footprint: [1, 1],
-  generate(_p, _rng, m) {
+  generate(p, _rng, m) {
     const b = new PieceBuilder();
+    // The same satin finish runs over poured concrete in Muster and the bolted service tiles in Security.
+    const poured = p.material === 'concretePainted';
     box(b, m.steelDark, 0, -0.102, 0, 4, 0.19, 4);
-    for (let x = -1.5; x < 2; x++) for (let z = -1.5; z < 2; z++) {
-      box(b, sheet(m).deck, x, -0.01, z, 0.995, 0.02, 0.995, 0.004);
-      for (const s of [-1, 1]) {
-        b.add(new THREE.CylinderGeometry(0.011, 0.011, 0.005, 8), m.steelBrushed, at(x + 0.455 * s, -0.001, z + 0.455 * s));
+    if (poured) {
+      box(b, sheet(m).deck, 0, -0.01, 0, 4, 0.02, 4);
+    } else {
+      for (let x = -1.5; x < 2; x++) for (let z = -1.5; z < 2; z++) {
+        box(b, sheet(m).deck, x, -0.01, z, 0.995, 0.02, 0.995, 0.004);
+        for (const s of [-1, 1]) {
+          b.add(new THREE.CylinderGeometry(0.011, 0.011, 0.005, 8), m.steelBrushed, at(x + 0.455 * s, -0.001, z + 0.455 * s));
+        }
       }
     }
-    b.solid(-2, -0.2, -2, 2, 0, 2, 'metal');
+    b.solid(-2, -0.2, -2, 2, 0, 2, poured ? 'concrete' : 'metal');
     b.socket('floor_center', [0, 0, 0], [0, 0, -1], 'floor');
     b.nav(0, 0, 0);
     return b.build();
@@ -171,12 +179,72 @@ const surround: PieceDef = {
       box(b, bronze, -1.5, 1.76, 0.294, 0.32, 0.516, 0.044, 0.014);
       b.add(new THREE.PlaneGeometry(0.292, 0.487), std(0xffffff, 0.44, 0, { map }), at(-1.5, 1.76, 0.321));
     }
+    if (boolParam(p, 'intercom', false)) {
+      // The call station shares the office feed. Mount on the blank wall just before the numbered jamb.
+      const x = -2.47;
+      box(b, m.steelDark, x, 1.564, 0.289, 0.401, 0.612, 0.084, 0.038);
+      box(b, sheet(m).bottle, x, 1.564, 0.345, 0.369, 0.58, 0.055, 0.024);
+      box(b, charcoal, x, 1.67, 0.374, 0.292, 0.263, 0.016, 0.008);
+      for (let j = 0; j < 9; j++) {
+        box(b, bronze, x, 1.56 + j * 0.027, 0.387, 0.268, 0.009, 0.014);
+      }
+      for (const s of [-1, 1]) {
+        const u = x + s * 0.101;
+        b.add(new THREE.CylinderGeometry(0.043, 0.052, 0.025, 18), brass, at(u, 1.395, 0.385, half));
+        b.add(new THREE.CylinderGeometry(0.032, 0.035, 0.038, 16), charcoal, at(u, 1.395, 0.409, half));
+        box(b, ivory, u, 1.455, 0.374, 0.086, 0.019, 0.006);
+      }
+      b.add(pipe([v(x, 1.83, 0.284), v(x, 2.208, 0.284), v(x + 0.054, 2.299, 0.284),
+        v(x + 0.16, 2.322, 0.284), v(-1.25, 2.322, 0.284)], 0.018), bronze);
+      for (const u of [-2.23, -1.53]) box(b, m.steelBrushed, u, 2.322, 0.279, 0.046, 0.069, 0.062);
+    }
     return b.build();
   },
 };
 
 // Longitudinal service bundle and handrail. The rail returns into the wall
 // before the Muster entrance, while the overhead pipes continue across it.
+// Duty board along the approach to the security hatch. Like the adjacent
+// camera bank it uses the station's TAG lettering and numbered feeds.
+function watchBoard(b: PieceBuilder, m: Materials) {
+  const face = canvasTexture(1024, 512, c => {
+    c.fillStyle = '#1d302e';
+    c.fillRect(0, 0, 1024, 512);
+    c.fillStyle = '#dbc697';
+    c.fillRect(0, 0, 1024, 105);
+    tag(c, 102, 53, 73);
+    c.textAlign = 'left';
+    c.fillStyle = '#162422';
+    c.font = 'bold 54px Georgia';
+    c.fillText('SECURITY   /   WATCH LOG', 214, 71);
+    c.font = 'bold 36px monospace';
+    for (const [j, name] of ['B DECK', 'SPINE', 'OFFICE', 'CREW', 'ACCESS', 'HALL'].entries()) {
+      const y = 161 + j * 61;
+      c.fillStyle = '#e0ceaa';
+      c.fillText('0' + (j + 1) + '   ' + name, 43, y);
+      for (let k = 0; k < 9; k++) {
+        c.fillStyle = k < 6 && (k * 3 + j) % 7 ? '#c7864d' : '#394f49';
+        c.fillRect(381 + k * 69, y - 25, 52, 22);
+      }
+      c.fillStyle = '#617069';
+      c.fillRect(38, y + 16, 948, 2);
+    }
+  });
+  const ink = std(0xffffff, 0.47, 0.06, { map: face, emissiveMap: face, emissive: 0xffefd1, emissiveIntensity: 0.37 });
+  box(b, sheet(m).bottle, 0.593, 1.772, -0.21, 0.119, 1.211, 2.345, 0.026);
+  box(b, brass, 0.528, 1.772, -0.21, 0.025, 1.127, 2.209);
+  b.add(new THREE.PlaneGeometry(2.172, 1.086), ink, at(0.51, 1.772, -0.21, 0, -half));
+  box(b, charcoal, 0.543, 2.415, -0.21, 0.255, 0.088, 2.371);
+  box(b, glow(0xffdda0, 0.92), 0.456, 2.356, -0.21, 0.064, 0.031, 2.033);
+  for (const z of [-4.93, -3.18, 1.94]) {
+    box(b, sheet(m).bottle, 0.612, 1.81, z, 0.113, 1.34, 0.541);
+    box(b, m.steelDark, 0.541, 1.81, z, 0.041, 1.243, 0.454);
+    for (let j = 0; j < 15; j++) {
+      box(b, m.steelBrushed, 0.509, 1.25 + 0.08 * j, z, 0.057, 0.027, 0.439);
+    }
+  }
+}
+
 const services: PieceDef = {
   id: 'ud_office_services', family: 'prop', footprint: [0, 0],
   generate(p, _rng, m) {
@@ -194,12 +262,25 @@ const services: PieceDef = {
       for (const x of [-0.322, 0.245]) box(b, m.steel, x, 3.012, z, 0.017, 0.332, 0.034);
     }
     if (hall) {
+      watchBoard(b, m);
       const x = 0.514;
       b.add(new THREE.CylinderGeometry(0.034, 0.034, 7.18, 16), brass, at(x, 1.055, -1.885, half));
       for (let z = -5.475; z < 1.71; z += 1.025) {
         b.add(new THREE.CylinderGeometry(0.048, 0.048, 0.034, 14), bronze, at(x, 1.055, z, half));
         b.add(new THREE.CylinderGeometry(0.023, 0.023, 0.18, 12), brass, at(x + 0.09, 1.055, z, 0, 0, half));
         b.add(new THREE.CylinderGeometry(0.067, 0.067, 0.022, 16), bronze, at(0.669, 1.055, z, 0, 0, half));
+      }
+    } else {
+      // Tape sleeves beside the safe, on its own return wall.
+      box(b, m.steelDark, -2.288, 1.708, 1.848, 0.134, 0.99, 1.317);
+      for (const y of [1.288, 1.58, 1.872]) {
+        box(b, bronze, -2.19, y, 1.848, 0.14, 0.024, 1.326);
+        for (let i = 0; i < 12; i++) {
+          if ((i * 7 + Math.floor(y * 21)) % 5 === 0) continue;
+          const z = 1.293 + i * 0.1;
+          box(b, i % 4 ? charcoal : green, -2.19, y + 0.134, z, 0.134, 0.237, 0.085);
+          box(b, ivory, -2.12, y + 0.189, z, 0.012, 0.07, 0.057);
+        }
       }
     }
     return b.build();

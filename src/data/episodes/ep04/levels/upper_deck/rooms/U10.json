@@ -33,7 +33,7 @@
     { "id": "ud_u10_landing", "slot": 1, "pattern": "steady", "color": "#dbe7ea", "intensity": 12, "range": 8, "drop": 1.05, "shaft": 0, "emissive": 1.1, "shadow": true },
     { "id": "ud_u10_well", "slot": "emergency", "pattern": "steady", "color": "#ff3a1e", "intensity": 4, "range": 3.5, "emissive": 2, "shadow": true },
     { "id": "ud_u10_cage", "slot": "wall", "pattern": "steady", "color": "#ffefd4", "intensity": 2, "range": 3.4, "emissive": 0.85, "shadow": true },
-    { "id": "ud_u10_glass", "slot": "wall", "pattern": "steady", "color": "#ffab55", "intensity": 5.2, "range": 3.6, "drop": 0, "shadow": true }
+    { "id": "ud_u10_glass", "slot": "wall", "pattern": "steady", "color": "#ffab55", "intensity": 7.5, "range": 4.2, "drop": 0, "shadow": true }
   ],
   "anchors": [
     { "id": "ud_u10_top", "pos": [32, 4, 2.75], "yaw": 180 },

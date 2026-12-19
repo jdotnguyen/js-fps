@@ -23,7 +23,7 @@
     "fixtures": []
   },
   "lights": [
-    { "id": "ud_u15_ceiling", "slot": "ceiling", "pattern": "steady", "color": "#ffbf7d", "intensity": 7, "emissive": 1.4, "range": 5.5, "shadow": true, "shaft": 0 },
+    { "id": "ud_u15_ceiling", "slot": "ceiling", "pattern": "steady", "color": "#ffe1ad", "intensity": 9, "emissive": 1.25, "range": 5.5, "shadow": true, "shaft": 0 },
     { "id": "ud_u15_lamp", "slot": "wall", "pattern": "steady", "color": "#ffb56a", "intensity": 4, "range": 5, "shadow": true }
   ],
   "props": [

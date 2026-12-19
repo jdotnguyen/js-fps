@@ -27,7 +27,9 @@ test('the glass marker survives transformBox and CollisionWorld.add', () => {
   const moved = transformBox(box!, new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(8, 0, 4));
   assert.equal(moved.acoustic, 'glass');
   const world = new CollisionWorld();
-  assert.equal(world.add(moved, 'room:test').acoustic, 'glass');
+  const placed = world.add(moved, 'room:test');
+  assert.equal(placed.acoustic, 'glass');
+  assert.equal(placed.impact, 'glass');
   assert.equal(world.add({ min: [0, 0, 0], max: [1, 3, 1] }, 'room:test').acoustic, undefined);
 });
 

@@ -364,7 +364,7 @@ function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): Pie
   if (style === 'plain' || style === 'panel' || style === 'vent') {
     pb.socket('wall_center', [0, 1.4, -HALF + WALL_T], [0, 0, 1], 'wall');
   }
-  pb.solid(-HALF, 0, -HALF, HALF, h, -HALF + WALL_T, undefined, style === 'glass' ? glassAcoustic(p) : undefined);
+  pb.solid(-HALF, 0, -HALF, HALF, h, -HALF + WALL_T, undefined, style === 'glass' ? glassAcoustic(p) : undefined, true, style === 'glass' ? 'glass' : undefined);
   return pb.build();
 }
 

@@ -5,6 +5,7 @@ import type { Materials } from '../../render/materials.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import { lathe, slab } from './shapes.ts';
 import type { PieceBuilder, Vec3 } from './types.ts';
+import { canvasTexture, lcg } from './upperIndustryShared.ts';
 
 /**
  * Shared parts of the Upper Deck's residential kit (`upperResidential.ts`): its finishes, the fixture registry the
@@ -130,11 +131,31 @@ function glow(name: string, color: number, intensity: number): THREE.MeshStandar
   return mat;
 }
 
-// Borrow the fabric weave without multiplying the dyed cloth by the dark
-// carpet colour, which hid the folded edges under the bunk valance.
-function cabinCloth(m: Materials, name: string, dye: number): THREE.MeshStandardMaterial {
+/** Small alternating twill ribs. Mipmaps average the warp and weft into a soft mottling across the room. */
+function fabricWeave(): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const ridge = (x + y) % 8 < 4 ? x % 4 : y % 4;
+      const fleck = Math.sin((x + 7) * (y + 1) * 19.9) * 9;
+      const fiber = 229 + fleck - 15 * Math.cos(ridge * PI / 2) + 7 * Math.cos((x + y) * PI / 16);
+      data.set([fiber, fiber, fiber, 255], 4 * (y * size + x));
+    }
+  }
+  const map = new THREE.DataTexture(data, size, size);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(4, 4);
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
+function cabinCloth(m: Materials, weave: THREE.Texture, name: string, dye: number): THREE.MeshStandardMaterial {
   const mat = tint(m.carpet, name, dye, 0.91, 0, THREE.DoubleSide);
-  mat.map = null;
+  mat.map = weave;
   mat.normalScale.setScalar(0.52);
   return mat;
 }
@@ -154,6 +175,7 @@ function showerFabric(): THREE.MeshStandardMaterial {
 }
 
 function finishes(m: Materials) {
+  const weave = fabricWeave();
   return {
     /** Cream enamel over riveted steel: berth frames, partitions, cabinets. */
     cream: tint(m.cleanWall, 'cream', 0xe6d9b8, 0.5),
@@ -161,22 +183,22 @@ function finishes(m: Materials) {
     lockerOlive: tint(m.paintBone, 'locker-olive', 0x737a4c, 0.48, 0.25),
     lockerGrey: tint(m.paintBone, 'locker-grey', 0x8d9493, 0.46, 0.3),
     lockerInside: flat('locker-inside', 0x3c4130, 0.7, 0.5),
-    curtain: cabinCloth(m, 'curtain-olive', 0x85804c),
+    curtain: cabinCloth(m, weave, 'curtain-olive', 0x85804c),
     curtainDark: tint(m.carpet, 'curtain-olive-dark', 0x91864a, 0.96, 0, THREE.DoubleSide),
     showerCurtain: showerFabric(),
     petrol: tint(m.cleanWall, 'cabin-green', 0x486959, 0.44),
     greenTile: tint(m.tileWall, 'wet-tile', 0x467768, 0.23),
-    quilt: cabinCloth(m, 'quilt', 0x93945d),
-    duvet: cabinCloth(m, 'duvet', 0x8094ae),
+    quilt: cabinCloth(m, weave, 'quilt', 0x93945d),
+    duvet: cabinCloth(m, weave, 'duvet', 0x8094ae),
     wood: tint(m.woodPanel, 'berth-wood', 0xcc8f55, 0.55),
     woodDark: tint(m.woodPanel, 'slat-wood', 0x8c5530, 0.45),
     walnut: tint(m.woodPanel, 'walnut', 0x6a3f22, 0.4),
-    sheet: flat('sheet', 0xe9e3d3, 0.92, 0, THREE.DoubleSide),
-    pillow: flat('pillow', 0xf0eadb, 0.9),
+    sheet: cabinCloth(m, weave, 'sheet', 0xeee9dc),
+    pillow: cabinCloth(m, weave, 'pillow', 0xf8f2e5),
     mattress: flat('mattress', 0xd8d3c4, 0.85),
     ticking: flat('ticking', 0x9aa4b0, 0.85),
-    mustard: cabinCloth(m, 'blanket-mustard', 0xb6792d),
-    greyWool: cabinCloth(m, 'blanket-grey', 0x78848b),
+    mustard: cabinCloth(m, weave, 'blanket-mustard', 0xc18a3c),
+    greyWool: cabinCloth(m, weave, 'blanket-grey', 0x78848b),
     navyWool: tint(m.carpet, 'blanket-navy', 0x2f3a52, 1, 0, THREE.DoubleSide),
     stain: flat('stain', 0x3b1611, 0.55),
     stainFresh: flat('stain-fresh', 0x4a0f0b, 0.3),
@@ -242,6 +264,90 @@ export function residentialFinish(m: Materials): ResidentialFinish {
   let set = cache.get(m);
   if (!set) cache.set(m, (set = finishes(m)));
   return set;
+}
+
+// Three screen prints from the same run. The narrow ink breaks and the
+// interrupted reflections read as texture at the far end of the bunk room.
+export function coastPrint(pb: PieceBuilder, f: ResidentialFinish, place: THREE.Matrix4, width: number, scene: 'headland' | 'night' | 'steamer') {
+  const map = canvasTexture(960, 480, c => {
+    const night = scene === 'night';
+    const ship = scene === 'steamer';
+    const rand = lcg(night ? 44 : ship ? 62 : 87);
+    const ink = '#132e3b', ivory = '#ffebbe', rust = '#b84827';
+    const sky = c.createLinearGradient(0, 0, 0, 295);
+    sky.addColorStop(0, night ? '#162b51' : ship ? '#4c8992' : '#e07148');
+    sky.addColorStop(1, night ? '#68abb5' : '#ffdf9a');
+    c.fillStyle = sky;
+    c.fillRect(0, 0, 960, 480);
+    c.fillStyle = ivory;
+    const sun = night ? 690 : 256;
+    c.beginPath();
+    c.arc(sun, 180, night ? 63 : 102, 0, 2 * PI);
+    c.fill();
+    for (let i = 0; i < 58; i++) c.fillRect(rand() * 960, rand() * 210, night ? 2 : rand() * 113, night ? 2 : 3);
+    for (const [i, color] of ['#608993', '#376471', '#184659'].entries()) {
+      c.fillStyle = color;
+      c.beginPath();
+      c.moveTo(0, 302);
+      for (let x = 0; x <= 980; x += 14) {
+        const ridge = 26 * Math.sin(x * 0.011 + i * 3) + 17 * Math.cos(x * 0.042 + 2 * i);
+        c.lineTo(x, 207 + i * 36 + ridge + rand() * 23);
+      }
+      c.lineTo(960, 302);
+      c.fill();
+    }
+    c.fillStyle = night ? '#1d435f' : '#256775';
+    c.fillRect(0, 296, 960, 184);
+    for (let i = 0; i < 670; i++) {
+      const x = rand() * 960;
+      const z = rand();
+      c.fillStyle = Math.abs(x - sun) < rand() * (55 + z * 146) ? ivory : i % 2 ? '#83b3ad' : '#123c52';
+      c.fillRect(x, 296 + z * 188, (4 + 57 * z) * rand(), 1 + z * 3);
+    }
+    if (ship) {
+      c.fillStyle = ink;
+      c.fill(new Path2D('M143 286 L466 286 L504 268 L829 256 L761 334 L211 334 Z'));
+      c.fillRect(309, 222, 356, 67);
+      c.fillRect(387, 190, 174, 42);
+      for (const x of [274, 682]) {
+        c.fillRect(x, 105, 6, 190);
+        c.fillRect(x - 37, 147, 80, 6);
+        c.fillStyle = rust;
+        c.fillRect(x + 6, 105, 41, 20);
+        c.fillStyle = ink;
+      }
+      c.fillRect(419, 137, 62, 60);
+      c.fillStyle = rust;
+      c.fillRect(419, 147, 62, 32);
+      c.fillRect(205, 323, 562, 11);
+      c.fillStyle = ivory;
+      for (let j = 0; j < 14; j++) c.fillRect(325 + 24 * j, 235, 14, 17);
+      for (let j = 0; j < 21; j++) c.fillRect(223 + 26 * j, 296, 9, 9);
+    } else {
+      if (night) { c.translate(960, 0); c.scale(-1, 1); }
+      c.fillStyle = ink;
+      c.fill(new Path2D('M960 182 L840 243 L737 234 L688 281 L584 309 L566 357 L393 417 L294 480 L960 480 Z'));
+      c.fillStyle = ivory;
+      c.fill(new Path2D('M734 239 L753 103 L792 103 L808 239 Z'));
+      c.fillStyle = rust;
+      c.fillRect(749, 128, 47, 30);
+      c.fillRect(741, 188, 60, 29);
+      c.fillStyle = ink;
+      c.fillRect(735, 100, 76, 10);
+      c.fillRect(749, 64, 48, 40);
+      c.fill(new Path2D('M739 65 L773 39 L808 65 Z'));
+      c.fillStyle = ivory;
+      c.fillRect(756, 69, 32, 25);
+      c.fillStyle = '#ffefbb66';
+      c.fill(new Path2D('M759 71 L31 29 L756 93 Z'));
+    }
+    c.fillStyle = '#fcdfad44';
+    for (let i = 0; i < 4500; i++) c.fillRect(rand() * 960, rand() * 480, 1 + rand() * 3, 1);
+  });
+  const ink = new THREE.MeshStandardMaterial({ map, roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.095, emissiveMap: map });
+  pb.add(rounded(width, width * 0.56, 0.052, 0.016, 1), f.walnut, place);
+  pb.add(slab(width * 0.957, width * 0.519, 0.008), f.cream, place.clone().multiply(at(0, 0, -0.029)));
+  pb.add(new THREE.PlaneGeometry(width * 0.884, width * 0.442).rotateY(PI), ink, place.clone().multiply(at(0, 0, -0.037)));
 }
 
 // ------------------------------------------------------------------ small shapes

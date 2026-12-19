@@ -5,24 +5,28 @@ import { readLevel } from '../data/levels/readLevel.ts';
 import type { LevelData } from '../data/types/level.ts';
 import { buildHeadlessLevel } from './headlessSlice.ts';
 import { PLANT_DOORS, WASHROOM } from './setpieces/priyaArmFight.ts';
+import { plantPosts } from '../app/upperPlant.ts';
 
 // Only the three service rooms need to be meshed. Their shells already have the external door openings.
 function serviceRooms() {
   const source = readLevel('upper_deck') as LevelData;
   const local = (id: string) => ['U13', 'U14', 'U15'].includes(id);
+  const doors = source.doors.filter(d => d.between.every(local));
   const start = source.checkpoints.find(cp => cp.id === 'cp_ud_plant')!;
   return buildHeadlessLevel(source.id, {
     id: source.id, seed: source.seed, areas: source.areas,
     playerStart: { room: start.room, pos: start.pos, yaw: start.yaw },
-    rooms: source.rooms.filter(r => local(r.id)),
-    doors: source.doors.filter(d => d.between.every(local)),
+    rooms: source.rooms.filter(r => local(r.id)).map(r => ({
+      ...r, props: r.props?.filter(p => p.kit !== 'door_sign' || doors.some(d => d.id === p.params?.['door'])),
+    })),
+    doors,
     checkpoints: source.checkpoints.filter(cp => local(cp.room)),
     pickups: source.pickups?.filter(p => local(p.room)),
-  }).level;
+  });
 }
 
 test('service approach marks, individual plant entrances, supplies and checkpoints remain reachable', () => {
-  const built = serviceRooms();
+  const { level: built, events } = serviceRooms();
   try {
     const nav = built.navGraph();
     const clear = ({ x, y, z }: P3, id: string) => {
@@ -66,6 +70,28 @@ test('service approach marks, individual plant entrances, supplies and checkpoin
     const plant = checkpoint('cp_ud_plant');
     const ring = checkpoint('cp_ud_ring');
     const lock = checkpoint('cp_ud_lock');
+    const isolation = built.anchor('ud_steam_reader');
+    assert.ok(isolation);
+    clear(isolation.pos, 'steam isolation');
+    assert.ok(nav.findPath(plant, isolation.pos)?.length, 'reach the shutoff without crossing Plant');
+    set('D_U13_U15', true);
+    for (const start of [checkpoint('cp_ud_isolated'), checkpoint('cp_ud_outlet')]) {
+      assert.ok(nav.findPath(start, lock)?.length, 'a perimeter restart never forces the fight');
+    }
+    for (const id of [...plantPosts, 'ud_plant_outlet']) {
+      const mark = built.anchor(id);
+      assert.ok(mark, id);
+      clear(mark.pos, id);
+      assert.ok(nav.findPath(ring, mark.pos)?.length, id);
+    }
+    const jet = built.soundLoops().find(loop => loop.room === 'U14' && loop.sound === 'ductHiss');
+    assert.ok(jet?.active);
+    events.emit('upper:steam', { isolated: true });
+    assert.equal(jet.active(), false, 'no hiss while the line is isolated');
+    events.emit('level:reset', {});
+    assert.equal(jet.active(), true, 'fresh visit starts with a live steam line');
+    events.emit('upper:steam', { isolated: true });
+    assert.equal(jet.active(), false, 'loading an isolated checkpoint silences the leak again');
     set('D_U13_U14_W', true);
     assert.ok(nav.findPath(plant, ring)?.length, 'west entrance to hall checkpoint');
     set('D_U13_U14_W', false);

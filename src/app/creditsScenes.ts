@@ -13,10 +13,17 @@ export const CREDITS_SCENES = {
   topside_call: { music: 'the last scene\'s score carried under the cards, then the menu theme around the Topside call' },
   security_room: { music: 'the office radio (tinny TAG FM 1) throughout, around the Security Room' },
   relay_buoy: { music: 'pure deep-sea and Relay Dome ambient noise throughout (no music), around the buoy ascent' },
-  surface_packets: { music: 'receiver hiss under the cards and roll, interrupted by seven recovered calls' },
-} as const satisfies Readonly<Record<string, { music: string }>>;
+  surface_packets: { music: 'receiver hiss through the roll, then Nick’s phone after the roll', afterRoll: true },
+} as const satisfies Readonly<Record<string, CreditsStaging & { music: string }>>;
 
 export type CreditsSceneId = keyof typeof CREDITS_SCENES;
+export interface CreditsStaging { afterRoll?: boolean }
+/** How the scene `id` names sits in its credits (nothing special for none, or one the shell does not know). */
+export function creditsStaging(id: string | undefined): CreditsStaging {
+  if (!id || !isCreditsScene(id)) return {};
+  const { music: _music, ...staging } = CREDITS_SCENES[id];
+  return staging;
+}
 
 /** Is `id` a scene the shell can build? */
 export function isCreditsScene(id: string): id is CreditsSceneId {

@@ -81,6 +81,7 @@ import type { KitRegistry } from '../world/registry.ts';
 import { disposeMergeCaches } from '../world/kit/merge.ts';
 import { WaterSystem } from '../render/water/system.ts';
 import { WaterSplashes } from '../render/water/splashes.ts';
+import { BulletMarks } from '../render/fx/bulletMarks.ts';
 import { Sparks } from '../render/fx/sparks.ts';
 import { DebrisBurst } from '../render/fx/debrisBurst.ts';
 import { WaterDisturbances, type SplashEvent, type StepKind } from '../world/waterDisturbances.ts';
@@ -566,6 +567,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let audioStreamer: AudioSampleStreamer | null = null;
   let gore: GoreSystem | null = null;
   let waterSystem: WaterSystem | null = null;
+  let bulletMarks: BulletMarks | null = null;
   let sparks: Sparks | null = null;
   let debris: DebrisBurst | null = null;
   let splashes: WaterSplashes | null = null;
@@ -707,6 +709,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     feedGl = null;
     waterSystem?.dispose();
     waterSystem = null;
+    bulletMarks?.dispose();
+    bulletMarks = null;
     sparks?.dispose();
     sparks = null;
     debris?.dispose();
@@ -1038,8 +1042,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         cleanups.push(() => motion.releasePack(profile));
       }
     }
-    const visitModels = visit ? ['priya', ...(sessions.upper.storyVisit(visit) ? ['heins', 'guard1', 'priya_arm', 'priya_head', 'priya_chest'] :
-      visit === 'ud_operations' ? ['priya_chest'] : visit === 'ud_laundry' ? ['priya_arm'] : [])] : [];
+    const visitModels = visit ? ['priya', ...(sessions.upper.storyVisit(visit) ? ['heins', ...(await sessions.upper.load()).WATCH_MODELS, 'priya_arm', 'priya_chest', 'priya_head'] : [])] : [];
     const hasDebugEnemies = Boolean(new URLSearchParams(location.search).get('enemies'));
 
     // Destination-scoped gameplay audio (openspec stream-gameplay-audio): prepare immediate player, room,
@@ -1363,6 +1366,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // A pop-up pauses the game: never over a story line, nor in the short gap between two (a radio call's lines).
       onRails: (): boolean => {
         if (speech?.speaking()?.priority === 'story') lastStoryLineAt = game.playTime;
+        // A tutorial must not interrupt a point-blank encounter in the Laundry aisle.
+        if (visit && game.flags.ud_split && !game.flags.ud_defeated) return true;
         // The bio-synthesizer's close-up locks the body but is the very moment its card is for (ep02-wing-pacing D3).
         return (player.onRails && !chemOperate?.operating) || (sequences?.skippable ?? false) || game.playTime - lastStoryLineAt < TUTORIAL_STORY_GAP;
       },
@@ -1442,18 +1447,19 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         g.visible = wasVisible;
       });
       // Armoured glass (medbay-attack "Shooting the glass"): a round chips the face it struck, sparks and thunks, and stops.
-      const glassHit = new THREE.Vector3();
-      const glassFace = new THREE.Vector3();
+      bulletMarks = new BulletMarks(scene);
       events.on('weapon:impact', (e) => {
-        if (!level!.glassAt(e)) return;
-        glassHit.set(e.x, e.y, e.z);
-        // The panes are axis-aligned: the struck face looks back along the shot's dominant horizontal axis.
-        if (Math.abs(e.dx) >= Math.abs(e.dz)) glassFace.set(-Math.sign(e.dx), 0, 0);
-        else glassFace.set(0, 0, -Math.sign(e.dz));
-        gore?.glassMark(glassHit.clone().addScaledVector(glassFace, 0.01), glassFace, 'crack', 0.14);
-        sparks?.burst(e.x, e.y, e.z, false);
-        audio.play('glassThud', { bus: 'sfx', position: glassHit.clone(), gain: 0.9, rate: 0.7, reverb: 0.25 });
-        events.emit('weapon:glass', { weapon: e.weapon, x: e.x, y: e.y, z: e.z });
+        if (!e.face) return;
+        const glassHit = new THREE.Vector3(e.x, e.y, e.z);
+        const { normal: glassFace, material } = e.face;
+        const storyPane = material === 'glass' && level!.glassAt(e);
+        const kind = material ?? 'concrete';
+        if (!storyPane) bulletMarks?.hit(glassHit, glassFace, kind);
+        if (kind === 'glass') gore?.glassMark(glassHit.clone().addScaledVector(glassFace, 0.01), glassFace, 'crack', 0.14);
+        if (storyPane || kind === 'metal') sparks?.burst(e.x, e.y, e.z, false);
+        const sound = storyPane ? 'glassThud' : ({ glass: 'propGlassHard', metal: 'propMetal', concrete: 'propCartKnock', wood: 'propThud' } as const)[kind];
+        if (audio.hasSound(sound)) audio.play(sound, { bus: 'sfx', position: glassHit, gain: 0.9, rate: storyPane ? 0.7 : kind === 'wood' ? 0.8 : 1.18, reverb: 0.25 });
+        if (storyPane) events.emit('weapon:glass', { weapon: e.weapon, x: e.x, y: e.y, z: e.z });
       });
     }
     splashes = waterFx ? new WaterSplashes() : null;
@@ -2107,7 +2113,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const e = dir.spawn(variant as EnemyVariantId, at, yaw, opts);
         const head = new THREE.Vector3();
         return {
-          id: e.id,
+          id: e.id, body: e.body,
           get alive() {
             return e.alive && dir.list.includes(e);
           },
@@ -2194,7 +2200,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const actNow = () => currentAct(level?.source.acts, game.flags);
     // An unarmed act keeps the gun away the way the Episode 1 holster does (D4); the loadout still carries the pistol.
     const artReview = visit && visit !== 'ud_armfight' && !sessions.upper.storyVisit(visit);
-    const sidearmUp = (): boolean => !artReview && !(visit && interactions.focus?.target.id.startsWith('ud_pull_')) && actNow()?.armed !== false && episodeModules.sidearm() && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
+    const sidearmUp = (): boolean => !artReview && !(visit && level?.currentRoomId() === 'U10') && actNow()?.armed !== false && episodeModules.sidearm() && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
     viewmodel = new Viewmodel({
       scene,
       camera,
@@ -2544,7 +2550,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     if (level?.source.id === 'stairwell') cleanups.push(wireStairwellObjectives(events, () => game.flags));
     guidance = new Guidance({
       events,
-      objectiveMarkers: () => settings.get().objectiveMarkers,
+      ...(visit ? { objectivePosition: sessions.upper.objectivePosition } : {}),
+      objectiveMarkers: () => settings.get().objectiveMarkers && !(visit && level?.currentRoomId() === 'U10' && player.body.z > 8.8),
       input,
       ui: uiRoot,
       scene,
@@ -3062,15 +3069,23 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const loadedCreature = juggernaut as Juggernaut | null; // assigned in the load's callback, which TS cannot follow
     const upper = level && visit ? (await sessions.upper.load()).wireUpperDeck({
       level, visit, game, events, interactions, player, npcs: npcs!, speech: speech!, enemies: sceneEnemies,
+      toast: (title, detail) => toasts?.show(title, detail),
+      camera,
+      score: cue => score!.cue('upperDeck', cue),
+      rifleModel: weaponModels.rifle?.model,
       equipRifles() {
         if (viewmodel!.owns('rifle')) return;
         game.flags['weapon:rifle'] = true;
         events.emit('weapon:given' as never, { weapon: 'rifle' } as never);
         viewmodel!.equip('rifle');
       },
+      guardBones: id => enemies?.director.list.find(e => e.id === id)?.body.bones,
       assistGuard: (id, amount) => { enemies?.director.list.find(e => e.id === id && e.alive)?.body.hurt('torso', amount); },
-      cloudEye: (id, seconds) => { enemies?.director.list.find(e => e.id === id && e.alive)?.body.cloudEye('R', seconds); },
-      burst: pos => gore?.burst(pos, new THREE.Vector3(0, 1, 0)),
+      giveAmmo: amount => viewmodel!.addReserve('rifle', amount),
+      ensureAmmo(weapon, minimum) {
+        const { loaded, reserve } = viewmodel!.ammoOf(weapon);
+        if (loaded + reserve < minimum) viewmodel!.addReserve(weapon, minimum - loaded - reserve);
+      },
       prepareCredits: () => shell.credits?.prepare('ep04'),
       ending() {
         const id = finishEpisode();
@@ -3078,15 +3093,17 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const covered = () => { if (game.mode !== 'title') game.quitToTitle(); };
         void shell.showCredits({ instant: true, fromSlice: true, episode: id }).then(covered, covered);
       },
-      operator: () => playerBody?.humanoid,
       fade: (value, duration) => hud.setFade(value, duration),
-      sound: (name, position) => { audio.play(name, { bus: 'sfx', position, gain: 0.8, reverb: 0.3 }); },
+      sound: (name, position, gain = 1, rate = 1) => {
+        const cue = audio.hasSound(name) ? name : audio.hasSound('metalKnock') ? 'metalKnock' : null;
+        if (cue) audio.play(cue, { bus: 'sfx', position, gain, rate, refDistance: 5, reverb: 0.32 });
+      },
     }) : null;
     if (upper) {
+      score.load('upperDeck');
       cleanups.push(() => upper.dispose());
       await Promise.all([
-        voicePlayer.loadLines([...dialogue.allLines()].filter(l => l.id.startsWith('ud_')), 3),
-        audio.loadSamples({ names: ['coldOpenStatic', 'metalKnock', 'floodDoorSlam', 'squadPistolShot', 'signalsPowerUp', 'signalsHaleLock', 'signalsDeadButton'], concurrency: 2 }),
+        voicePlayer.loadLines([...dialogue.allLines()].filter(l => l.id.startsWith('ud_') || l.id.startsWith('armfight_priya_')), 3),
       ]);
     }
     await episodeModules.preload();
@@ -3322,7 +3339,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       debug = await createDebugTools();
       (globalThis as { __water?: unknown }).__water = { level, waterFx, waterSystem, player, camera, renderer, game, gore, splashes };
       // Scene state for headless checks of scripted scenes (scene-jumps): NPCs, running sequences, doors.
-      (globalThis as { __scene?: unknown }).__scene = { upper, interactions, npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad, chem: () => chemOperate, pacers: () => pacers, audio };
+      (globalThis as { __scene?: unknown }).__scene = { upper, score, interactions, npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad, chem: () => chemOperate, pacers: () => pacers, audio };
       const gui = debug.gui;
       const look = gui.addFolder('Look');
       look.add(renderer, 'toneMappingExposure', 0.1, 2.5, 0.01).name('exposure');
@@ -3966,6 +3983,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           waterFx.update(sceneDt);
         }
         splashes?.update(sceneDt, renderer!.getDrawingBufferSize(splashSize).y, camera.fov);
+        bulletMarks?.update(sceneDt);
         sparks?.update(sceneDt, splashSize.y, camera.fov);
         debris?.update(sceneDt, splashSize.y, camera.fov);
         if (level && level.fogVolumes().length > 0) {
@@ -4150,6 +4168,19 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     warmBodies = new WarmBodies({ poses: new PoseLibrary(loadPoseFile(posesJson)), gore, bodyModels, colliders: world.playerWorld.colliders }, bodyModels);
     warmBodies.group.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
     scene.add(warmBodies.group);
+    if (upper?.warmProp) warmBodies.group.add(upper.warmProp);
+    // Keepsakes share plain and printed surfaces. Warm both with the held
+    // flashlight clamp, without adding another point light to the scene.
+    const keepsake = level?.source.rooms.flatMap(r => r.examinables ?? []).find(e => EXAMINE_OBJECTS[e.object]?.keepsake);
+    if (keepsake) {
+      const library = await examineHeld.library();
+      if (library) {
+        const sample = library.lib.buildExamineObject(keepsake.object, library.textures);
+        viewmodel.prepareExamine(sample.object);
+        warmBodies.group.add(sample.object);
+        cleanups.push(() => sample.dispose());
+      }
+    }
     // And of the gore that has no mesh until blood flies.
     const warmGore = gore.warmSamples();
     scene.add(warmGore);
@@ -4157,6 +4188,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     await compileForPlay(renderer, scene, camera);
     // Shadow-depth programs are built only by drawing: one pass over every caster, the samples among them.
     warmShadowPass(renderer, scene, camera, flashlight.light);
+    upper?.warmProp?.removeFromParent();
     warmGore.removeFromParent();
     warmBodies.release();
     // From here each step of a streamed model's prepare waits for a frame of its own (D3).

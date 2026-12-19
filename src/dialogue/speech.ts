@@ -78,6 +78,7 @@ export interface SayOptions {
   channel?: string;
   /** A PA source that travels with the listener, such as a train's own announcement: `at` is read every frame. */
   follow?: boolean;
+  reflection?: number;
   /** `'wall'`: a local voice heard through a wall, with the fixed muffle of a sound effect's (in-world-audio). */
   through?: 'wall';
   /** A radio line out of a speaker at `at` (someone's handheld, a console): placed in the room and heard like a voice. */
@@ -94,6 +95,7 @@ export interface PlayRequest {
   profile: VoiceProfile;
   at: SayOptions['at'];
   follow?: boolean;
+  reflection?: number;
   handset?: 'handheld' | 'speaker';
   babble: boolean;
 }
@@ -438,6 +440,7 @@ export class SpeechManager {
       line: e.line,
       profile: e.profile,
       at: e.opts.at,
+      ...(e.opts.reflection ? { reflection: e.opts.reflection } : {}),
       ...(e.opts.follow ? { follow: true } : {}),
       ...(e.opts.handset ? { handset: e.opts.handset } : {}),
       babble: e.line.babble ?? this.babble,

@@ -91,6 +91,22 @@ test('a swipe reports the arm that struck (player-hit-feedback)', () => {
   assert.equal(p.hits[0]?.side, 'R');
 });
 
+test('losing a blade in windup cancels the swing, then the remaining hand can strike', () => {
+  const { dir } = director();
+  const p = stubTarget('player', [0, 0, 0], { grabbable: false });
+  dir.addTarget(p);
+  const e = dir.spawn('priyaArm', { x: 0, y: 0, z: -1.2 }, Math.PI);
+  e.body.damage.deathGate = 'protected';
+  run(dir, 6, () => e.state === 'windup');
+  assert.equal(e.state, 'windup');
+  e.body.preSever(['foreArm_L']);
+  e.onDamaged(1, null, 'player', dir);
+  assert.equal(e.state, 'stagger');
+  assert.equal(p.hits.length, 0);
+  run(dir, 6, () => p.hits.length > 0);
+  assert.equal(p.hits[0]?.side, 'R');
+});
+
 test('a staggered body does not start an attack; stagger then resumes the chase', () => {
   const { dir } = director();
   const p = stubTarget('player', [0, 0, 0], { grabbable: false });

@@ -50,3 +50,17 @@ test('idle groans only come from awake infected within range', () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0]!.x, 6);
 });
+
+test('a group wakes once, prioritises a windup and drops dead, removed and bespoke sources', () => {
+  const { v, calls } = rig();
+  const a = { ...zed(2, 'waking') }, b = zed(4, 'waking'), c = zed(6, 'waking');
+  const special = { ...zed(3, 'chase'), hunt: {} };
+  v.update(0.1, [a, b, c, special], at);
+  a.state = 'alerted';
+  v.update(0.1, [a, { ...b, state: 'dead' }, special], at);
+  v.update(1, [a, special], at);
+  assert.deepEqual(calls.map(c => c.x), [2]);
+  a.state = 'windup';
+  v.update(0.1, [a], at);
+  assert.equal(calls.length, 2);
+});

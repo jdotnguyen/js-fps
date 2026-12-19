@@ -171,3 +171,15 @@ test('the entered face of a box gives the normal, against the ray', () => {
   ];
   for (const [p, d, n] of cases) assert.deepEqual(entryNormal(box, p, d).toArray().map((v) => v + 0), n, `${p.toArray()} along ${d.toArray().map((v) => v.toFixed(2))}`);
 });
+
+test('one discharge reports the actual pane or frame and incoming normal', () => {
+  const world = new CollisionWorld();
+  world.add({ min: [-1, 0, -2], max: [1, 2, -1.9], impact: 'glass' });
+  world.add({ min: [-0.1, 0, -1.9], max: [0.1, 2, -1.7], impact: 'metal' });
+  for (const [x, kind] of [[0.1, 'metal'], [0.11, 'glass']] as const) {
+    const shot = fireShot(WEAPON_HITS.shotgun, new THREE.Vector3(x, 1, 0), new THREE.Vector3(0, 0, -1),
+      1, world, { raycast: () => null, applyHit: () => null }, () => 0, 'player', 0);
+    assert.equal(shot.face?.material, kind);
+    assert.equal(shot.face.normal.z, 1);
+  }
+});

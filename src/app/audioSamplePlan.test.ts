@@ -301,3 +301,17 @@ test('the Conservatory loads every recording its encounter and wiring name', () 
   const all = new Set<string>([...at.immediate, ...at.upcoming]);
   assert.deepEqual(recorded.filter((name) => !all.has(name)), [], 'add these to CONSERVATORY_ENCOUNTER_SAMPLES');
 });
+
+test('cold Upper Deck approaches include scripted encounters and remote controls', () => {
+  const level = readLevel('upper_deck') as LevelData;
+  const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: false });
+  for (const [room, cues] of Object.entries({
+    UR15a: ['zombieVoice', 'conservatoryBreakerTrip', 'ribCrush'], U04: ['stalkerSnarl'],
+    U11: ['doorPound', 'skullRoar'], U21: ['conservatoryBreakerThrow', 'winchClunk'],
+    U15: ['juggernautStep', 'r16MonsterRoarBlackout'], U18: ['wingRadioBlip', 'conservatoryShaftBang'],
+  })) {
+    const res = plan.resolve({ room, flags: {} });
+    for (const cue of cues) assert.ok(new Set<string>(res.immediate).has(cue), room + ' lacks ' + cue);
+    assert.ok(!res.immediate.includes('wingDeconLock'));
+  }
+});

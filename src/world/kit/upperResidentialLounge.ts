@@ -6,7 +6,8 @@ import { breakfastFinish, loungeSeat } from './commonsBreakfast.ts';
 import { at, cylinderBetween, pipe, rounded } from './geom.ts';
 import { lathe, slab } from './shapes.ts';
 import { PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
-import { bulgedScreen, crt, drapedBlanket, drawer, fillSupplies, liveGroup, marker, readingLamp, registerFixture, residentialFinish, snapshot, type ResidentialFinish } from './upperResidentialParts.ts';
+import { canvasTexture } from './upperIndustryShared.ts';
+import { bulgedScreen, coastPrint, crt, drapedBlanket, drawer, fillSupplies, liveGroup, marker, pillowGeometry, readingLamp, registerFixture, residentialFinish, snapshot, type ResidentialFinish } from './upperResidentialParts.ts';
 
 /**
  * The Upper Deck's recreation lounge and Katie's cabin (openspec ep04-crew-quarters D2): pool table and lamp, sofa,
@@ -186,13 +187,19 @@ function billiardLamp(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
 }
 
 /** `ud_lounge_sofa`: the Commons' leather sofa, `width` wide, facing -Z, centred on the origin. */
-function loungeSofa(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
+function loungeSofa(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
-  loungeSeat(pb, m, numParam(p, 'width', 1.9));
+  const width = numParam(p, 'width', 1.9);
+  loungeSeat(pb, m, width);
   const source = breakfastFinish(m).leather;
   for (const mesh of pb.object.children) {
     if (mesh instanceof THREE.Mesh && mesh.material === source) mesh.material = lounge(m).leather;
   }
+  const f = residentialFinish(m);
+  const long = width > 2;
+  pb.add(pillowGeometry(0.45, 0.184, 0.45, rng), long ? f.mustard : f.quilt,
+    at((long ? 1 : -1) * (width / 2 - 0.423), 0.702, -0.054, -1.05, long ? 0.33 : -0.33, -0.15));
+  if (long) pb.add(drapedBlanket(0.463, 0.51, 0.38, rng), f.greyWool, at(-0.574, 0.506, 0.112));
   return pb.build();
 }
 
@@ -358,7 +365,19 @@ function arcadeCabinet(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const scr = at(0, 1.29, -D + 0.27, -0.15, 0, 0);
   pb.add(slab(W - 0.04, 0.5, 0.02), m.black, scr);
   animatedScreen(pb, 'ud-attract', ATTRACT_FRAG, new THREE.PlaneGeometry(0.44, 0.34).rotateY(PI), scr.clone().multiply(at(0, 0, -0.012)));
-  pb.add(slab(W - 0.04, 0.2, 0.02), f.amberGlow, at(0, 1.74, -D + 0.25));
+  const title = canvasTexture(512, 160, c => {
+    c.fillStyle = '#142549';
+    c.fillRect(0, 0, 512, 160);
+    c.fillStyle = '#ef5044';
+    c.fillRect(0, 9, 512, 13);
+    c.fillRect(0, 138, 512, 13);
+    c.font = 'italic 900 88px sans-serif';
+    c.textAlign = 'center';
+    c.fillText('RIPTIDE', 254, 118, 445);
+    c.fillStyle = '#ffdd69';
+    c.fillText('RIPTIDE', 260, 109, 445);
+  });
+  pb.add(new THREE.PlaneGeometry(W - 0.04, 0.2).rotateY(PI), new THREE.MeshBasicMaterial({ map: title }), at(0, 1.74, -D + 0.24));
   pb.add(slab(W - 0.02, 0.03, D - 0.22), l.arcadeBody, at(0, 1.85, -D / 2 + 0.11));
   pb.solid(-W / 2, 0, -D, W / 2, 1.86, 0, 'metal');
   return pb.build();
@@ -466,7 +485,15 @@ function dartCorner(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     pb.add(slab(0.28, 0.58, 0.003), f.slate, at(c.x, c.y, c.z, 0, ry, 0).multiply(at(0, 0, 0.012)));
     pb.add(new THREE.SphereGeometry(0.01, 8, 6), f.brass, at(c.x, c.y, c.z, 0, ry, 0).multiply(at(s * 0.13, 0, -0.014)));
   }
-  pb.add(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 12).rotateX(PI / 2), f.chrome, at(0, cy + 0.42, -0.07));
+  // A small reflector over the oche lights both the target and score slate.
+  for (const x of [-0.54, 0.32])
+    pb.add(cylinderBetween(V(x, 2.29, 0), V(x, 2.29, -0.62), 0.018, 8), f.brass);
+  pb.add(rounded(1.342, 0.108, 0.181, 0.034, 1), f.brass, at(-0.11, 2.29, -0.63));
+  pb.add(slab(1.235, 0.021, 0.105), f.amberGlow, at(-0.11, 2.232, -0.63));
+  pb.light([-0.11, 2.183, -0.64], 'wall', 0, undefined, {
+    embedded: true, aim: [0, -0.8, 0.68], cone: 74, fill: { share: 0.45, ahead: 0.11 },
+    optics: { decay: 1.22, penumbra: 0.83 },
+  });
   // The tournament board.
   const sx = numParam(p, 'scores', -1) < 0 ? -1 : 1;
   const bx = sx * 0.78;
@@ -777,7 +804,7 @@ function cabinDesk(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
 }
 
 // C2. Local -Z is the working side of the galley counter.
-function kitchenette(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
+function kitchenette(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
   const f = residentialFinish(m);
   const l = lounge(m);
@@ -785,14 +812,27 @@ function kitchenette(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     pb.add(rounded(w, h, d, r, 1), mat, at(x, y, z));
   }
   panel(f.woodDark, 0, 1.2, -0.033, 3.84, 2.4, 0.061);
+  const medical = strParam(p, 'drawer', '');
   panel(f.plastic, 0, 0.44, -0.338, 3.78, 0.88, 0.64);
   panel(f.creamWorn, 0, 2.12, -0.227, 3.8, 0.77, 0.45);
   for (let i = 0; i < 6; i++) {
     const x = (i - 2.5) * 0.63;
     const side = i % 2 === 0 ? 1 : -1;
-    panel(i === 5 ? f.cream : f.petrol, x, 0.465, -0.68, 0.621, 0.8, 0.065, 0.019);
+    if (medical && i === 0) {
+      panel(f.petrol, x, 0.337, -0.68, 0.621, 0.544, 0.065, 0.019);
+      drawer(pb, {
+        x, y: 0.745, z: -0.717, w: 0.617, h: 0.24, depth: 0.38, travel: 0.39,
+        front: f.cream, inside: f.lockerInside, handle: m.steelBrushed, fixture: medical, fill: fillSupplies(m, f),
+      });
+      panel(f.cream, x, 0.36, -0.72, 0.19, 0.19, 0.014);
+      panel(f.redCross, x, 0.36, -0.731, 0.044, 0.14, 0.008);
+      panel(f.redCross, x, 0.36, -0.732, 0.14, 0.044, 0.008);
+    } else {
+      panel(i === 5 ? f.cream : f.petrol, x, 0.465, -0.68, 0.621, 0.8, 0.065, 0.019);
+    }
     panel(f.cream, x, 2.12, -0.464, 0.622, 0.752, 0.05, 0.015);
     for (const [y, z] of [[0.696, -0.74], [1.882, -0.517]] as const) {
+      if (medical && i === 0 && y < 1) continue;
       const hx = x + side * 0.241;
       for (const dy of [-0.062, 0.062]) panel(f.brass, hx, y + dy, z + 0.014, 0.02, 0.02, 0.055);
       panel(f.brass, hx, y, z - 0.012, 0.02, 0.146, 0.025);
@@ -836,6 +876,17 @@ function loungeCorner(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const f = residentialFinish(m);
   const l = lounge(m);
   pb.add(slab(3.36, 0.018, 2.86), f.curtainDark, at(0.05, 0.009, 0.29));
+  // The throw rug's broad sea-green band stays visible across the dark carpet.
+  for (const side of [-1, 1]) {
+    for (const [offset, width, dye] of [[0.046, 0.015, f.ration], [0.131, 0.124, f.petrol], [0.221, 0.013, f.counter]] as const) {
+      const w = 1.68 - offset, d = 1.43 - offset;
+      pb.add(slab(width, 0.003, 2 * d + width), dye, at(0.05 + side * w, 0.021, 0.29));
+      pb.add(slab(2 * w - width, 0.003, width), dye, at(0.05, 0.021, 0.29 + side * d));
+    }
+    const knot = slab(0.06, 0.002, 0.06);
+    for (let i = -8; i <= 8; i++) pb.add(knot, f.ration, at(0.05 + i * 0.178, 0.025, 0.29 + side * 1.299, 0, PI / 4));
+    for (let j = -7; j <= 7; j++) pb.add(knot, f.ration, at(0.05 + side * 1.549, 0.025, 0.29 + j * 0.178, 0, PI / 4));
+  }
   pb.add(rounded(1.29, 0.07, 0.72, 0.031), f.wood, at(0, 0.431, 0));
   for (const s of [-1, 1]) for (const t of [-1, 1]) {
     pb.add(slab(0.059, 0.4, 0.059), f.woodDark, at(0.55 * s, 0.2, t * 0.265));
@@ -846,27 +897,36 @@ function loungeCorner(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     pb.add(slab(0.218, 0.036, 0.302), l.spines[i]!, place);
     pb.add(slab(0.22, 0.028, 0.304), f.paper, place);
   }
-  pb.add(new THREE.CylinderGeometry(0.052, 0.036, 0.117, 14), f.ceramic, at(0.34, 0.525, -0.08));
+  // An abandoned half sandwich and the last of the coffee beside the library books.
+  pb.add(lathe([[0, 0], [0.036, 0], [0.052, 0.117], [0.047, 0.117], [0.031, 0.006], [0, 0.006]], 20), f.ceramic, at(0.34, 0.466, -0.08));
+  pb.add(new THREE.CylinderGeometry(0.035, 0.035, 0.003, 20), f.leather, at(0.34, 0.503, -0.08));
   pb.add(new THREE.TorusGeometry(0.033, 0.007, 6, 12), f.ceramic, at(0.385, 0.532, -0.08));
-  // Framed ship above the sofa and a small lending library beside it.
-  const art = at(-2.233, 1.78, 0.64, 0, -PI / 2);
-  pb.add(slab(1.41, 0.9, 0.052), f.walnut, art);
-  const frame = (x: number, y: number, z: number) => art.clone().multiply(at(x, y, z));
-  pb.add(slab(1.33, 0.82, 0.01), f.cream, frame(0, 0, -0.031));
-  pb.add(slab(1.15, 0.16, 0.004), f.pics.sea, frame(0, -0.191, -0.039));
-  pb.add(rounded(0.87, 0.099, 0.009, 0.004), f.ink, frame(0, -0.077, -0.045));
-  for (const x of [-0.225, 0.1, 0.262]) {
-    pb.add(slab(0.008, 0.3, 0.01), f.ink, frame(x, 0.112, -0.046));
-    pb.add(slab(0.127, 0.024, 0.01), f.ink, frame(x, 0.15, -0.046));
+  pb.add(lathe([[0, 0], [0.091, 0], [0.133, 0.015], [0.132, 0.019], [0.092, 0.005], [0, 0.005]], 28), f.ceramic, at(0.139, 0.467, 0.091));
+  pb.add(new THREE.TorusGeometry(0.122, 0.002, 5, 32), f.petrol, at(0.139, 0.485, 0.091, PI / 2));
+  const toast = new THREE.Shape();
+  toast.moveTo(0, 0);
+  toast.lineTo(0.115, 0);
+  toast.lineTo(0, 0.115);
+  toast.closePath();
+  for (const [i, mat] of [f.cream, f.ration, f.cream].entries()) {
+    const layer = new THREE.ExtrudeGeometry(toast, { depth: 0.012, bevelSegments: 1, bevelSize: 0.002, bevelThickness: 0.002 });
+    pb.add(layer.rotateX(-PI / 2), mat, at(0.101, 0.475 + i * 0.016, 0.148, 0, 0.25 + i * 0.03));
   }
-  pb.add(slab(0.34, 0.075, 0.009), f.ink, frame(-0.046, 0.008, -0.041));
+  for (let i = 0; i < 12; i++) {
+    pb.add(new THREE.IcosahedronGeometry(rng.range(0.001, 0.004)), f.ration, at(rng.range(0.14, 0.2), 0.475, rng.range(0.034, 0.095)));
+  }
+  // Framed ship above the sofa and a small lending library beside it.
+  coastPrint(pb, f, at(-2.233, 1.78, 0.64, 0, -PI / 2), 1.766, 'steamer');
   pb.add(slab(1.49, 2.06, 0.3), f.walnut, at(2.67, 1.03, 2.473));
   for (let j = 0; j < 6; j++) {
     const y = 0.1 + j * 0.325;
     pb.add(slab(1.49, 0.033, 0.302), f.wood, at(2.67, y, 2.33));
     for (let i = 0; i < 21; i++) {
       const h = rng.range(0.181, 0.30);
-      pb.add(slab(0.058, h, 0.202), l.spines[rng.int(0, 7)]!, at(2.013 + 0.065 * i, y + 0.017 + h / 2, 2.278));
+      const x = 2.013 + 0.065 * i;
+      pb.add(slab(0.058, h, 0.202), l.spines[rng.int(0, 7)]!, at(x, y + 0.017 + h / 2, 2.278));
+      pb.add(slab(0.048, 0.029, 0.006), f.paper, at(x, y + 0.047, 2.173));
+      if (i % 3 !== j % 3) pb.add(slab(0.053, 0.009, 0.006), f.brass, at(x, y + h - 0.04, 2.173));
     }
   }
   pb.solid(1.925, 0, 2.17, 3.415, 2.06, 2.62, 'metal');

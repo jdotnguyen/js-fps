@@ -11,25 +11,10 @@ interface Receiver {
 }
 
 const staticTrack = 'assets/audio/ambience/bed-radio-static.mp3';
-const take = (id: string) => 'assets/vo/' + id + '.mp3';
-type Packet = typeof data.packets[number];
+const tap = 'assets/audio/ambience/oneshot-phone-speaker.mp3';
+const fail = 'assets/audio/cinematic/phone-call-end.mp3';
 
-/** Each bar shows the actual peak in that slice of the recovered recording. */
-function envelope(clip: AudioBuffer | undefined) {
-  const samples = clip?.getChannelData(0);
-  const bars = 232;
-  return Array.from({ length: bars }, (_, i) => {
-    if (!samples) return 0;
-    let peak = 0;
-    for (let j = Math.floor(i * samples.length / bars); j < (i + 1) * samples.length / bars; j++) {
-      peak = Math.max(peak, Math.abs(samples[j]!));
-    }
-    return Math.sqrt(peak);
-  });
-}
-
-function paint(g: CanvasRenderingContext2D, index: number, text: string, bars: number[], progress: number, reduced: boolean) {
-  const packet = data.packets[index];
+function paint(g: CanvasRenderingContext2D, t: number, reduced: boolean) {
   const ink = '#dcf5ef';
   const cyan = '#63e1d1';
   const amber = '#ffae68';
@@ -48,49 +33,34 @@ function paint(g: CanvasRenderingContext2D, index: number, text: string, bars: n
   label(data.operator, 1002, 95, 20, cyan);
   g.fillStyle = '#427078';
   g.fillRect(96, 117, 1088, 2);
-  for (let i = 0; i < data.packets.length; i++) {
-    const x = 96 + 157 * i;
-    const active = i === index;
-    g.fillStyle = active ? amber : i < index ? cyan : '#294650';
-    g.fillRect(x, 581, 143, active ? 7 : 3);
-    label('0' + (i + 1) + '   ' + data.packets[i]!.time, x, 622, 19, active ? amber : i < index ? cyan : '#8ca7ac');
-  }
-  if (packet) {
-    label('0' + (index + 1) + '   /   ' + packet.station, 96, 193, 34);
-    label('PLAYBACK', 1070, 193, 21, amber);
-    const cursor = reduced ? bars.length : bars.length * progress;
-    for (let i = 0; i < bars.length; i++) {
-      const height = 2 + bars[i]! * 144;
-      g.fillStyle = i <= cursor ? cyan : '#48767e';
-      g.fillRect(96 + i * 4.69, 309 - height / 2, 3, height);
+  if (t < 6) {
+    const count = reduced ? 7 : Math.min(7, 1 + Math.floor(t * 2.5));
+    label('DISTRESS   /   SURFACE RELAY', 96, 202, 24, cyan);
+    label('0' + count + ' / 07', 96, 365, 108);
+    label(count === 7 ? 'PACKETS RECEIVED' : 'RECEIVING', 690, 354, 34, cyan);
+    for (const [i, packet] of data.packets.entries()) {
+      const x = 96 + 157 * i;
+      g.fillStyle = i < count ? cyan : '#294650';
+      g.fillRect(x, 472, 140, 9);
+      label(packet.time, x, 535, 22, i < count ? ink : '#588284');
     }
-    if (!reduced) {
-      g.fillStyle = amber;
-      g.fillRect(96 + progress * 1088, 229, 2, 160);
-    }
-    label('TRANSCRIPT', 96, 434, 18, cyan);
   } else {
-    label('LOCAL COPY SAVED    /    07 OF 07', 96, 193, 27, cyan);
-    label('TO    JOSH BURRILL', 96, 305, 32);
-    if (progress > 0.54) label(data.delivery, 96, 524, 23, amber);
-  }
-  let row = '';
-  let y = packet ? 477 : 389;
-  g.font = '600 27px Consolas, monospace';
-  for (const word of text.split(' ')) {
-    if (g.measureText(row + word).width > 1075) {
-      label(row, 96, y, 27);
-      y += 34;
-      row = '';
+    label('TO    JOSH BURRILL', 240, 191, 28, cyan);
+    for (const [i, message] of data.earlier.entries()) label(message, 240, 256 + i * 46, 24, '#9bb6b8');
+    if (t > 10) {
+      g.fillStyle = '#163e47';
+      g.fillRect(211, 402, 860, 98);
+      label(data.reply, 240, 457, 26);
+      label(t < 14 ? 'SENDING…' : data.delivery, 824, 561, 30, t < 14 ? cyan : amber);
     }
-    row += word + ' ';
   }
-  label(row, 96, y, 27);
-  g.fillStyle = 'rgba(0,0,0,.08)';
-  for (let y = 0; y < 720; y += 4) g.fillRect(0, y, 1280, 1);
+  if (!reduced && t > 19) {
+    g.fillStyle = 'rgba(0,0,0,' + Math.min(1, t - 19) + ')';
+    g.fillRect(0, 0, 1280, 720);
+  }
 }
 
-/** An interrupted roll. The receiver survives the game teardown and uses the menu mix. */
+/** Post-roll receipt only. The calls stay in Signals and Medbay. */
 export function createSurfacePackets(o: Receiver): CreditsScene {
   const { ctx } = o;
   const buffers = new Map<string, AudioBuffer>();
@@ -100,8 +70,7 @@ export function createSurfacePackets(o: Receiver): CreditsScene {
   let gain: GainNode | undefined;
   let close: (() => void) | undefined;
   const prepare = () => prepared ??= Promise.all([
-    staticTrack,
-    ...data.packets.flatMap(p => p.tail ? [take(p.audio), take(p.tail)] : [take(p.audio)]),
+    staticTrack, tap, fail,
   ].map(async file => {
     try {
       const response = await fetch(o.baseUrl + file, { signal: loader.signal });
@@ -109,7 +78,7 @@ export function createSurfacePackets(o: Receiver): CreditsScene {
       const buf = await ctx.decodeAudioData(await response.arrayBuffer());
       if (!loader.signal.aborted) buffers.set(file, buf);
     } catch {
-      // A missing recording still has its transcript, and never strands the roll.
+      // The receipt and phone display still work without the sound.
     }
   })).then(() => {});
 
@@ -151,69 +120,48 @@ export function createSurfacePackets(o: Receiver): CreditsScene {
     const g = canvas.getContext('2d');
     if (!g) return;
     o.parent.appendChild(canvas);
-    const cuts = data.packets.flatMap((p: Packet, index) => {
-      const lines = [{ index, file: p.audio, text: p.transcript }];
-      if (p.tail && p.second) lines.push({ index, file: p.tail, text: p.second });
-      return lines;
-    });
-    cuts.push({ index: data.packets.length, file: '', text: data.reply });
-    return new Promise<void>(resolve => {
-      let voice: AudioBufferSourceNode | undefined;
+    await new Promise<void>(resolve => {
+      const start = performance.now();
       let frame = 0;
+      let sent = false, failed = false;
+      const active = new Set<AudioBufferSourceNode>();
+      function phone(file: string) {
+        const buffer = buffers.get(file);
+        if (!buffer) return;
+        const node = ctx.createBufferSource();
+        node.buffer = buffer;
+        node.connect(o.ambience);
+        active.add(node);
+        node.onended = () => { active.delete(node); node.disconnect(); };
+        node.start();
+      }
       function finish() {
         signal.removeEventListener('abort', finish);
         cancelAnimationFrame(frame);
-        voice?.stop();
-        voice?.disconnect();
+        for (const node of active) { node.stop(); node.disconnect(); }
+        active.clear();
         canvas.remove();
         close = undefined;
         resolve();
       }
+      function render(now: number) {
+        const t = (now - start) / 1000;
+        if (t >= 20) return finish();
+        if (!sent && t >= 10) { sent = true; phone(tap); }
+        if (!failed && t >= 14) { failed = true; phone(fail); }
+        paint(g!, t, o.reducedMotion());
+        frame = requestAnimationFrame(render);
+      }
       close = finish;
       signal.addEventListener('abort', finish, { once: true });
-
-      function next() {
-        const cut = cuts.shift();
-        if (!cut) return finish();
-        const clip = buffers.get(take(cut.file));
-        const bars = envelope(clip);
-        const seconds = Math.max(clip?.duration ?? 0, cut.file ? Math.max(2.4, cut.text.length / 20) : 5.8);
-        const start = performance.now();
-        if (clip) {
-          const source = ctx.createBufferSource();
-          source.buffer = clip;
-          const filter = ctx.createBiquadFilter();
-          filter.type = 'highpass';
-          filter.frequency.value = 320;
-          source.connect(filter).connect(o.voice);
-          source.onended = () => {
-            source.disconnect();
-            filter.disconnect();
-            if (voice === source) voice = undefined;
-          };
-          voice = source;
-          source.start();
-        }
-        function render(now: number) {
-          const elapsed = (now - start) / 1000;
-          if (elapsed > seconds + 0.6 && (!voice || ctx.state !== 'running')) {
-            voice?.stop();
-            voice = undefined;
-            return next();
-          }
-          paint(g!, cut!.index, cut!.text, bars, Math.min(1, elapsed / (clip?.duration || seconds)), o.reducedMotion());
-          frame = requestAnimationFrame(render);
-        }
-        render(start);
-      }
-      next();
+      render(start);
     });
   }
 
   return {
     prepare,
     carry: { start, fadeOut },
-    midRoll: { at: 0.36, play },
+    afterCards: play,
     dispose() {
       loader.abort();
       close?.();

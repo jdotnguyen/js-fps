@@ -1,5 +1,14 @@
 {
  "poses": {
+  "priya_window_seat": {
+   "joints": {
+    "upperArm_R": [6, 0, 7],
+    "foreArm_R": [15, 0, 0],
+    "upperArm_L": [-4, 18, -63],
+    "foreArm_L": [21, 53, -21],
+    "hand_L": [6, 32, -8]
+   }
+  },
   "priya_crouch": {
    "pelvis": [
     0,

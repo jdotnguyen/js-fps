@@ -26,7 +26,7 @@ const L = MEDBAY_LOOP;
 const snap = snapper(L);
 
 /** Priya's motif (midi, start beat, length in beats), two bars repeated with a turn: E G B A | G F# E . */
-const MOTIF: ReadonlyArray<readonly [number, number, number]> = [
+export const PRIYA_MOTIF: ReadonlyArray<readonly [number, number, number]> = [
   [76, 0, 1], [79, 1, 1], [83, 2, 1.5], [81, 3.5, 0.5],
   [79, 4, 1], [78, 5, 1], [76, 6, 2],
   [76, 8, 1], [79, 9, 1], [83, 10, 1], [84, 11, 1],
@@ -80,7 +80,7 @@ function glass(sr: number, n: number): Stereo {
 }
 
 /** A music-box / felt-piano note: bright attack, fast decay, warm second partial, a little felt thump. */
-function boxNote(out: Stereo, sr: number, at: number, note: number, amp: number, detune = 0): void {
+export function boxNote(out: Stereo, sr: number, at: number, note: number, amp: number, detune = 0): void {
   const f = midi(note) * cents(detune);
   const start = Math.round(at * sr);
   const len = Math.round(2.6 * sr);
@@ -98,7 +98,7 @@ function boxNote(out: Stereo, sr: number, at: number, note: number, amp: number,
 function priya(sr: number, n: number): Stereo {
   const out = stereo(n);
   // The motif twice per loop: bars 1-4 and 5-8, the second a touch softer.
-  for (const rep of [0, 16]) for (const [note, beat] of MOTIF) boxNote(out, sr, (rep + beat) * MEDBAY_BEAT, note, rep === 0 ? 0.5 : 0.42);
+  for (const rep of [0, 16]) for (const [note, beat] of PRIYA_MOTIF) boxNote(out, sr, (rep + beat) * MEDBAY_BEAT, note, rep === 0 ? 0.5 : 0.42);
   // A low E under each phrase, so it is warm rather than tinkly.
   for (let bar = 0; bar < MEDBAY_BARS; bar += 2) boxNote(out, sr, bar * MEDBAY_BAR, 52, 0.3);
   return withRoom(out, sr, 0.45, 3.2, 0.5);

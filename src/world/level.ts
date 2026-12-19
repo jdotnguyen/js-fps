@@ -55,6 +55,7 @@ import type { KillAttacker } from '../ai/killAttacker.ts';
 import { gridNodes, NavGraph, type Navigator, type P3 } from '../ai/nav.ts';
 import { NavMeshNav, navmeshReady } from '../ai/navmesh.ts';
 import { buildExterior, type Exterior, type ExteriorWindow } from '../render/fx/exterior.ts';
+import { seabedTextures } from '../render/fx/seabed.ts';
 import { exteriorUniforms, type ExteriorLamp } from '../render/fx/exteriorLight.ts';
 import { VoiceGraph, type VoicePath, type VoicePortal } from '../audio/voicePath.ts';
 import type { WorldSfxEvent, WorldSoundLoop } from '../audio/propAudio.ts';
@@ -545,6 +546,7 @@ export class Level implements World, CaptureHost {
   private readonly intercomGrilles: Array<{ id: string; room: string; sources: string[]; position: THREE.Vector3; level: number }> = [];
   private readonly roomById = new Map<string, RoomRuntime>();
   private readonly doors: DoorRuntime[] = [];
+  private readonly navGates: Collider[] = [];
   private portalCuller!: PortalCuller;
   private readonly visibleRoomIds = new Set<string>();
   private hull!: ExteriorHull;
@@ -2151,6 +2153,7 @@ export class Level implements World, CaptureHost {
       const c = out.colliders[i]!;
       const col = this.collision.add(transformBox(c, matrix), tag, surfaceOf.get(c) ?? null);
       if (c.enabled === false) col.enabled = false;
+      if (c.navGate) this.navGates.push(col);
       out.bindCollider?.(i, col);
       added.push(col);
       surfaceOf.delete(c);
@@ -2528,26 +2531,47 @@ export class Level implements World, CaptureHost {
     return () => s.delete(fn);
   }
 
-  /** Doors and "use" triggers as ADR-0004 interactables. */
   private nav: Navigator | null = null;
+
+  private navigationDoors() {
+    // Auto doors can slide open on approach. A prop gate only opens when its
+    // owner disables the leaf. Both must be absent from the static voxel bake.
+    const doors = this.doors.map(d => ({
+      id: d.data.id, box: d.collider,
+      isOpen: () => !d.collider.enabled || d.state === 'open' || this.opensForActors(d),
+    }));
+    for (const box of this.navGates) {
+      doors.push({ id: 'gate:' + box.id, box, isOpen: () => !box.enabled });
+    }
+    // Recast's six-bit area reserves 0 for null and 63 for ordinary walkable spans.
+    if (this.navGates.length && doors.length > 62) throw new Error('[nav] more than 62 doors and gates');
+    return doors;
+  }
+
+  private cacheMesh(mesh: NavMeshNav, start: number) {
+    const missing = mesh.unmarkedDoors();
+    if (missing.some(id => id.startsWith('gate:'))) {
+      mesh.destroy();
+      throw new Error(`[nav] missing gate strip: ${missing.join(', ')}`);
+    }
+    if (missing.length) console.warn(`[nav] doorways with no navmesh: ${missing.join(', ')}`);
+    console.info(`[nav] navmesh: ${mesh.edgeCount()} polygons in ${(performance.now() - start).toFixed(0)} ms`);
+    this.nav = mesh;
+    return mesh;
+  }
 
   /** Build the Recast navmesh asynchronously (off-thread in browsers via navmeshWorker) and cache it. */
   async buildNavAsync(): Promise<Navigator> {
     if (this.nav) return this.nav;
     const t0 = performance.now();
-    // Unlocked auto doors and doors actively commanded open count as passable so NPCs path through the doorway instead of walking straight into walls while the leaf slides open.
-    const navDoors = this.doors.map((d) => ({ id: d.data.id, box: d.collider as Aabb, isOpen: () => !d.collider.enabled || d.state === 'open' || this.opensForActors(d) }));
-    const leaves = new Set<unknown>(this.doors.map((d) => d.collider));
+    const navDoors = this.navigationDoors();
+    const leaves = new Set(navDoors.map(d => d.box));
     const mesh = await NavMeshNav.buildAsync({
       world: this.collision,
       boxes: this.collision.colliders.filter((c) => c.enabled && !c.playerOnly && !leaves.has(c)),
       doors: navDoors,
     });
-    const missing = mesh.unmarkedDoors();
-    if (missing.length) console.warn(`[nav] doorways with no navmesh: ${missing.join(', ')}`);
-    console.info(`[nav] navmesh: ${mesh.edgeCount()} polygons in ${(performance.now() - t0).toFixed(0)} ms`);
-    this.nav = mesh;
-    return mesh;
+    return this.cacheMesh(mesh, t0);
   }
 
   /**
@@ -2558,21 +2582,14 @@ export class Level implements World, CaptureHost {
   navGraph(): Navigator {
     if (this.nav) return this.nav;
     const t0 = performance.now();
-    // Unlocked auto doors count as passable: they open for any body that walks up (setActors).
-    // Unlocked auto doors and doors actively commanded open count as passable so NPCs path through the doorway instead of walking straight into walls while the leaf slides open.
-    const navDoors = this.doors.map((d) => ({ id: d.data.id, box: d.collider as Aabb, isOpen: () => !d.collider.enabled || d.state === 'open' || this.opensForActors(d) }));
+    const navDoors = this.navigationDoors();
     if (navmeshReady()) {
-      const leaves = new Set<unknown>(this.doors.map((d) => d.collider));
+      const leaves = new Set(navDoors.map(d => d.box));
       const mesh = new NavMeshNav({ world: this.collision, boxes: this.collision.colliders.filter((c) => c.enabled && !c.playerOnly && !leaves.has(c)), doors: navDoors });
-      const missing = mesh.unmarkedDoors();
-      if (missing.length) console.warn(`[nav] doorways with no navmesh: ${missing.join(', ')}`);
-      console.info(`[nav] navmesh: ${mesh.edgeCount()} polygons in ${(performance.now() - t0).toFixed(0)} ms`);
-      this.nav = mesh;
-      return mesh;
+      return this.cacheMesh(mesh, t0);
     }
     const nodes: P3[] = this.debug.nav.map((v) => ({ x: v.x, y: v.y, z: v.z }));
-    for (const door of this.doors) {
-      const c = door.collider;
+    for (const { box: c } of navDoors) {
       const cx = (c.minX + c.maxX) / 2;
       const cz = (c.minZ + c.maxZ) / 2;
       // The door's thin axis is its normal.
@@ -2587,6 +2604,7 @@ export class Level implements World, CaptureHost {
     return graph;
   }
 
+  /** Doors and "use" triggers as ADR-0004 interactables. */
   registerInteractions(interactions: Interactions): () => void {
     const offs: Array<() => void> = [];
     for (const t of this.triggers) {
@@ -3928,7 +3946,8 @@ export class Level implements World, CaptureHost {
     for (const m of Object.values(this.deps.materials)) {
       if (m instanceof THREE.Material) sharedMats.add(m);
     }
-    const sharedTex = new Set<THREE.Texture>();
+    // Dropping a speculative title world must not close bitmaps used by the next level.
+    const sharedTex = seabedTextures();
     const texSlots = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap', 'displacementMap'] as const;
     for (const m of sharedMats) {
       const rec = m as unknown as Record<string, unknown>;

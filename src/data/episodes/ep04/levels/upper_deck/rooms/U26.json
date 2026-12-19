@@ -1,0 +1,64 @@
+{
+  "id": "U26",
+  "name": "Repair Workshop",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "visibleFrom": ["U06"],
+  "atmosphere": {
+    "fog": "#15130e",
+    "fogDensity": 0.018,
+    "ambient": "normal",
+    "reverb": "metal_corridor",
+    "ambience": "hull_hum",
+    "capture": [21, 5.6, 5.2]
+  },
+  "layout": {
+    "cells": [[3,1],[4,1],[5,1],[6,1],[7,1],[3,2],[4,2],[5,2],[6,2],[7,2]],
+    "deck": 1,
+    "floor": "floor_ud_works",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_ud_works"],
+    "open": ["6,1,n"],
+    "ceiling": "ceiling",
+    "fixtures": [[3,2],[5,1],[7,1]]
+  },
+  "lights": [
+    { "id": "ud_u26_receiving", "slot": 2, "pattern": "steady", "color": "#b5d8ea", "intensity": 12, "range": 9, "shadow": true, "drop": 0.58 },
+    { "id": "ud_u26_bench", "slot": 0, "pattern": "steady", "color": "#ffc887", "intensity": 14, "range": 10, "shadow": true, "shaft": 0.03 },
+    { "id": "ud_u26_return", "slot": 1, "pattern": "steady", "color": "#a7d7d7", "intensity": 11, "range": 9, "shadow": true },
+    { "id": "ud_u26_reserve", "slot": 3, "pattern": "steady", "color": "#ffbe69", "intensity": 7.8, "range": 7, "drop": 0, "shadow": true, "priority": 1 },
+    { "id": "ud_u26_task", "slot": 4, "pattern": "steady", "color": "#ffe2ac", "intensity": 8.2, "range": 7, "drop": 0, "emissive": 0.88, "shadow": true },
+    { "id": "ud_u26_tools", "slot": 5, "pattern": "steady", "color": "#a4dded", "intensity": 7.8, "range": 7, "drop": 0, "emissive": 0.77, "shadow": true },
+    { "id": "ud_u26_hoist", "slot": 6, "pattern": "steady", "color": "#ffbd74", "intensity": 14, "range": 9, "drop": 0, "shadow": true, "cookie": "grille" },
+    { "id": "ud_u26_feeder", "slot": 7, "pattern": "steady", "color": "#badcef", "intensity": 12, "range": 8, "drop": 0, "shadow": true }
+  ],
+  "props": [
+    { "kit": "ud_services_panel", "pos": [24, 4, 9.67], "rot": 180, "params": { "override": true } },
+    { "kit": "ud_rewind_bench", "pos": [20.71, 4, 9.67], "rot": 180, "params": { "test": true } },
+    { "kit": "ud_rewind_bench", "pos": [14.23, 4, 2.33] },
+    { "kit": "ud_workshop_leads", "pos": [18.74, 4, 2.36] },
+    { "kit": "ud_works_first_aid", "pos": [17.98, 5.46, 9.668], "rot": 180 },
+    { "kit": "ud_services_notice", "pos": [29.64, 5.6, 4.19], "rot": 270, "params": { "label": "TEST BAY", "note": "ISOLATE BEFORE REPAIR" } },
+    { "kit": "ud_cable_drum", "pos": [13.54, 4, 6.27], "params": { "hoist": true } },
+    { "kit": "ud_cable_drum", "pos": [17.6, 4, 4.63], "rot": 90 },
+    { "kit": "ud_cable_drum", "pos": [26.87, 4, 7.37], "rot": 180 },
+    { "kit": "ud_store_rack", "pos": [20.41, 4, 6.4], "rot": 180, "params": { "repair": true } },
+    { "kit": "crate_stack", "pos": [11.48, 4, 3.88], "rot": 90 },
+    { "kit": "crate", "pos": [15.32, 4, 8.94], "params": { "size": 1.1 } },
+    { "kit": "service_panel", "pos": [29.64, 4, 6.16], "rot": 90, "params": { "warped": false } },
+    { "kit": "ud_services_notice", "pos": [24, 6.65, 9.65], "rot": 180, "params": { "label": "RESERVE BUS", "note": "OPERATIONS   /   +1 CIRCUIT" } },
+    { "kit": "ud_services_notice", "pos": [28, 6.77, 2.36], "params": { "label": "CREW QUARTERS", "note": "LINK RESERVE TO RELEASE" } },
+    { "kit": "cable_tray", "pos": [20, 4, 5.52], "params": { "length": 19.25, "drop": 0.34, "ceiling": 3.2 } },
+    { "kit": "pipe_run", "pos": [20, 4, 7.83], "params": { "length": 19.35, "height": 2.79, "paint": "teal", "hung": true, "ceiling": 3.2 } },
+    { "kit": "laundry_cage_lamp", "pos": [15.94, 4, 9.68], "rot": 180, "params": { "y": 2.12, "color": "#ffbd74", "glow": 1.4, "halo": 0.45 } },
+    { "kit": "laundry_cage_lamp", "pos": [29.67, 4, 8.3], "rot": 270, "params": { "y": 2.15, "color": "#badcef", "glow": 1.2 } },
+    { "kit": "blood_decal", "pos": [17.37, 4.005, 6.19], "rot": 34, "params": { "surface": "floor", "variant": "smear", "width": 1.15, "height": 0.42, "seed": "ud-winder" } }
+  ],
+  "anchors": [
+    { "id": "u26_katie", "pos": [15.46, 4, 5.69], "yaw": 265 },
+    { "id": "u26_fitter", "pos": [16.51, 4, 7.22], "yaw": 90 },
+    { "id": "u26_wireman", "pos": [26.33, 4, 5.4], "yaw": 166 },
+    { "id": "u26_override", "pos": [24, 5.4, 9.47], "yaw": 180 }
+  ]
+}

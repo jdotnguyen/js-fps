@@ -17,6 +17,34 @@ import { WEAPON_IDS, type WeaponId } from './rig.ts';
 
 const DT = 1 / 60;
 
+test('examining swaps point lights without changing the warmed light count, even on interruption', () => {
+  const { vm, step } = rig();
+  const count = () => {
+    let n = 0;
+    vm.group.traverseVisible(node => { if (node instanceof THREE.PointLight) n++; });
+    return n;
+  };
+  step(1);
+  const warmed = count();
+  assert.ok(warmed > 0);
+  for (const instant of [false, true]) {
+    const root = new THREE.Group();
+    root.add(new THREE.PointLight());
+    vm.setHeldExamine({ root, radius: 0.1, reach: 0.1 });
+    step(DT);
+    assert.equal(count(), warmed);
+    step(0.5);
+    assert.equal(count(), warmed);
+    vm.setHeldExamine(null, instant);
+    step(DT);
+    assert.equal(count(), warmed);
+    step(0.5);
+    assert.equal(count(), warmed);
+    assert.equal(root.parent, null);
+  }
+  vm.dispose();
+});
+
 function weapon(id: WeaponId, clips: Record<string, number>): GlbWeapon {
   const scene = new THREE.Group();
   const bone = new THREE.Object3D();

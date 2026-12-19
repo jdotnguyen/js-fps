@@ -23,7 +23,7 @@
     { "kit": "blood_decal", "pos": [49.26,4.825,6.73], "rot": 70, "params": { "surface": "floor", "variant": "pool", "width": 0.6, "height": 0.45, "seed": "secroom-desk-pool", "flush": true } },
     { "kit": "blood_decal", "pos": [49.8,4,7.38], "rot": 30, "params": { "surface": "floor", "variant": "pool", "width": 1.2, "height": 1, "seed": "secroom-pool" } },
     { "kit": "blood_decal", "pos": [50.4,4,8.48], "rot": 29, "params": { "surface": "floor", "variant": "smear", "width": 1.3, "height": 0.6, "count": 3, "spreadW": 1.25, "spreadH": 0.3, "yawJitter": 12, "seed": "secroom-drag" } },
-    { "kit": "locker", "pos": [46.62,4,7.1], "rot": 270, "params": { "count": 2, "label": "SEC-07" } },
+    { "kit": "ud_rifle_locker", "pos": [46.62,4,7.1], "rot": 90 },
     { "kit": "ud_vault", "pos": [50.65,4,9.4], "rot": 180 },
     { "kit": "ud_office_pedestal", "pos": [50.65,4,9.4], "rot": 180 },
     { "kit": "crate", "pos": [53.1,4,9.25], "params": { "size": 0.6 } },
@@ -32,10 +32,10 @@
     { "kit": "laundry_cage_lamp", "pos": [46.25,4,7.1], "rot": 90, "params": { "y": 2.22, "color": "#ffc280", "glow": 1.6 } }
   ],
   "lights": [
-    { "id": "ud_security_red", "slot": "wall", "pattern": "failing", "color": "#ff4221", "intensity": 6, "range": 5, "shadow": true },
-    { "id": "ud_security_screen", "slot": "wall", "pattern": "steady", "color": "#b0e0ed", "intensity": 4, "range": 6, "shadow": true },
-    { "id": "ud_security_locker", "slot": "wall", "pattern": "steady", "color": "#ffe0aa", "intensity": 3.5, "range": 6, "shadow": false },
-    { "id": "ud_office_task", "slot": "pendant", "pattern": "steady", "color": "#ffbd70", "intensity": 1.45, "drop": 0.03, "range": 2.8, "shadow": true },
-    { "id": "ud_office_recess", "slot": "pendant", "pattern": "steady", "color": "#b3eaff", "intensity": 0.45, "drop": 0, "range": 1.6, "shadow": false }
+    { "id": "ud_security_red", "slot": "wall", "pattern": "steady", "color": "#ff4221", "intensity": 8, "range": 5.5, "shadow": true },
+    { "id": "ud_security_screen", "slot": "wall", "pattern": "steady", "color": "#a2ddee", "intensity": 6.5, "range": 6, "shadow": true },
+    { "id": "ud_security_locker", "slot": "wall", "pattern": "steady", "color": "#ffe0aa", "intensity": 4, "range": 6, "shadow": true },
+    { "id": "ud_office_task", "slot": "pendant", "pattern": "steady", "color": "#ffbd70", "intensity": 2.05, "drop": 0.03, "range": 2.8, "shadow": true },
+    { "id": "ud_office_recess", "slot": "pendant", "pattern": "steady", "color": "#b3eaff", "intensity": 0.64, "drop": 0, "range": 1.6, "shadow": true }
   ]
 }

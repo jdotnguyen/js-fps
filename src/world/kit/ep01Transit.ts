@@ -100,15 +100,25 @@ const platform: Draw = (pb, materials, p, rng) => {
     }
   } else {
     // Narrower departure bay. Leave the catwalk and the console clear.
-    mount(sign('departure', 'PLATFORM A', 2.56, 0.93), -1.675, 2.19, 1.27, -Math.PI / 2);
+    mount(sign('departure', 'PLATFORM A', 2.14, 0.78), -1.59, 2.22, 1.385, -Math.PI / 2);
     for (const z of [0, 4]) {
       box(enamel, -1.69, 0.75, z, 0.081, 1.5, 3.96);
       box(yellow, -1.686, 1.51, z, 0.097, 0.074, 3.96);
       box(plaster, -1.69, 3.23, z, 0.081, 3.369, 3.96);
     }
     for (const z of [-6.47, -4.25, -1.67, 0, 2.77, 5.17, 7.42]) {
-      pb.add(slab(1.37, 0.34, 0.26), plaster, at(-1.136, 4.06, z, 0, 0, 0.79));
-      box(plaster, 2.46, 4.54, z, 6.36, 0.334, 0.26);
+      // One closed section through the mitre, with a radiused inside corner.
+      const rib = new THREE.Shape();
+      rib.moveTo(-1.65, 3.32);
+      rib.lineTo(-0.69, 4.28);
+      rib.quadraticCurveTo(-0.597, 4.373, -0.465, 4.373);
+      rib.lineTo(5.64, 4.373);
+      rib.lineTo(5.64, 4.707);
+      rib.lineTo(-0.64, 4.707);
+      rib.quadraticCurveTo(-0.73, 4.707, -0.794, 4.643);
+      rib.lineTo(-1.65, 3.787);
+      rib.closePath();
+      pb.add(new THREE.ExtrudeGeometry(rib, { depth: 0.23, bevelSize: 0.012, bevelThickness: 0.015, bevelSegments: 3 }), plaster, at(0, 0, z - 0.115));
       box(trim, 2.46, 4.35, z, 6.41, 0.055, 0.317);
       box(iron, 0.21, 4.19, z, 0.5, 0.32, 1.28, 0.04);
       for (const x of [0.12, 0.3]) box(tube, x, 4, z, 0.117, 0.07, 1.16, 0.03);

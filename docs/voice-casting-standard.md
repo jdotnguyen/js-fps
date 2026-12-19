@@ -285,3 +285,7 @@ Without them clips ship as before, and the run lists each one as **UNCHECKED**.
 - Listen to every `<-- CHECK` flagged clip and spot-check each re-recorded speaker against an existing clip on the same model from the same scene.
 - Run `node --experimental-strip-types scripts/vo-trace.ts` and confirm the speaker no longer appears under "NOT ON THEIR SPEAKER'S PINNED MODEL"; then update the "Off-model clips" column in §2.
 - Run `npm run typecheck` and `npm test -- scripts/lib/voCast.test.ts scripts/lib/voTts.test.ts scripts/lib/voBatches.test.ts scripts/lib/voReactionBatches.test.ts scripts/lib/voTakes.test.ts scripts/lib/voTrace.test.ts scripts/lib/voArchive.test.ts scripts/lib/voCompare.test.ts scripts/lib/voGate.test.ts scripts/lib/voRecut.test.ts`.
+
+## Upper Deck performance check
+
+Compare the stair hail and failed reply with the Conservatory call. Keep cabin comments conversational and reserve the through-wall treatment for the separation. Check the single Laundry memory with its room reflection. Listen to the rail memory and lift handoff in sequence, especially the pauses before Jay takes the channel. The updated takes use the pinned cast. The short local “No” reuses `sec_jay_02`. Recut sources and split times live in `scripts/vo-recuts.json`.

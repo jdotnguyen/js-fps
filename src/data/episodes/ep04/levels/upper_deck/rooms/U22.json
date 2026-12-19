@@ -1,0 +1,64 @@
+{
+  "id": "U22",
+  "name": "Pump Gallery",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 5,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#12252d",
+    "fogDensity": 0.024,
+    "ambient": "dock",
+    "reverb": "hall",
+    "ambience": "hull_hum",
+    "capture": [61, 5.6, -38.6]
+  },
+  "layout": {
+    "cells": [[14, -11], [15, -11], [16, -11], [17, -11], [14, -10], [15, -10], [16, -10], [17, -10], [14, -9], [15, -9], [16, -9], [17, -9]],
+    "deck": 1,
+    "floor": "floor_ud_works",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_ud_works"],
+    "ceiling": "ceiling",
+    "fixtures": [[14, -9], [15, -10], [16, -9], [17, -10], [16, -11]]
+  },
+  "lights": [
+    { "id": "ud_gallery_gate", "slot": 0, "pattern": "steady", "color": "#88d2ff", "intensity": 19, "range": 10, "shadow": true },
+    { "id": "ud_gallery_panel", "slot": 1, "pattern": "steady", "color": "#ffc477", "intensity": 19, "range": 10, "shadow": true, "shaft": 0.12 },
+    { "id": "ud_gallery_kit", "slot": 2, "pattern": "steady", "color": "#b5ebfc", "intensity": 12, "range": 9, "shadow": true },
+    { "id": "ud_gallery_loop", "slot": 3, "pattern": "steady", "color": "#b8ceff", "intensity": 14, "range": 11, "shadow": true, "cookie": "grille" },
+    { "id": "ud_gallery_pump", "slot": 4, "pattern": "steady", "color": "#ffb774", "intensity": 18, "range": 10, "shadow": true, "shaft": 0.11 },
+    { "id": "ud_gallery_first", "slot": "wall", "pattern": "steady", "color": "#ffa44c", "intensity": 6, "range": 6, "shadow": true },
+    { "id": "ud_gallery_second", "slot": "wall", "pattern": "steady", "color": "#ffa44c", "intensity": 5, "range": 6, "shadow": true },
+    { "id": "ud_gallery_third", "slot": "wall", "pattern": "steady", "color": "#ffa44c", "intensity": 5, "range": 6, "shadow": true },
+    { "id": "ud_gallery_suction", "slot": "wall", "pattern": "steady", "color": "#92d3ff", "intensity": 8, "range": 8, "cookie": "fan", "shadow": true },
+    { "id": "ud_gallery_light", "slot": "wall", "pattern": "steady", "color": "#ffb36b", "intensity": 6, "range": 7, "shadow": true }
+  ],
+  "props": [
+    { "kit": "ud_drive_control", "pos": [59, 4, -40.38] },
+    { "kit": "ud_glazed_fork", "pos": [59.75, 4, -37.55], "rot": 90, "params": { "length": 7.3, "sump": true } },
+    { "kit": "ud_works_first_aid", "pos": [63, 5.50, -34.573], "rot": 180 },
+    { "kit": "ud_separator", "pos": [59, 4, -42.3] },
+    { "kit": "ud_separator", "pos": [63.4, 4, -40.35], "rot": 90 },
+    { "kit": "ud_separator", "pos": [66.7, 4, -40.35], "rot": 270 },
+    { "kit": "ud_plant_extractor", "pos": [69.68, 4, -36], "rot": 270 },
+    { "kit": "laundry_cage_lamp", "pos": [54.27, 4, -39.15], "rot": 90, "params": { "y": 2.2, "color": "#ffb36b" } },
+    { "kit": "ud_service_mains", "pos": [54.26, 4, -40], "rot": 90, "params": { "length": 11.2 } },
+    { "kit": "ud_service_mains", "pos": [62, 4, -45.74], "params": { "length": 14 } },
+    { "kit": "ud_service_mains", "pos": [63.5, 4, -34.26], "rot": 180, "params": { "length": 11.25 } },
+    { "kit": "cable_tray", "pos": [62, 4, -38], "params": { "length": 15.4, "drop": 0.59, "ceiling": 5 } },
+    { "kit": "pipe_run", "pos": [62, 4, -35], "params": { "length": 15, "height": 3.9, "paint": "dark", "hung": true, "ceiling": 5 } },
+    { "kit": "pipe_run", "pos": [62, 4, -44], "params": { "length": 15, "height": 3.9, "paint": "teal", "hung": true, "ceiling": 5 } },
+    { "kit": "ud_lane", "pos": [62, 4, -36.8], "rot": 90, "params": { "length": 10.2 } },
+    { "kit": "ud_service_arrow", "pos": [56, 4, -39.4], "rot": 270, "params": { "label": "SUMP" } },
+    { "kit": "ud_service_arrow", "pos": [66, 4, -35.8], "params": { "label": "SUMP" } },
+    { "kit": "laundry_wet_floor", "pos": [60.2, 4, -39.15], "params": { "length": 10.8, "spread": 0.94, "puddles": 7 } },
+    { "kit": "laundry_wet_floor", "pos": [65, 4, -43.1], "params": { "length": 5.7, "spread": 0.92, "puddles": 4 } }
+  ],
+  "anchors": [
+    { "id": "ud_sump_reader", "pos": [59, 4, -39], "yaw": 0 },
+    { "id": "ud_drain_start", "pos": [59, 5.4, -40.2], "yaw": 180 },
+    { "id": "ud_gallery_diver", "pos": [61.85, 4, -39.3], "yaw": 103 },
+    { "id": "ud_gallery_minder", "pos": [67, 4, -36.1], "yaw": 75 }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "id": "U23",
+  "name": "Cable Return",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "visibleFrom": [],
+  "atmosphere": {
+    "fog": "#0b1419",
+    "fogDensity": 0.02,
+    "ambient": "normal",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [60, 5.6, -16]
+  },
+  "layout": {
+    "cells": [[14, -4], [15, -4], [16, -4]],
+    "deck": 1,
+    "floor": "floor_ud_works",
+    "floorMaterial": "concretePainted",
+    "walls": ["wall_ud_works"],
+    "ceiling": "ceiling",
+    "fixtures": [[14, -4], [16, -4]]
+  },
+  "lights": [
+    { "id": "ud_cable_end", "slot": 0, "pattern": "steady", "color": "#ffcd90", "intensity": 11, "range": 9, "shadow": true },
+    { "id": "ud_cable_head", "slot": 1, "pattern": "steady", "color": "#9aceff", "intensity": 9, "range": 9, "shadow": true, "cookie": "grille" },
+    { "id": "ud_cable_middle", "slot": "wall", "pattern": "steady", "color": "#97ffe4", "intensity": 7, "range": 7, "shadow": true }
+  ],
+  "props": [
+    { "kit": "ud_return_feeders", "pos": [60, 4, -16] },
+    { "kit": "ud_pressure_telltales", "pos": [65.75, 4, -16], "rot": 270 },
+    { "kit": "door_sign", "pos": [56, 4, -14.35], "params": { "door": "D_U23_U15", "y": 2.78, "height": 0.46 } },
+    { "kit": "laundry_cage_lamp", "pos": [60, 4, -17.73], "params": { "y": 2.24, "color": "#97ffe4" } },
+    { "kit": "ud_service_mains", "pos": [58.1, 4, -17.74], "params": { "length": 7.2 } },
+    { "kit": "ud_service_mains", "pos": [60.46, 4, -14.26], "rot": 180, "params": { "length": 4.35 } },
+    { "kit": "ud_cable_junction", "pos": [64, 4, -14.27], "rot": 180 },
+    { "kit": "cable_tray", "pos": [61.95, 4, -15.16], "params": { "length": 7.6, "drop": 0.44, "ceiling": 3.2 } },
+    { "kit": "pipe_run", "pos": [60, 4, -17.22], "params": { "length": 11, "height": 2.82, "paint": "dark", "hung": true, "ceiling": 3.2 } },
+    { "kit": "service_panel", "pos": [54.36, 4, -16], "rot": 270 },
+    { "kit": "pa_speaker", "pos": [65.64, 4, -16], "rot": 90, "params": { "y": 2.35 } },
+    { "kit": "ud_service_arrow", "pos": [62, 4, -16], "rot": 90 },
+    { "kit": "ud_service_arrow", "pos": [56, 4, -16], "rot": 180 },
+    { "kit": "ud_lane", "pos": [60, 4, -15.3], "rot": 90, "params": { "length": 6.88 } }
+  ]
+}

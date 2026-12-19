@@ -18,17 +18,17 @@
     "ceilingParams": { "14,3": { "tint": "#ffb766" } }
   },
   "lights": [
-    { "id": "ud_security_exit", "slot": 0, "pattern": "steady", "color": "#b3e1ff", "intensity": 10, "range": 8, "shaft": 0.014, "shadow": true },
-    { "id": "ud_security_end", "slot": 1, "pattern": "failing", "color": "#ffb766", "intensity": 12, "range": 9, "shaft": 0.014, "shadow": false }
+    { "id": "ud_security_exit", "slot": 0, "pattern": "steady", "color": "#a8daff", "intensity": 15, "range": 9, "shaft": 0.024, "shadow": true },
+    { "id": "ud_security_end", "slot": 1, "pattern": "failing", "color": "#ffbd79", "intensity": 10, "range": 9, "shaft": 0.016, "shadow": true }
   ],
   "props": [
     { "kit": "door_sign", "pos": [54.38,4,8], "rot": 270, "params": { "door": "D_U04_U05", "style": "light", "y": 2.82, "height": 0.46 } },
     { "kit": "door_sign", "pos": [56,4,2.38], "rot": 180, "params": { "door": "D_U04_U06", "style": "light", "y": 2.82, "height": 0.46 } },
-    { "kit": "ud_office_surround", "pos": [54,4,8], "rot": 90, "params": { "number": "05" } },
+    { "kit": "ud_office_surround", "pos": [54,4,8], "rot": 90, "params": { "number": "05", "intercom": true } },
     { "kit": "ud_office_surround", "pos": [56,4,2], "params": { "number": "06" } },
     { "kit": "ud_office_surround", "pos": [58,4,12], "rot": 270, "params": { "reverse": true } },
     { "kit": "ud_office_services", "pos": [57.07,4,8], "params": { "hall": true } },
-    { "kit": "pipe_run", "pos": [57.48,4,8], "rot": 90, "params": { "length": 11, "height": 2.7, "paint": "teal", "hung": true } },
+    { "kit": "pipe_run", "pos": [57.48,4,8], "rot": 90, "params": { "length": 11, "height": 2.7, "paint": "teal", "hung": true, "ceiling": 3.2 } },
     { "kit": "crate_stack", "pos": [54.76,4,12.9], "rot": 90 }
   ],
   "anchors": [

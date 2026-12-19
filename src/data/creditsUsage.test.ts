@@ -60,7 +60,7 @@ const LOADED_IN_CODE: Readonly<Record<string, readonly CodeLoad[]>> = {
   ep04: [
     ...EVERY_SESSION,
     { file: 'assets/models/weapons/rifle.glb', reason: 'Upper Deck gives Jay the rifle at the Security lockers' },
-    { file: 'assets/models/crew/guard_1.glb', reason: 'upperOpening spawns the fallen security detail and Novak' },
+    { file: 'assets/models/squad/jay.glb', reason: 'Muster watch and Novak wear the security uniform' },
     { file: 'assets/models/squad/heins.glb', reason: 'Upper Deck sections spawn Katie as Jay’s companion' },
     { file: 'assets/models/squad/priya.glb', reason: 'upperDeck spawns Priya at her Commons window seat' },
   ],

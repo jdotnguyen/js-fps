@@ -54,6 +54,8 @@ export interface CreditsShowOptions {
   /** Plays between the last headline card and the roll, after a fade to black (the Topside call). */
   interlude?: CreditsInterlude;
   midRoll?: CreditsMidRoll;
+  /** Plays once the roll is over, entered by a hard cut; the credits end when it settles. */
+  coda?: (signal: AbortSignal) => Promise<void>;
 }
 
 /** Longest wait for the credits' fade-in (`#credits` opacity, 700 ms in credits.css) before calling them shown. */
@@ -136,6 +138,7 @@ export class EndCredits {
   private midRollY: number | null = null;
   /** The mid-roll's lead-in, until it has been called. */
   private midRollLead: CreditsMidRoll['lead'] | null = null;
+  private coda: CreditsShowOptions['coda'] | null = null;
 
   /** This showing's episode credits (`data/episodes/<id>/credits.json`, episode-content-folders D4). */
   private credits: EpisodeCredits = { headline: [], sections: [] };
@@ -205,6 +208,7 @@ export class EndCredits {
     this.midRoll = opts.midRoll ?? null;
     this.midRollY = null;
     this.midRollLead = opts.midRoll?.lead ?? null;
+    this.coda = opts.coda ?? null;
     this.stage.replaceChildren();
 
     this.root.hidden = false;
@@ -281,6 +285,7 @@ export class EndCredits {
     this.midRoll = null;
     this.midRollY = null;
     this.midRollLead = null;
+    this.coda = null;
 
     const cb = this.onCloseCb;
     this.onCloseCb = null;
@@ -481,6 +486,13 @@ export class EndCredits {
     track.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
   }
 
+  /** The roll has run out: the coda (a hard cut), then the close. */
+  private async endRoll(closed: AbortSignal): Promise<void> {
+    await this.wait(1200);
+    if (this.coda && !closed.aborted) await this.runScene(this.coda, closed, 'post-credits scene');
+    if (!closed.aborted) this.hide('ended');
+  }
+
   private startVisorLoop(): void {
     const ctx = this.canvas.getContext('2d');
     const t0 = performance.now();
@@ -514,9 +526,7 @@ export class EndCredits {
         } else if (this.scrollY <= this.scrollEndY) {
           this.scrollY = this.scrollEndY;
           this.scrollDone = true;
-          void this.wait(1200).then(() => {
-            if (this.active) this.hide('ended');
-          });
+          if (this.showing) void this.endRoll(this.showing.signal);
         }
         this.scrollTrack.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
       }

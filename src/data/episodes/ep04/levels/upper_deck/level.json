@@ -10,14 +10,23 @@
   "areas": {
     "upper_deck": "Upper Deck"
   },
-  "rooms": ["UR15a", "U01", "U02", "U03", "U04", "U05", "U06", "U07", "U08", "U09", "U19", "U20", "U10", "U10C", "U11", "U12", "U13", "U14", "U15", "U16", "U17", "U18"],
+  "rooms": [
+    "UR15a", "U01", "U02", "U03", "U04", "U05",
+    "U06", "U07", "U08", "U09", "U19", "U20", "U24", "U25", "U26", "U10", "U10C",
+    "U11", "U12", "U13", "U14", "U21", "U22", "U23", "U15", "U16", "U17", "U18"
+  ],
   "pickups": [
+    { "id": "S_ud_store_ammo", "room": "U25", "kind": "ammo_rifle", "pos": [4, 4, 12] },
+    { "id": "S_ud_shop_kit", "room": "U26", "kind": "medkit", "pos": [18, 4, 8.5] },
+    { "id": "S_ud_laundry_reserve", "room": "U12", "kind": "ammo_rifle", "pos": [19.2, 4, -15.5] },
     { "id": "S_ud_rifle", "room": "U13", "kind": "weapon_rifle", "pos": [33.2, 4, -21.3] },
     { "id": "S_ud_rifle_ammo_start", "room": "U13", "kind": "ammo_rifle", "pos": [31.4, 4, -21.3] },
     { "id": "S_ud_medkit_nw", "room": "U13", "kind": "medkit", "pos": [35, 4, -29] },
     { "id": "S_ud_rifle_ammo_se", "room": "U13", "kind": "ammo_rifle", "pos": [53, 4, -11.2] },
     { "id": "S_ud_rifle_ammo_plant", "room": "U14", "kind": "ammo_rifle", "pos": [41.2, 4, -15.4] },
     { "id": "S_ud_lock_kit", "room": "U15", "kind": "medkit", "pos": [56, 4, -10.8] },
+    { "id": "S_ud_motor_ammo", "room": "U21", "kind": "ammo_rifle", "pos": [56, 4, -29] },
+    { "id": "S_ud_pump_kit", "room": "U22", "kind": "medkit", "pos": [63, 4, -36] },
     { "id": "S_ud_ops_supply", "room": "U16", "kind": "ammo_rifle", "pos": [68, 4.54, -12.5] }
   ],
   "checkpoints": [
@@ -27,10 +36,20 @@
     { "id": "cp_ud_armfight", "room": "U13", "pos": [32.6, 4, -20], "yaw": -90, "scripted": true },
     { "id": "cp_ud_plant", "room": "U13", "pos": [35.5, 4, -20], "yaw": -90, "scripted": true },
     { "id": "cp_ud_ring", "room": "U14", "pos": [44, 4, -24.5], "yaw": 0, "scripted": true },
+    { "id": "cp_ud_isolated", "room": "U13", "pos": [40, 4, -28], "yaw": -90, "scripted": true },
+    { "id": "cp_ud_outlet", "room": "U13", "pos": [52, 4, -20], "yaw": 180, "scripted": true },
+    { "id": "cp_ud_annex", "room": "U21", "pos": [55.7, 4, -24], "yaw": -90, "scripted": true },
+    { "id": "cp_ud_sump", "room": "U22", "pos": [59, 4, -39], "yaw": 0, "scripted": true },
+    { "id": "cp_ud_motor", "room": "U21", "pos": [83.26, 4, -24], "yaw": 110, "scripted": true },
     { "id": "cp_ud_lock", "room": "U15", "pos": [56, 4, -12], "yaw": -90, "scripted": true },
+    { "id": "cp_ud_relinked", "room": "U16", "pos": [61.6, 4.54, -11.65], "yaw": -166, "scripted": true },
+    { "id": "cp_ud_north", "room": "U16", "pos": [61.7, 7.252, -12.2], "yaw": 0, "scripted": true },
+    { "id": "cp_ud_south", "room": "U16", "pos": [74.1, 7.252, 4.2], "yaw": 180, "scripted": true },
     { "id": "cp_ud_rail", "room": "U17", "pos": [80, 4, 5], "yaw": 180, "scripted": true },
     { "id": "cp_ud_lift", "room": "U18", "pos": [80, 4, 43.5], "yaw": 180, "scripted": true },
     { "id": "cp_ud_crew", "room": "U04", "pos": [56, 4, 3.6], "yaw": 0, "scripted": true },
+    { "id": "cp_ud_services", "room": "U24", "pos": [16.1, 4, 0], "yaw": 90, "scripted": true },
+    { "id": "cp_ud_workshop", "room": "U26", "pos": [24, 4, 6.5], "yaw": 180, "scripted": true },
     { "id": "cp_ud_return", "room": "U10", "pos": [32, 2, 8], "yaw": 0, "scripted": true },
     { "id": "cp_ud_release", "room": "U06", "pos": [23, 4, 0], "yaw": 90, "scripted": true },
     { "id": "cp_ud_passage", "room": "U06", "pos": [20, 4, 0], "yaw": 0, "scripted": true },

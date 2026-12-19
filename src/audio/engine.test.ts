@@ -344,6 +344,21 @@ test('multi-variant banks preserve exact SAMPLE_URLS variant order even when a l
   );
 });
 
+test('a missing recording can retry without repeating its warning until the next session', async t => {
+  const engine = new AudioEngine();
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
+  const load = () => engine.loadSamples({ names: ['glass_squeak'] });
+  await load();
+  await load();
+  assert.equal(request.mock.callCount(), 2);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(engine.hasSample('glass_squeak'), false);
+  engine.releaseGameplayBuffers();
+  await load();
+  assert.equal(warn.mock.callCount(), 2);
+});
+
 test('failed loads preserve procedural fallback and permit retry (including partial multi-variant retries)', async () => {
   const engine = new AudioEngine();
   const ctx = engine.ctx as unknown as FakeAudioContext;

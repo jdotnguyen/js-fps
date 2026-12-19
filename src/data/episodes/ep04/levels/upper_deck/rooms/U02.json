@@ -8,6 +8,7 @@
   "layout": {
     "cells": [[13,6],[14,6],[15,6],[16,6]], "open": ["13,6,s"],
     "walls": ["wall_plain"], "wallMaterial": "cleanWall", "ceilingMaterial": "cleanWall", "fixtures": [[16,6]],
+    "wallOverride": { "14,6,n": "ud_stair_window_wall", "15,6,n": "ud_stair_window_wall" },
     "extraPieces": [
       { "kit": "ud_access_stair", "cell": [14,0,6] },
       { "kit": "floor_landing", "cell": [16,0,6], "params": { "rise": 4, "depth": 4, "width": 4 } }

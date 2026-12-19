@@ -89,7 +89,8 @@ function piece(kind: JunkKind): { geometry: THREE.BufferGeometry; material: THRE
         depthWrite: false,
         iridescence: 1,
         iridescenceIOR: 1.35,
-        iridescenceThicknessRange: [180, 520],
+        iridescenceThicknessMinimum: 180,
+        iridescenceThicknessMaximum: 520,
       });
       return { geometry: g, material: m };
     }

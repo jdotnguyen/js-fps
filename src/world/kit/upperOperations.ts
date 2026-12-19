@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import type { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { operationsGallery, OPS_TERRACE } from './upperGallery.ts';
+import { cableJunction, followPower, loadBoard, transferPanel, transferRepeater } from './upperPowerPanel.ts';
 import { createShaft } from '../../render/fx/shafts.ts';
 import { aisleRunner, logSheet, watchFinishes, watchPhone, type WatchFinishes } from './upperWatch.ts';
-import { at, cylinderBetween, pipe, rounded } from './geom.ts';
+import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
 import { PieceBuilder, boolParam, numParam, type PieceDef } from './types.ts';
 import { D2R, canvasTexture, glow, lcg, mul, solidUnder, std } from './upperIndustryShared.ts';
 
@@ -17,7 +18,7 @@ import { D2R, canvasTexture, glow, lcg, mul, solidUnder, std } from './upperIndu
  * Every piece but the board is placed in the room's own frame: origin on the floor at the room centre, +x east.
  * - `ops_command_floor`: terraces, steps, nosing, step lights, carpet and the two door vestibules, with stepped colliders.
  * - `ops_console_arc`: one tier of console segments on an arc round the stage centre (`OPS_STAGE`), faces outward.
- * - `ops_duty_desk`: the long walnut counter, user side +z, with the lamp whose `wall` slot lights Priya's face.
+ * - `ops_duty_desk`: the long walnut counter, user side +z, with a task lamp above the card reader.
  * - `ops_station_board`: the backlit THALASSA section, four clocks and picture lights. Wall-mounted, back on z = 0.
  * - `ops_ceiling_rig`: coffered beams, a grille duct and six enamel pendants (four carry `pendant` slots).
  */
@@ -625,10 +626,10 @@ const dutyDeskPiece: PieceDef = {
       }
     }
     const top = H;
-    // Lamp at Priya's right (the viewer's left, as in the painting), its head reaching over the desk toward her: its
-    // slot is the key light on her face and hands.
+    // The lamp rakes the abandoned log and the bezel of the lift reader.
     const lampPos = addDeskLamp(b, c, new THREE.Matrix4(), 0.75, top, -0.15, -1);
-    const aim = new THREE.Vector3(-0.62, 0.13, 1.05).normalize();
+    const aim = new THREE.Vector3(-0.68, -0.53, -0.37).normalize();
+    b.soundLoop({ sound: 'freightBoothHum', pos: [2.45, top + 0.2, 0], gain: 0.16, maxDist: 6, reverb: 0.19 });
     b.light([lampPos.x, lampPos.y, lampPos.z], 'wall', 0, undefined, { aim: [aim.x, aim.y, aim.z], embedded: true, cone: 60, fill: { ahead: 0.33, share: 0.28 } });
     // Binder rows, a lying stack, the phone, pen pot, papers, a small terminal and a nameplate facing the aisle.
     for (let k = 0; k < 7; k++) {
@@ -971,6 +972,8 @@ const stationBoardPiece: PieceDef = {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(W, H), face);
     panel.position.set(0, y0 + H / 2, 0.062);
     b.dynamic(panel);
+    const [statusX, statusY] = toLocal(1110, 113);
+    transferRepeater(b, statusX, statusY, W * 744 / BOARD_PX_W, rivet);
     // Frame: deep steel border with rivet rows, a lower ledge.
     const fw = 0.16;
     for (const edge of [-1, 1]) {
@@ -1115,6 +1118,8 @@ const ceilingRigPiece: PieceDef = {
     // Enamel domes and protective hoops silhouetted against the diffusers.
     const prof = [new THREE.Vector2(0.42, 0), new THREE.Vector2(0.412, 0.04), new THREE.Vector2(0.34, 0.14), new THREE.Vector2(0.19, 0.22), new THREE.Vector2(0.09, 0.235)];
     const profIn = prof.map((v) => new THREE.Vector2(v.x * 0.965, v.y - 0.006));
+    const diffusers = new MergeBuilder();
+    const shafts: THREE.Mesh[] = [];
     for (const [i, [x, z]] of OPS_PENDANTS.entries()) {
       b.add(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 14), cage, at(x, H - 0.025, z));
       const links = 9;
@@ -1127,7 +1132,7 @@ const ceilingRigPiece: PieceDef = {
       b.add(new THREE.CylinderGeometry(0.074, 0.1, 0.2, 12), beamLight, at(x, drop + 0.32, z));
       b.add(new THREE.LatheGeometry(prof, 16), shadeOut, at(x, drop, z));
       b.add(new THREE.LatheGeometry(profIn, 16), shadeIn, at(x, drop, z));
-      b.add(new THREE.CylinderGeometry(0.32, 0.29, 0.065, 20), lampGlow, at(x, drop + 0.004, z));
+      diffusers.add(new THREE.CylinderGeometry(0.32, 0.29, 0.065, 20), lampGlow, at(x, drop + 0.004, z));
       for (const r of [0.18, 0.34, 0.42])
         b.add(new THREE.TorusGeometry(r, 0.011, 4, 20), cage, at(x, drop - (r === 0.42 ? 0 : 0.067), z, Math.PI / 2));
       for (let k = 0; k < 4; k++)
@@ -1138,11 +1143,19 @@ const ceilingRigPiece: PieceDef = {
       shaft.uniforms.uIntensity.value = 0.055;
       if (shaft.mesh.material instanceof THREE.ShaderMaterial) shaft.mesh.material.forceSinglePass = true;
       b.dynamic(shaft.mesh);
+      shafts.push(shaft.mesh);
       b.tick((t) => { shaft.uniforms.uTime.value = t; });
       if (i < slots) b.light([x, drop - 0.2, z], 'pendant', 0, undefined, { embedded: true, aim: [0, -1, 0], cone: 65, fill: { ahead: 0.75, share: 0.82 }, optics: { decay: 1.45, penumbra: 0.7 } });
     }
+    b.dynamic(diffusers.build('hall-diffusers'));
+    followPower(b, state => {
+      lampGlow.emissiveIntensity = state.lights ? 0.91 : 0;
+      for (const mesh of shafts) mesh.visible = state.lights;
+    });
     return b.build();
   },
 };
 
-export const UPPER_OPERATIONS_PIECES: PieceDef[] = [commandFloorPiece, consoleArcPiece, dutyDeskPiece, stationBoardPiece, ceilingRigPiece, operationsGallery];
+export const UPPER_OPERATIONS_PIECES: PieceDef[] = [
+  commandFloorPiece, consoleArcPiece, dutyDeskPiece, stationBoardPiece, ceilingRigPiece, operationsGallery, transferPanel, loadBoard, cableJunction,
+];

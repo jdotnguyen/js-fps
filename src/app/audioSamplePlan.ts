@@ -1,3 +1,4 @@
+import { upperSamples } from './upperSamples.ts';
 import { AMBIENCE_PRESETS, resolveAmbience, type AmbiencePreset, type AmbiencePresetId, type StationPhase } from '../audio/ambience.ts';
 import { soundForSurface } from '../audio/footsteps.ts';
 import { EXAMINE_SOUNDS } from '../audio/examineSounds.ts';
@@ -769,6 +770,7 @@ export class AudioSamplePlan {
     if (flashlightOn) addAllGameplay(immediate, FLASHLIGHT_SAMPLES);
     if (armed) {
       addAllGameplay(immediate, PISTOL_SAMPLES);
+      addAllGameplay(immediate, ['propGlassHard', 'propMetal', 'propThud', 'propCartKnock']);
       if (ownsShotgun) addAllGameplay(immediate, SHOTGUN_SAMPLES);
       if (state.ownsRifle || flags['weapon:rifle'] === true) addAllGameplay(immediate, RIFLE_SAMPLES);
     }
@@ -951,6 +953,8 @@ export class AudioSamplePlan {
   ): void {
     const room = this.roomsById.get(roomId);
     if (!room) return;
+
+    if (this.level.id === 'upper_deck') addAllGameplay(out, upperSamples(roomId, ctx.flags, COMBAT_SAMPLES));
 
     // 1. Ambience preset + room lighting buzz/hum/sparks.
     addAmbiencePreset(out, resolveAmbience(room.atmosphere?.ambience), ctx.includePhaseVariants, ctx.phase);

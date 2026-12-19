@@ -25,10 +25,11 @@
   "lights": [
     { "id": "ud_lounge_pool", "slot": 0, "pattern": "steady", "color": "#ffdda2", "intensity": 8.5, "range": 6, "shadow": true, "priority": 1, "drop": 0, "emissive": 1.5 },
     { "id": "ud_lounge_beach", "slot": 1, "pattern": "steady", "color": "#ffcf9e", "intensity": 3, "range": 6, "shadow": true },
-    { "id": "ud_lounge_tv", "slot": 2, "pattern": "steady", "color": "#86a8d8", "intensity": 1.6, "range": 4, "shadow": true },
+    { "id": "ud_lounge_tv", "slot": 2, "pattern": "steady", "color": "#80bdff", "intensity": 3.1, "range": 5.2, "shadow": true },
     { "id": "ud_lounge_lamp", "slot": 3, "pattern": "steady", "color": "#ffbe78", "intensity": 5, "range": 6, "shadow": true, "emissive": 3 },
     { "id": "ud_lounge_galley", "slot": 4, "pattern": "steady", "color": "#ffdb9b", "intensity": 5, "range": 5, "shadow": true },
-    { "id": "ud_lounge_dome", "slot": 5, "pattern": "steady", "color": "#ffe0b8", "intensity": 23, "range": 11, "shadow": true, "shaft": 0 }
+    { "id": "ud_lounge_dome", "slot": 5, "pattern": "steady", "color": "#ffdab0", "intensity": 17, "range": 11, "shadow": true, "shaft": 0 },
+    { "id": "ud_lounge_darts", "slot": 6, "pattern": "steady", "color": "#ffcc8b", "intensity": 3.9, "range": 4.7, "shadow": true, "drop": 0 }
   ],
   "props": [
     { "kit": "ud_pool_table", "pos": [41.35, 4, 17.35] },
@@ -37,11 +38,11 @@
     { "kit": "ud_lounge_sofa", "pos": [37.12, 4, 21.22], "params": { "width": 1.6 } },
     { "kit": "ud_beach_screen", "pos": [45.68, 4, 19.8], "rot": 90, "params": { "width": 2.3, "height": 1.35, "y": 1.55 } },
     { "kit": "ud_arcade_cabinet", "pos": [45.65, 4, 14.9], "rot": 90 },
-    { "kit": "ud_dart_corner", "pos": [45.68, 4, 16.75], "rot": 90, "params": { "scores": -1 } },
     { "kit": "ud_tape_shelf", "pos": [34.34, 4, 16.75], "rot": 270, "params": { "length": 1.95, "tv": "lounge_tv", "on": true } },
     { "kit": "ud_floor_lamp", "pos": [34.87, 4, 18.12], "params": { "fixture": "lounge_lamp", "on": true } },
-    { "kit": "ud_kitchenette", "pos": [42.5, 4, 21.65] },
-    { "kit": "ud_lounge_corner", "pos": [36.6, 4, 19.05] }
+    { "kit": "ud_kitchenette", "pos": [42.5, 4, 21.65], "params": { "drawer": "lounge_drawer" } },
+    { "kit": "ud_lounge_corner", "pos": [36.6, 4, 19.05] },
+    { "kit": "ud_dart_corner", "pos": [45.68, 4, 16.75], "rot": 90, "params": { "scores": -1 } }
   ],
   "examinables": [
     { "id": "ud_doubles", "object": "ud_pool", "pos": [34.36, 5.55, 16.1], "yaw": 90 }

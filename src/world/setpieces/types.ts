@@ -111,6 +111,7 @@ export interface SetPieceEnemies {
 
 /** One enemy a set piece spawned. */
 export interface SetPieceEnemy {
+  readonly body?: import('../../actors/humanoid.ts').Humanoid;
   readonly id: string;
   readonly alive: boolean;
   feet(): P3;

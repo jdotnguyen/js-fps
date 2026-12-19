@@ -91,7 +91,7 @@ let flashMaterial: THREE.Material | null = null;
  * The flash sprite, in the muzzle marker's frame (bore along -Z): two crossed planes along the bore, seen from the side, and one
  * facing down it, additive and unlit like Jay's. Hidden until a shot. One shared geometry and material.
  */
-function makeMuzzleFlash(): THREE.Mesh {
+export function makeMuzzleFlash(): THREE.Mesh {
   if (!flashGeometry) {
     const side = new THREE.PlaneGeometry(0.05, 0.11).rotateX(-Math.PI / 2).translate(0, 0, -0.05);
     const parts = [side, side.clone().rotateZ(Math.PI / 2), new THREE.PlaneGeometry(0.06, 0.06).translate(0, 0, -0.01)].map((g) => g.toNonIndexed());

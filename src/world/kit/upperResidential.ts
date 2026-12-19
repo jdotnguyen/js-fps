@@ -9,10 +9,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
+import { canvasTexture } from './upperIndustryShared.ts';
 import { lathe, slab } from './shapes.ts';
 import { PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 import {
   checkerVinyl,
+  coastPrint,
   courtDaylight,
   crt,
   curtain,
@@ -43,7 +45,7 @@ const PI = Math.PI;
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
 // Interior face of a pressure frame. Small engraved brass plates stay legible in raking light.
-function namePlate(pb: PieceBuilder, f: ResidentialFinish, label: string, w: number, h: number, frame: THREE.Matrix4): void {
+function namePlate(pb: PieceBuilder, f: ResidentialFinish, label: string, w: number, h: number, frame: THREE.Matrix4, backlit = false): void {
   pb.add(rounded(w, h, 0.018, 0.006), f.brass, frame);
   for (const s of [-1, 1]) pb.add(new THREE.SphereGeometry(0.006, 8, 4), f.leather, frame.clone().multiply(at(s * w * 0.45, 0, -0.009)));
   if (typeof document === 'undefined') return;
@@ -52,14 +54,27 @@ function namePlate(pb: PieceBuilder, f: ResidentialFinish, label: string, w: num
   canvas.height = 144;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  if (backlit) {
+    const enamel = ctx.createLinearGradient(0, 0, 0, 144);
+    enamel.addColorStop(0, '#ffe5b1');
+    enamel.addColorStop(1, '#cf9a5a');
+    ctx.fillStyle = enamel;
+    ctx.fillRect(0, 0, 512, 144);
+  }
   ctx.fillStyle = '#251d16';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 116px Georgia';
+  ctx.font = backlit ? 'bold 99px sans-serif' : 'bold 116px Georgia';
   ctx.fillText(label, 256, 110, 468);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
   const ink = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, roughness: 0.65 });
-  pb.add(new THREE.PlaneGeometry(w * 0.81, h * 0.9).rotateY(PI), ink, frame.clone().multiply(at(0, 0, -0.011)));
+  if (backlit) {
+    ink.emissiveMap = map;
+    ink.emissive.setHex(0xffefdf);
+    ink.emissiveIntensity = 0.46;
+  }
+  pb.add(new THREE.PlaneGeometry(w * 0.81, h * 0.9).rotateY(PI), ink, frame.clone().multiply(at(0, 0, -0.013)));
 }
 
 // The lining sits inside the existing shell. Local -Z faces the aisle on every run.
@@ -74,7 +89,7 @@ function cabinLining(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const label = strParam(p, 'label', '');
   const enamel = wet ? m.tileWall : f.cream;
   const lower = wet ? f.greenTile : f.petrol;
-  const run = (frame: THREE.Matrix4, length: number, opening?: number, service = false): void => {
+  const run = (frame: THREE.Matrix4, length: number, opening?: number, service = false, destination = label): void => {
     const place = (x: number, y: number, z: number) => frame.clone().multiply(at(x, y, z));
     const panel = (start: number, end: number): void => {
       if (end - start < 0.05) return;
@@ -108,7 +123,7 @@ function cabinLining(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     }
     pb.add(rounded(2.63, 0.36, 0.095, 0.035), f.creamWorn, place(opening, 2.6, -0.13));
     pb.add(slab(2.62, 0.38, 0.025), enamel, place(opening, 2.96, -0.1));
-    namePlate(pb, f, service ? 'SERVICE' : label, service ? 0.79 : 0.52, 0.195, place(opening, 2.6, -0.191));
+    namePlate(pb, f, service ? 'SERVICE' : destination, service || destination.length > 3 ? 0.88 : 0.52, 0.195, place(opening, 2.6, -0.191));
     if (service) {
       // Bolt housing stays on the fixed jamb when the service leaves part.
       const lock = opening - 1.162;
@@ -128,9 +143,40 @@ function cabinLining(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     }
   };
   run(at(0, 0, d / 2), w, north ? undefined : entry);
+  const print = strParam(p, 'print', '');
+  if (print === 'night' || print === 'headland') {
+    // Opposite ends of the same coast, above the return pipe. Leave the
+    // entrance clear and the light stripe across Priya's floor intact.
+    const x = entry > 0 ? -1.05 : 1.05;
+    const z = d / 2 - 0.14;
+    coastPrint(pb, f, at(x, 1.801, z), 1.94, print);
+    for (const y of [0.341, 0.911])
+      pb.add(cylinderBetween(V(x - 0.887, y, z - 0.056), V(x + 0.887, y, z - 0.056), 0.029, 8), f.brass);
+    for (const side of [-1, 1]) {
+      const end = x + side * 0.88;
+      pb.add(cylinderBetween(V(end, 0, z - 0.056), V(end, 0.959, z - 0.056), 0.022, 8), m.steelBrushed);
+      pb.add(cylinderBetween(V(end, 0.911, z - 0.056), V(end, 0.911, z - 0.109), 0.014, 8), f.brass);
+      pb.add(new THREE.TorusGeometry(0.058, 0.009, 5, 14), f.pin, at(end, 0.911, z - 0.105));
+      for (const a of [0, PI / 2]) pb.add(slab(0.011, 0.112, 0.008), f.pin, at(end, 0.911, z - 0.105, 0, 0, a));
+    }
+    const fin = rounded(0.058, 0.662, 0.143, 0.025, 1);
+    for (let i = -9; i <= 9; i++) pb.add(fin, f.lockerGrey, at(x + i * 0.084, 0.624, z - 0.063));
+  }
+  if (boolParam(p, 'board', false)) {
+    const board = new PieceBuilder();
+    board.add(rounded(1.039, 0.789, 0.055, 0.018, 1), f.woodDark, at(0, 1.691, 0));
+    board.add(slab(0.961, 0.719, 0.016), f.ration, at(0, 1.691, -0.031));
+    pinnedPaper(board, f, 0.278, 1.684, -0.044, 0.296, 0.504, -0.05, 'list');
+    snapshot(board, f, -0.246, 1.786, -0.045, 0.357, 0.241, 0.106, 0);
+    snapshot(board, f, -0.257, 1.517, -0.046, 0.269, 0.169, -0.056, 1);
+    pinnedPaper(board, f, 0.014, 1.518, -0.048, 0.154, 0.179, 0.229, 'note');
+    board.object.applyMatrix4(at(2.682, 0, -d / 2 + 0.14, 0, PI));
+    pb.object.add(board.object);
+  }
   run(at(0, 0, -d / 2, 0, PI, 0), w, north ? -entry : wet ? 0 : undefined, wet);
   for (const s of [-1, 1]) {
-    run(at(s * w / 2, 0, 0, 0, s * PI / 2), d - 0.2);
+    const destination = strParam(p, s === -1 ? 'west' : 'east', '');
+    run(at(s * w / 2, 0, 0, 0, s * PI / 2), d - 0.2, destination ? s * 2 : undefined, false, destination);
     for (let i = 0; i < 2; i++) {
       const x = s * (w / 2 - 0.24 - i * 0.15);
       pb.add(cylinderBetween(V(x, 3.01, -d / 2 + 0.1), V(x, 3.01, d / 2 - 0.1), 0.05, 12), f.creamWorn);
@@ -228,6 +274,15 @@ function bunk(pb: PieceBuilder, f: ResidentialFinish, rng: Rng, len: number, fro
     : kind === 'priya' ? ([-head * 0.29, front - cz, 0.14] as const) : undefined;
   // The infected berth's creases stay low: a body lies on it (anchor u07_infected_berth).
   const sheet = rumpledSheet(sw, d - 0.04, kind === 'infected' ? 0.016 : kind === 'jay' ? 0.045 : kind === 'priya' ? 0.051 : 0.02, rng, lip > 0 ? 0.16 : 0.08, overLip, flatAt);
+  if (kind === 'jay') {
+    // The heavy throw presses down the creases beneath it.
+    const pos = sheet.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const under = THREE.MathUtils.smoothstep(-head * pos.getX(i), len / 2 - 0.78, len / 2 - 0.57);
+      pos.setY(i, pos.getY(i) - Math.max(0, pos.getY(i)) * under);
+    }
+    sheet.computeVertexNormals();
+  }
   pb.add(sheet, f.sheet, at(0, top + 0.016, cz));
   if (kind === 'jay') {
     // Propped against the back panel under the shelf, as he reads.
@@ -389,6 +444,29 @@ function berthStack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   for (const y of [0.43, 0.5, soffit + 0.03, upperSill - 0.03, H - 0.26, H - 0.04]) rivets(pb, m.steelBrushed, -L / 2 + 0.14, L / 2 - 0.14, y, F - 0.001);
   for (const s of [-1, 1]) for (let y = 0.25; y < H - 0.1; y += 0.24) rivets(pb, m.steelBrushed, s * (L / 2 - 0.045), s * (L / 2 - 0.045) + 0.001, y, F - 0.001, 1);
 
+  // Recessed vents and separate brass grips on the pressed bands. Keep
+  // the fabric, the lamp switch and both occupied-berth openings clear.
+  for (const y of [soffit + 0.169, H - 0.151]) {
+    const vent = -head * 0.572;
+    pb.add(rounded(0.61, 0.146, 0.015, 0.006, 1), f.petrol, at(vent, y, F - 0.009));
+    for (let j = -2; j <= 2; j++) {
+      pb.add(slab(0.566, 0.012, 0.022), f.creamWorn, at(vent, y + j * 0.026, F - 0.024, 0.45));
+    }
+    for (const s of [-1, 1]) pb.add(slab(0.027, 0.066, 0.058), f.brass, at(s * 0.128, y, F - 0.029));
+    pb.add(cylinderBetween(V(-0.14, y, F - 0.053), V(0.14, y, F - 0.053), 0.012, 10), m.steelBrushed);
+  }
+  // A few strapped sea bags stored in the shallow gap above the top bunk.
+  if (upper === 'rumpled' || upper === 'stripped') {
+    const cx = head * 0.425;
+    pb.add(rounded(0.862, 0.237, 0.426, 0.102, 2), upper === 'stripped' ? f.navyWool : f.quilt, at(cx, H + 0.118, -0.652));
+    for (const s of [-1, 1]) {
+      const x = cx + s * 0.226;
+      pb.add(rounded(0.045, 0.244, 0.437, 0.014, 1), f.leather, at(x, H + 0.122, -0.652));
+      pb.add(slab(0.056, 0.051, 0.013), f.brass, at(x, H + 0.115, -0.875));
+    }
+    pb.add(slab(0.11, 0.062, 0.006), f.paper, at(cx + 0.093, H + 0.097, -0.871, 0, 0, 0.08));
+  }
+
   // Plinth drawers: the head-end one may be a fixture with supplies in it.
   const dW = L / 2 - 0.16;
   for (const s of [-1, 1]) {
@@ -504,13 +582,72 @@ function berthStack(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   }
 
   // Colliders: plinth and lower lip, the upper tier, the ends. The lower alcove stays open for a body lying in it.
-  pb.solid(-L / 2, 0, F, L / 2, 0.59, 0, 'metal');
-  pb.solid(-L / 2, soffit, F, L / 2, H, 0, 'metal');
+  pb.solid(-L / 2, 0, F, L / 2, 0.59, 0, 'metal', undefined, true, 'wood');
+  pb.solid(-L / 2, soffit, F, L / 2, H, 0, 'metal', undefined, true, 'wood');
   for (const s of [-1, 1]) pb.solid(s < 0 ? -L / 2 : L / 2 - 0.09, 0, F, s < 0 ? -L / 2 + 0.09 : L / 2, H, 0, 'metal');
   return pb.build();
 }
 
 // ------------------------------------------------------------------ lockers
+
+/** A printed watch slip clipped over the workbench or magneted to a locker. */
+function watchSlip(pb: PieceBuilder, f: ResidentialFinish, frame: THREE.Matrix4, roster: boolean): void {
+  const place = (x: number, y: number, z: number) => frame.clone().multiply(at(x, y, z));
+  const w = roster ? 0.41 : 0.335;
+  pb.add(slab(w * 0.69, 0.17, 0.052), f.rubber, place(0, 0, 0.033));
+  const h = w * 0.8;
+  pb.add(rounded(w + 0.03, h + 0.04, 0.016, 0.006), f.leather, frame);
+  pb.add(slab(w, h, 0.006), f.paper, place(0, 0, -0.011));
+  pb.add(rounded(w * 0.36, 0.034, 0.02, 0.005), f.brass, place(0, h / 2, -0.019));
+  if (typeof document === 'undefined') return;
+  const c = document.createElement('canvas');
+  c.width = 640;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#f6ebcd';
+  ctx.fillRect(0, 0, 640, 512);
+  ctx.fillStyle = '#20423e';
+  ctx.fillRect(20, 45, 600, 82);
+  ctx.fillStyle = '#f8f4da';
+  ctx.font = 'bold 44px monospace';
+  ctx.fillText(roster ? '02  /  WATCH ROSTER' : '02  /  STORES', 37, 102);
+  ctx.font = 'bold 38px monospace';
+  const lines = roster
+    ? ['SECURITY    HEINS', 'MAINT.      COLE', 'Laundry key issued', 'COLE   /   BUNK B']
+    : ['Need a spare?', 'Cole left the key', 'in the yellow locker', 'BUNK ROOM B'];
+  for (const [i, line] of lines.entries()) {
+    const y = 198 + 87 * i;
+    ctx.fillStyle = i === 3 ? '#992f1d' : '#262e2b';
+    if (i === 3) ctx.font = 'bold 55px monospace';
+    ctx.fillText(line, 35, y, 560);
+    ctx.fillRect(35, y + 13, 565, 2);
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const paper = new THREE.MeshStandardMaterial({ map, roughness: 0.84 });
+  pb.add(new THREE.PlaneGeometry(w, h).rotateY(PI), paper, place(0, 0, -0.018));
+}
+
+/** Fixed lock on the hall jamb. Its brass escutcheon matches the key ring in Bunk B. */
+function laundryKeyway(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
+  const pb = new PieceBuilder();
+  const f = residentialFinish(m);
+  pb.add(rounded(0.49, 0.79, 0.105, 0.035), m.steelDark, at(0, 0.073, 0.019));
+  pb.add(rounded(0.44, 0.73, 0.024, 0.009), f.creamWorn, at(0, 0.073, -0.04));
+  namePlate(pb, f, 'LAUNDRY', 0.413, 0.124, at(0, 0.325, -0.063));
+  namePlate(pb, f, 'MAINT. KEY', 0.413, 0.108, at(0, 0.185, -0.063));
+  for (const s of [-1, 1]) for (const t of [-1, 1]) {
+    pb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6).rotateX(PI / 2), m.steelBrushed, at(0.187 * s, 0.075 + 0.332 * t, -0.058));
+  }
+  pb.add(new THREE.CylinderGeometry(0.109, 0.109, 0.041, 24).rotateX(PI / 2), f.brass, at(0, -0.024, -0.073));
+  pb.add(new THREE.TorusGeometry(0.082, 0.006, 6, 24), m.steelBrushed, at(0, -0.024, -0.095));
+  pb.add(new THREE.CylinderGeometry(0.024, 0.024, 0.01, 16).rotateX(PI / 2), m.black, at(0, -0.005, -0.095));
+  pb.add(slab(0.024, 0.052, 0.01), m.black, at(0, -0.044, -0.096));
+  pb.add(slab(0.24, 0.04, 0.013), f.plastic, at(0, -0.19, -0.06));
+  pb.add(slab(0.21, 0.018, 0.014), f.amberGlow, at(0, -0.19, -0.07));
+  return pb.build();
+}
 
 type Part = { g: THREE.BufferGeometry; mat: THREE.Material; m: THREE.Matrix4 };
 
@@ -555,6 +692,44 @@ function lockerContents(f: ResidentialFinish, m: Materials, w: number, D: number
   return parts;
 }
 
+// Keep each pickup separate from its fixed shelf and the moving door.
+function stockedLocker(
+  pb: PieceBuilder, live: THREE.Group, m: Materials, f: ResidentialFinish,
+  fixtureId: string, access: string, centre: number, depth: number, width: number,
+): void {
+  const key = access === 'key';
+  const item = new THREE.Group();
+  item.name = key ? 'ud_maintenance_key' : 'supplies:' + fixtureId;
+  item.position.set(centre, 1.18, -depth + 0.105);
+  live.add(item);
+  const put = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, tilt = 0) => {
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.z = tilt;
+    item.add(mesh);
+  };
+  pb.add(slab(width - 0.024, 0.014, depth - 0.045), m.steelBrushed, at(centre, 1.061, -depth / 2));
+  pb.add(rounded(width - 0.055, 0.36, 0.014, 0.006), f.petrol, at(centre, 1.265, -depth + 0.22));
+  if (key) {
+    // A brass bow with stepped teeth and a worn enamel float, hung from a bent pin.
+    pb.add(cylinderBetween(V(centre, 1.36, -depth + 0.22), V(centre, 1.38, -depth + 0.071), 0.009), m.steelBrushed);
+    put(new THREE.TorusGeometry(0.054, 0.009, 7, 24), f.brass, 0, 0.142, 0);
+    put(rounded(0.059, 0.131, 0.024, 0.011), f.sockYellow, -0.064, 0.046, 0.012, -0.47);
+    put(new THREE.TorusGeometry(0.029, 0.009, 6, 20), m.steelBrushed, 0.015, 0.068, -0.008);
+    put(slab(0.021, 0.136, 0.013), f.brass, 0.027, -0.022, -0.008, 0.14);
+    for (const [i, width] of [0.038, 0.024, 0.035].entries()) {
+      put(slab(width, 0.011, 0.013), f.brass, 0.035 + width / 2, -0.08 + i * 0.018, -0.008, 0.14);
+    }
+    return;
+  }
+  put(rounded(0.28, 0.153, 0.184, 0.012), f.lockerOlive, 0, -0.036, 0);
+  put(rounded(0.29, 0.032, 0.19, 0.008), m.steelBrushed, 0, 0.056, 0);
+  put(slab(0.17, 0.049, 0.005), f.paper, 0, -0.026, -0.094);
+  for (const offset of [-0.045, 0, 0.045]) {
+    put(new THREE.CylinderGeometry(0.011, 0.011, 0.064, 8), f.brass, offset, 0.104, -0.026);
+  }
+}
+
 /**
  * `ud_locker_bank`: `count` steel crew lockers `width` wide, back on z = 0, facing -Z. `color` olive | grey.
  * `fixture` names door `fixtureIndex` (0 = the -x end) as a locker fixture, starting at `open`; `ajar` leaves another
@@ -571,6 +746,8 @@ function lockerBank(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const W = n * w + 0.024;
   const paint = strParam(p, 'color', 'olive') === 'grey' ? f.lockerGrey : f.lockerOlive;
   const fixtureId = strParam(p, 'fixture', '');
+  const access = strParam(p, 'access', '');
+  if (boolParam(p, 'clue', false)) watchSlip(pb, f, at(-w, 1.33, -D - 0.077, 0, 0, -0.033), false);
   const fi = Math.round(numParam(p, 'fixtureIndex', 0));
   const ajar = Math.round(numParam(p, 'ajar', -1));
 
@@ -586,11 +763,11 @@ function lockerBank(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   for (let i = 0; i < n; i++) {
     const x0 = -W / 2 + 0.012 + i * w + 0.004;
     const dw = w - 0.012;
-    const parts = lockerDoor(f, m, paint, dw, H, base);
     const isFixture = fixtureId !== '' && i === fi;
+    const parts = lockerDoor(f, m, isFixture && access === 'key' ? f.sockYellow : paint, dw, H, base);
     const isAjar = i === ajar;
     const hinge = at(x0, 0, -D);
-    if (isFixture || isAjar) {
+    if ((isFixture && !access) || isAjar) {
       const inside = lockerContents(f, m, w - 0.02, D, base, H, rng.fork(`in${i}`));
       for (const part of inside) pb.add(part.g, part.mat, at(x0 + dw / 2, 0, 0).multiply(part.m));
     }
@@ -601,6 +778,14 @@ function lockerBank(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
       continue;
     }
     const live = liveGroup(pb, `locker:${fixtureId}`);
+    if (access) {
+      const centre = x0 + dw / 2;
+      const text = access === 'key' ? 'COLE' : access === 'security' ? 'FULL ACCESS' : 'MAINT. KEY';
+      pb.add(rounded(Math.min(W, 0.67), 0.109, 0.052, 0.011), m.steelDark, at(centre, 2.052, -D * 0.5 + 0.031));
+      namePlate(pb, f, text, Math.min(W, 0.68), 0.144, at(centre, 2.092, -D * 0.5));
+      parts.push({ g: slab(dw - 0.055, 0.039, 0.012), mat: access === 'security' ? f.redCross : f.amberGlow, m: at(dw / 2, 1.46, -0.031) });
+      stockedLocker(pb, live, m, f, fixtureId, access, centre, D, w);
+    }
     const pivot = new THREE.Group();
     pivot.position.set(x0, 0, -D);
     live.add(pivot);
@@ -647,6 +832,13 @@ function bench(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   pb.solid(-L / 2, 0, -d / 2, L / 2, 0.47, d / 2, 'metal');
   if (boolParam(p, 'towel', false)) {
     pb.add(drapedBlanket(0.33, 0.31, 0.29, rng, 0.045), f.sheet, at(0.18, 0.458, 0.148));
+    workBoots(pb, f, -0.256, -0.179, PI / 2);
+  } else if (boolParam(p, 'linen', false)) {
+    for (const [i, cloth] of [f.greyWool, f.sheet, f.duvet].entries()) {
+      const y = 0.493 + i * 0.062;
+      pb.add(rounded(0.395, 0.064, 0.324, 0.026), cloth, at(-0.25, y, 0, 0, i * 0.04));
+      pb.add(rounded(0.375, 0.026, 0.312, 0.011, 1), cloth, at(-0.247, y - 0.014, -0.016, 0, i * 0.04));
+    }
   }
   const seats = Math.max(1, Math.floor(L / 0.6));
   for (let i = 0; i < seats; i++) pb.spot('sit_stool', -L / 2 + (L / seats) * (i + 0.5), 0, -0.35, 0, 0.46);
@@ -784,6 +976,35 @@ function singleBed(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   pb.add(rounded(0.28, 0.208, 0.018, 0.008), f.sheet, at(-0.407, 0.48, -0.89));
   pb.add(pillowGeometry(0.48, 0.2, 0.746, rng, 0.04), f.pillow, at(-0.757, 0.65, -0.45, 0, -0.009, -0.09));
   pb.add(rounded(0.046, 0.83, 0.91, 0.022), f.walnut, at(-1.018, 0.415, -0.455));
+  // Completed half-hull models mounted flat above the bed. Only the
+  // unfinished Halcyon at the workbench can be taken down for inspection.
+  for (const [index, hull] of [f.redCross, f.pics.sea, f.petrol].entries()) {
+    const x = (index - 1) * 0.568;
+    const y = 1.675;
+    pb.add(rounded(0.536, 0.403, 0.047, 0.019, 1), f.walnut, at(x, y, -0.024));
+    pb.add(slab(0.491, 0.358, 0.011), f.cream, at(x, y, -0.051));
+    pb.add(slab(0.151, 0.038, 0.013), f.brass, at(x, y - 0.14, -0.062));
+    const length = [0.391, 0.351, 0.427][index]!;
+    const body = new THREE.Shape();
+    body.moveTo(-length / 2, 0);
+    body.lineTo(length / 2, 0.012);
+    body.quadraticCurveTo(length / 2 - 0.022, -0.084, 0, -0.066);
+    body.lineTo(-length / 2 + 0.028, -0.05);
+    body.closePath();
+    pb.add(new THREE.ExtrudeGeometry(body, { depth: 0.034, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }), hull,
+      at(x, y - 0.005, -0.089));
+    for (const side of [-1, 1]) {
+      const mast = x + side * length * 0.22;
+      const height = side > 0 ? 0.138 : 0.088 + index * 0.022;
+      pb.add(cylinderBetween(V(mast, y, -0.068), V(mast, y + height, -0.068), 0.004, 6), f.woodDark);
+      pb.add(cylinderBetween(V(mast, y + height - 0.018, -0.068), V(x + side * (length / 2 - 0.012), y, -0.068), 0.0018, 5), f.ink);
+      pb.add(slab(0.039, 0.019, 0.004), f.pin, at(mast - 0.022, y + height - 0.011, -0.069));
+    }
+    const bridge = x + (index - 1) * 0.067;
+    pb.add(rounded(0.102, 0.056, 0.028, 0.006, 1), f.plasticTan, at(bridge, y + 0.031, -0.07));
+    pb.add(slab(0.117, 0.008, 0.037), f.leather, at(bridge, y + 0.059, -0.073));
+    for (let i = -2; i <= 2; i++) pb.add(slab(0.012, 0.014, 0.005), f.ink, at(bridge + i * 0.019, y + 0.038, -0.086));
+  }
   pb.solid(-1, 0, -0.9, 1, 0.59, 0, 'rubber');
   pb.solid(-1.04, 0, -0.91, -0.993, 0.83, 0);
   return pb.build();
@@ -818,9 +1039,25 @@ function modelBench(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   pb.spot('sit_stool', -0.24, 0, -0.587, 0, 0.476);
 
   // Leave the centre of the mat and the near side of the plan clear for the two examinables.
-  pb.add(slab(0.65, 0.004, 0.43), f.felt, at(0, top + 0.002, -0.37));
-  for (let i = -6; i <= 6; i++) pb.add(slab(0.001, 0.001, 0.4), f.chalk, at(i * 0.05, top + 0.005, -0.37));
-  for (let i = -4; i <= 4; i++) pb.add(slab(0.6, 0.001, 0.001), f.chalk, at(0, top + 0.005, -0.37 + i * 0.05));
+  if (boolParam(p, 'roster', false)) watchSlip(pb, f, at(0.32, 1.34, -0.055), true);
+  // One mipmapped grid avoids the sub-pixel strips sparkling under the lamp.
+  const grid = canvasTexture(650, 430, c => {
+    c.fillStyle = '#205c51';
+    c.fillRect(0, 0, 650, 430);
+    for (let i = 0; i <= 60; i++) {
+      c.fillStyle = i % 5 ? '#307169' : '#a3cbad';
+      c.fillRect(25 + 10 * i, 15, i % 5 ? 1 : 2, 400);
+      if (i <= 40) c.fillRect(25, 15 + 10 * i, 600, i % 5 ? 1 : 2);
+    }
+    c.strokeStyle = '#a3cbad';
+    c.lineWidth = 2;
+    for (const r of [15, 25, 35, 45]) {
+      c.beginPath();
+      c.arc(125, 115, r, 0, 2 * PI);
+      c.stroke();
+    }
+  });
+  pb.add(new THREE.BoxGeometry(0.65, 0.004, 0.43), new THREE.MeshStandardMaterial({ map: grid, roughness: 0.89 }), at(0, top + 0.002, -0.37));
   const plan = at(-0.54, top + 0.002, -0.36, 0, 0.09, 0);
   pb.add(slab(0.364, 0.003, 0.45), f.paper, plan);
   for (const z of [-0.062, 0.074]) {
@@ -974,9 +1211,9 @@ function showerStall(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     pb.solid(x - 0.02, 0, -D, x + 0.02, 2.1, 0, 'metal');
   }
   if (boolParam(p, 'wet', true)) {
-    // The dry end faces the washroom entrance. A terry towel hangs clear of
-    // the sliding fabric, hooks and central path.
-    const frame = at(-W / 2 - 0.015, 0, -D / 2, 0, PI / 2);
+    // The outside face looks toward the service door. Keep the towel out
+    // of the gap between stalls and off the moving curtain.
+    const frame = at(W / 2 - 0.002, 0, -D / 2, 0, -PI / 2);
     const here = (x: number, y: number, z: number) => frame.clone().multiply(at(x, y, z));
     for (const s of [-1, 1]) {
       pb.add(slab(0.052, 0.092, 0.11), f.chrome, here(s * 0.291, 1.49, -0.038));
@@ -985,6 +1222,10 @@ function showerStall(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     pb.add(new THREE.CylinderGeometry(0.013, 0.013, 0.6, 12).rotateZ(PI / 2), f.chrome, here(0, 1.49, -0.09));
     pb.add(drapedBlanket(0.357, 0.058, 0.61, rng.fork('bath-towel'), 0.026), f.sheet, here(0.047, 1.497, -0.022));
     pb.add(slab(0.358, 0.459, 0.018), f.sheet, here(0.047, 1.267, -0.058));
+    pb.add(slab(0.578, 0.067, 0.042), f.petrol, here(0, 1.832, -0.022));
+    for (const x of [-0.214, 0, 0.214]) {
+      pb.add(new THREE.TorusGeometry(0.041, 0.009, 6, 12, PI).rotateY(PI / 2).rotateZ(PI), f.chrome, here(x, 1.823, -0.078));
+    }
   }
   pb.add(rounded(W - 0.1, 0.08, D - 0.04, 0.02), f.ceramic, at(0, 0.04, -D / 2));
   pb.add(new THREE.CylinderGeometry(0.06, 0.06, 0.004, 18), m.steelBrushed, at(0, 0.082, -D / 2 + 0.1));
@@ -1076,6 +1317,13 @@ function washBasins(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     }
     if (i === n - 1) {
       pb.add(rounded(0.12, 0.03, 0.067, 0.012), f.noteYellow, at(x + 0.243, top + 0.015, -0.078, 0, -0.17, 0));
+      // Interrupted shave. The razor lies across the rim below the wiped mirror.
+      const razor = at(x - 0.333, top + 0.009, -0.342, 0, 0.14);
+      pb.add(rounded(0.02, 0.018, 0.142, 0.008, 1), f.petrol, razor);
+      pb.add(rounded(0.061, 0.02, 0.026, 0.006, 1), f.chrome, razor.clone().multiply(at(0, 0, -0.069)));
+      pb.add(lathe([[0, 0], [0.033, 0], [0.033, 0.13], [0.023, 0.145], [0.013, 0.145], [0.013, 0.169], [0, 0.169]], 16), f.ceramic, at(x - 0.265, top, -0.08));
+      pb.add(new THREE.CylinderGeometry(0.034, 0.034, 0.082, 16), f.pics.sea, at(x - 0.265, top + 0.067, -0.08));
+      pb.add(new THREE.CylinderGeometry(0.035, 0.035, 0.058, 16), f.pics.sea, at(x - 0.338, top + 0.029, -0.079));
     } else {
       const mug = x + 0.249;
       pb.add(lathe([[0, 0], [0.045, 0], [0.045, 0.103], [0.041, 0.103], [0.04, 0.006], [0, 0.006]], 20), f.ceramic, at(mug, top, -0.08));
@@ -1154,7 +1402,16 @@ function checkerFloor(p: PieceParams, rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
   const f = residentialFinish(m);
   const wet = boolParam(p, 'wet', false);
-  const finish = wet ? { ...f } : f;
+  const finish = { ...f };
+  if (!wet) {
+    for (const key of ['vinylLight', 'vinylDark'] as const) {
+      const mat = f[key].clone();
+      mat.normalMap = m.vinylPanel.normalMap;
+      mat.normalScale.setScalar(0.25);
+      mat.roughness = 0.294;
+      finish[key] = mat;
+    }
+  }
   if (wet) {
     // Reuse the existing tile microstructure. Only this washroom has the
     // saturated, low-roughness checks and floor drain.
@@ -1184,7 +1441,16 @@ function crtTv(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
   const bracket = boolParam(p, 'bracket', true);
   const id = strParam(p, 'fixture', '');
-  crt(pb, m, residentialFinish(m), { y: numParam(p, 'y', bracket ? 1.95 : 0), bracket, on: boolParam(p, 'on', true), ...(id ? { fixture: id } : {}) });
+  const f = residentialFinish(m);
+  const y = numParam(p, 'y', bracket ? 1.95 : 0);
+  crt(pb, m, f, { y, bracket, on: boolParam(p, 'on', true), ...(id ? { fixture: id } : {}) });
+  if (bracket) {
+    pb.add(rounded(0.132, 0.196, 0.046, 0.012, 1), f.creamWorn, at(0.478, y - 0.609, -0.032));
+    pb.add(rounded(0.071, 0.061, 0.052, 0.012, 1), f.rubber, at(0.478, y - 0.595, -0.071));
+    const cord = new THREE.CatmullRomCurve3([V(0.163, y + 0.145, -0.09), V(0.334, y, -0.116),
+      V(0.284, y - 0.672, -0.087), V(0.417, y - 0.802, -0.062), V(0.478, y - 0.605, -0.091)]);
+    pb.add(new THREE.TubeGeometry(cord, 24, 0.008, 6), f.rubber);
+  }
   return pb.build();
 }
 
@@ -1203,6 +1469,17 @@ function def(id: string, generate: (p: PieceParams, rng: Rng, m: Materials) => P
 /** Every residential piece for Episode 4. */
 export const UPPER_RESIDENTIAL_PIECES: PieceDef[] = [
   def('ud_cabin_lining', cabinLining),
+  def('ud_laundry_keyway', laundryKeyway),
+  def('ud_cabin_plate', (p, _rng, m) => {
+    const pb = new PieceBuilder();
+    const f = residentialFinish(m);
+    // Align the light, legend and surround to the same local mounting point on either wall.
+    pb.add(rounded(0.662, 0.232, 0.072, 0.01), f.walnut, at(0, 0, 0.029));
+    pb.add(rounded(0.65, 0.059, 0.187, 0.012), f.brass, at(0, 0.235, -0.04));
+    pb.add(rounded(0.556, 0.04, 0.061, 0.008), new THREE.MeshBasicMaterial({ color: 0xffedc4 }), at(0, 0.196, -0.088));
+    namePlate(pb, f, strParam(p, 'label', ''), 0.636, 0.196, at(0, 0, -0.022), true);
+    return pb.build();
+  }),
   def('ud_single_bed', singleBed),
   def('ud_model_bench', modelBench),
   def('ud_model_shelf', modelShelf),

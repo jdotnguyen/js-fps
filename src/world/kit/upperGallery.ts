@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import { PieceBuilder, type PieceDef } from './types.ts';
 import { canvasTexture, glow, std } from './upperIndustryShared.ts';
-import { logSheet, watchFinishes, windowDesk } from './upperWatch.ts';
+import { followPower, galleryNameplate } from './upperPowerPanel.ts';
+import { logSheet, watchFinishes, watchPhone, windowDesk } from './upperWatch.ts';
 
 // U16, ep04-operations-theatre D2. In both offices x increases east, z is
 // distance from the centre line towards the hull. All heights from the low floor.
@@ -19,6 +20,36 @@ const end = 7.54;
 const doorX = 6.38;
 const doorHalf = 0.72;
 const glassEnd = doorX - doorHalf;
+
+// Chart recorder sheets. The north office monitors water and reserve power,
+// the south office keeps the lift and lighting history. One sheet per desk.
+function stripCharts(north: boolean) {
+  const map = canvasTexture(768, 640, c => {
+    const labels = north ? ['SUMP', 'RESERVE', 'PUMP'] : ['DRIVE', 'LIGHTS', 'LIFT'];
+    for (let i = 0; i < 6; i++) {
+      c.save();
+      c.translate((i % 3) * 256, i < 3 ? 0 : 320);
+      c.fillStyle = ['#eedab1', '#e8e7d6', '#d0dad3'][i % 3]!;
+      c.fillRect(0, 0, 256, 320);
+      c.fillStyle = '#223d41';
+      c.font = 'bold 21px monospace';
+      c.fillText(labels[i % 3]! + '   /   ' + (i < 3 ? 'AM' : 'PM'), 18, 41);
+      for (let x = 18; x <= 238; x += 11) c.fillRect(x, 63, 1, 209);
+      for (let y = 63; y <= 272; y += 11) c.fillRect(18, y, 220, 1);
+      c.strokeStyle = i % 2 ? '#174c6a' : '#ad391f';
+      c.lineWidth = 4;
+      c.beginPath();
+      for (let x = 0; x < 220; x++) {
+        const shift = Math.sin(x / (15 + i) + 3 * i);
+        const y = 168 + shift * 34 + Math.sin(x * (i + 1)) * 8 + (shift > 0.65 ? 39 : -8);
+        c.lineTo(18 + x, y);
+      }
+      c.stroke();
+      c.restore();
+    }
+  });
+  return std(0xe8dcc9, 0.78, 0, { map, emissiveMap: map, emissive: 0xffdbab, emissiveIntensity: 0.23 });
+}
 
 function officeLight() {
   const wall = canvasTexture(512, 256, (ctx) => {
@@ -140,6 +171,16 @@ export const operationsGallery: PieceDef = {
       const run = 0.3;
       const width = stairRight - stairLeft;
       const start = edge - steps * run;
+      // The wall pair straddles the foot of the two flights. Repeat each
+      // legend on the rail facing the hall and over the office doors.
+      const legend = galleryNameplate(side < 0);
+      const firstDoor = side < 0 ? legend : galleryNameplate(false, true);
+      const stairLamp = side < 0 ? glow(0x9fdef7, 1.1) : lamp;
+      const facingHall = side < 0 ? 0 : Math.PI;
+      box(iron, -9.67, 3.31, 1.72, 0.134, 0.64, 3.1);
+      b.add(new THREE.PlaneGeometry(2.79, 0.49), legend, pos(-9.575, 3.31, 1.72, 0, Math.PI / 2));
+      box(iron, -6.22, deck + 0.61, edge - 0.045, 2.96, 0.59, 0.092);
+      b.add(new THREE.PlaneGeometry(2.67, 0.48), legend, pos(-6.22, deck + 0.61, edge - 0.117, 0, facingHall));
       for (let i = 0; i < steps; i++) {
         const z = start + (i + 0.5) * run;
         const h = (i + 1) * rise;
@@ -151,7 +192,7 @@ export const operationsGallery: PieceDef = {
         for (const s of [-1, 1]) {
           const x = stairX + s * (width / 2 - 0.04);
           solid(x, y + 0.55, z, 0.07, 1.1, run);
-          if (i % 3 === 0) box(lamp, x - s * 0.18, y - 0.095, z - run / 2, 0.13, 0.034, 0.018);
+          if (i % 3 === 0) box(stairLamp, x - s * 0.18, y - 0.095, z - run / 2, 0.13, 0.034, 0.018);
         }
       }
       for (const x of [stairLeft + 0.04, stairRight - 0.04]) rail(x, start, x, edge, OPS_TERRACE + rise, deck);
@@ -164,6 +205,20 @@ export const operationsGallery: PieceDef = {
       box(iron, mid, deck - 0.11, edge + depth / 2, span, 0.22, depth);
       solid(mid, deck - 0.11, edge + depth / 2, span, 0.22, depth);
       box(paint, mid, deck - 0.11, edge, span, 0.15, 0.04);
+      // Visible from the desk and through the opposite office's windows.
+      // Leave the breaks at the brass mullions dark even when the feeder is live.
+      const feeder = glow(0x495355, 0.25);
+      const segments = new THREE.BoxGeometry(1.87, 0.045, 0.017);
+      const trace = b.dynamic(new THREE.InstancedMesh(segments, feeder, 7));
+      for (let j = 0; j < 7; j++) trace.setMatrixAt(j, pos((j - 3) * 2, deck - 0.11, edge - 0.024));
+      trace.userData.noShadow = true;
+      followPower(b, state => {
+        const linked = side < 0 ? state.reserve : state.lift;
+        const fault = state.reserve && state.demand > state.capacity;
+        feeder.color.setHex(!linked ? 0x495355 : fault ? 0xff673c : state.ready ? 0x7fffd4 : side < 0 ? 0x8edcff : 0xffd18b);
+        feeder.emissive.copy(feeder.color);
+        feeder.emissiveIntensity = linked ? 1.14 : 0.25;
+      });
       for (const y of [deck - 0.02, deck - 0.2]) box(trim, mid, y, edge, span, 0.023, 0.055);
       rail(stairRight - 0.04, edge + 0.05, end - 0.04, edge + 0.05);
       rail(end - 0.04, edge + 0.05, end - 0.04, windowZ);
@@ -175,7 +230,28 @@ export const operationsGallery: PieceDef = {
         box(iron, x - 0.79, deck - 0.26, edge + 0.55, 1.3, 0.09, 0.19);
         box(strip, x - 0.79, deck - 0.311, edge + 0.55, 1.15, 0.02, 0.11);
         if (side > 0 && Math.abs(x) < 2) continue;
+        // The two north hull bays look out to sea from both decks.
+        if (side < 0 && x > -2 && x < 6) {
+          box(paint, x, 0.85, hull - 0.138, 1.99, 0.61, 0.064);
+          box(oak, x, 1.155, hull - 0.155, 1.995, 0.066, 0.221);
+          box(bronze, x, 1.57, hull - 0.17, 2, 0.055, 0.06);
+          box(iron, x - 1, 1.87, hull - 0.13, 0.092, 2.25, 0.13);
+          continue;
+        }
         box(paint, x, 1.74, hull - 0.03, 1.97, 2.39, 0.046);
+        // Paired chart drawers under the gallery. Recessed pulls don't
+        // intrude on the passage behind the last tier of consoles.
+        for (const dx of [-0.46, 0.46]) {
+          box(iron, x + dx, 1.49, hull - 0.066, 0.87, 1.23, 0.04);
+          for (let k = 0; k < 5; k++) {
+            const y = 1.02 + k * 0.232;
+            box(k === 4 ? oak : blue, x + dx, y, hull - 0.09, 0.83, 0.212, 0.037);
+            box(trim, x + dx, y + 0.038, hull - 0.119, 0.25, 0.042, 0.026);
+            box(cream, x + dx - 0.285, y, hull - 0.112, 0.146, 0.063, 0.011);
+          }
+        }
+        box(oak, x, 2.161, hull - 0.103, 1.96, 0.053, 0.18);
+        box(strip, x, 2.124, hull - 0.162, 1.57, 0.012, 0.034);
         box(iron, x, 2.58, hull - 0.077, 1.78, 0.45, 0.06);
         for (let j = 0; j < 6; j++) box(paint, x, 2.4 + j * 0.065, hull - 0.11, 1.7, 0.03, 0.08, 0.36);
         for (const y of [0.75, 2.21]) box(iron, x, y, hull - 0.06, 2, 0.1, 0.06);
@@ -183,6 +259,12 @@ export const operationsGallery: PieceDef = {
 
       const officeDepth = hull - windowZ;
       const centreZ = windowZ + officeDepth / 2;
+      if (side > 0) {
+        // The first doorway faces the filing wall. Point along the window
+        // seats to the lift breakers at the end nearest the shaft diagram.
+        box(iron, -doorX, deck + 1.61, hull - 0.19, 1.48, 0.311, 0.084);
+        b.add(new THREE.PlaneGeometry(1.36, 0.244), firstDoor, pos(-doorX, deck + 1.61, hull - 0.25, 0, facingHall));
+      }
       box(carpet, 0, deck + 0.006, centreZ, end * 2, 0.012, officeDepth);
       solid(0, deck + 0.006, centreZ, end * 2, 0.012, officeDepth, 'rubber');
       box(cream, 0, ceiling + 0.05, centreZ, end * 2, 0.1, officeDepth);
@@ -198,7 +280,12 @@ export const operationsGallery: PieceDef = {
         solid(s * doorX, ceiling - 0.17, windowZ, 2 * doorHalf, 0.34, 0.14);
         for (const x of [glassEnd, q]) box(iron, s * x, deck + 1.15, windowZ, 0.09, 2.3, 0.21);
         box(bronze, s * doorX, deck + 0.012, windowZ, doorHalf * 2, 0.024, 0.23);
-        box(lamp, s * doorX, ceiling - 0.18, windowZ, 0.36, 0.104, 0.2);
+        if (s < 0 || side > 0) {
+          box(iron, s * doorX, ceiling - 0.18, windowZ - 0.09, 1.344, 0.28, 0.074);
+          b.add(new THREE.PlaneGeometry(1.236, 0.222), s < 0 ? firstDoor : legend, pos(s * doorX, ceiling - 0.18, windowZ - 0.15, 0, facingHall));
+        } else {
+          box(lamp, doorX, ceiling - 0.18, windowZ, 0.36, 0.104, 0.2);
+        }
 
         // Fixed open against the end return, with a real hole through the leaf.
         const shape = new THREE.Shape();
@@ -217,6 +304,13 @@ export const operationsGallery: PieceDef = {
         solid(leafX, deck + 1.15, leafZ, 0.08, 2.26, 1.36);
         b.add(new THREE.TorusGeometry(0.218, 0.037, 7, 30), bronze, pos(leafX, deck + 1.58, leafZ, 0, Math.PI / 2));
         b.add(new THREE.CircleGeometry(0.211, 30), glass, pos(leafX, deck + 1.58, leafZ, 0, Math.PI / 2));
+        box(watch.brass, leafX - s * 0.044, deck + 0.226, leafZ, 0.017, 0.266, 1.198);
+        for (const y of [0.449, 2.123]) box(watch.walnut, leafX - s * 0.04, deck + y, leafZ, 0.024, 0.061, 1.256);
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4;
+          b.add(new THREE.CylinderGeometry(0.017, 0.017, 0.019, 6).rotateZ(Math.PI / 2), trim,
+            pos(leafX - s * 0.036, deck + 1.58 + 0.218 * Math.cos(a), leafZ + 0.218 * Math.sin(a)));
+        }
         box(bronze, leafX - s * 0.065, deck + 1.06, leafZ + 0.47, 0.11, 0.037, 0.18);
       }
       const glassZ = side * windowZ;
@@ -247,6 +341,18 @@ export const operationsGallery: PieceDef = {
       }
       for (let i = 0; i < 8; i++) {
         const x = (i - 3.5) * (end / 4);
+        if (side < 0 && i >= 3 && i <= 6) {
+          const cx = (i - 3) * 2 - 1;
+          box(paint, cx, deck + 0.39, hull - 0.084, 1.995, 0.78, 0.11);
+          box(iron, cx, deck + 0.092, hull - 0.15, 1.995, 0.18, 0.038);
+          box(oak, cx, deck + 0.803, hull - 0.132, 1.995, 0.046, 0.26);
+          box(bronze, cx, deck + 0.788, hull - 0.266, 1.995, 0.022, 0.013);
+          box(trim, cx - 1, deck + 1.657, hull - 0.137, 0.04, 1.68, 0.077);
+          for (let k = 0; k < i - 1; k++) {
+            box(oak, cx, ceiling - 0.24 - 0.062 * k, hull - 0.211, 1.92, 0.017, 0.086, -0.5);
+          }
+          continue;
+        }
         b.add(new THREE.PlaneGeometry(end / 4, 2.6), back, pos(x, deck + 1.31, hull - 0.066, 0, side > 0 ? Math.PI : 0));
         box(paint, x, deck + 0.49, hull - 0.083, end / 4, 0.98, 0.03);
         box(oak, x, deck + 1, hull - 0.098, end / 4, 0.055, 0.06);
@@ -281,6 +387,31 @@ export const operationsGallery: PieceDef = {
       for (const s of [-1, 1]) box(paint, writingX + s * 0.89, deck + 0.37, 9.36, 0.36, 0.72, 0.45);
       logSheet(b, watch, pos(writingX, top, 9.34, 0, Math.PI - face), 0.03, 0.002, 0.036, 0.14);
       const lightX = writingX + side * 0.55;
+      // A rotary telephone and a stack of outgoing watch reports. The
+      // north desk sits by the entry, the south desk by the far switch.
+      const inTray = writingX - side * 0.792;
+      watchPhone(b, watch, pos(inTray, top, 9.34, 0, Math.PI - face), iron);
+      for (let i = 0; i < 3; i++) {
+        const x = writingX - side * (0.327 + 0.009 * i);
+        const yaw = (i - 1) * 0.07;
+        b.add(new THREE.BoxGeometry(0.253, 0.041, 0.334), files[i + 1]!, pos(x, top + 0.021 + i * 0.042, 9.35, 0, yaw));
+        b.add(new THREE.BoxGeometry(0.228, 0.027, 0.339), watch.enamel, pos(x, top + 0.021 + i * 0.042, 9.35, 0, yaw));
+      }
+      const boardX = writingX - side * 0.62;
+      const charts = stripCharts(side < 0);
+      box(watch.walnut, boardX, deck + 1.62, 9.53, 0.978, 0.828, 0.065);
+      box(paint, boardX, deck + 1.62, 9.485, 0.916, 0.771, 0.03);
+      for (let i = 0; i < 6; i++) {
+        const x = boardX + (i % 3 - 1) * 0.274;
+        const y = deck + (i < 3 ? 1.794 : 1.455) + 0.021 * Math.cos(i * 7);
+        const page = new THREE.PlaneGeometry(0.224, 0.309).rotateZ(0.064 * Math.sin(i * 4));
+        const uv = page.getAttribute('uv');
+        for (let j = 0; j < uv.count; j++) {
+          uv.setXY(j, (uv.getX(j) + i % 3) / 3, (uv.getY(j) + (i < 3 ? 1 : 0)) / 2);
+        }
+        b.add(page, charts, pos(x, y, 9.46, 0, Math.PI - face));
+        b.add(new THREE.SphereGeometry(0.013, 6, 4), bronze, pos(x, y + 0.139, 9.448));
+      }
       b.add(new THREE.CylinderGeometry(0.092, 0.102, 0.02, 16), bronze, pos(lightX, top + 0.01, 9.38));
       box(bronze, lightX, top + 0.24, 9.38, 0.018, 0.47, 0.018);
       b.add(new THREE.SphereGeometry(0.15, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2), bronze, pos(lightX, top + 0.34, 9.38));
@@ -303,7 +434,7 @@ export const operationsGallery: PieceDef = {
           b.add(rounded(0.069, h, 0.052, 0.022, 1), carpet, pos(writingX + (k - 2.5) * 0.056, deck + 1.061 - h / 2, 8.907 + 0.008 * (k % 2), -0.08));
         }
       }
-      for (const x of [-side * 4.62, -side * 2.15, side > 0 ? 0.62 : heroX]) {
+      for (const x of side > 0 ? [-4.62, -2.15, 0.62] : [6.72]) {
         box(iron, x, deck + 1.03, 9.51, 1.23, 2.03, 0.17);
         solid(x, deck + 1.03, 9.39, 1.23, 2.03, 0.44);
         for (let row = 0; row < 5; row++) {
@@ -343,12 +474,49 @@ export const operationsGallery: PieceDef = {
         for (const h of [0.163, 0.205]) b.add(new THREE.TorusGeometry(h < 0.2 ? 0.129 : 0.105, 0.008, 5, 15), iron, pos(x, ceiling - h, 8.52, Math.PI / 2));
       }
     }
-    // The office slab shades the lock entrance. A recessed strip on its underside
-    // catches Priya's eyes from Jay's side before she steps into the theatre.
+    // A return clock faces the duty officer across the room.
+    // Its housing sits in the high blank panel between the stair legends.
+    const dial = canvasTexture(512, 512, c => {
+      c.fillStyle = '#ede0bf';
+      c.fillRect(0, 0, 512, 512);
+      c.translate(256, 256);
+      c.textAlign = 'center';
+      c.font = 'bold 41px Georgia, serif';
+      c.fillStyle = '#162e33';
+      for (let i = 0; i < 60; i++) {
+        c.fillRect(-3, -239, i % 5 ? 4 : 7, i % 5 ? 14 : 26);
+        if (!(i % 5)) {
+          c.save();
+          c.translate(0, -180);
+          c.rotate(-i * Math.PI / 30);
+          c.fillText(String(i / 5 || 12), 0, 14);
+          c.restore();
+        }
+        c.rotate(Math.PI / 30);
+      }
+      const hour = (10 + 8 / 60) * Math.PI / 6;
+      c.rotate(hour);
+      c.fillRect(-9, -128, 18, 151);
+      c.rotate(8 * Math.PI / 30 - hour);
+      c.fillRect(-5, -201, 10, 232);
+      c.fillStyle = '#b74732';
+      c.fillRect(-14, -14, 28, 28);
+    });
+    const face = std(0xffffff, 0.5, 0, { map: dial, emissiveMap: dial, emissive: 0xffebcc, emissiveIntensity: 0.61 });
+    for (const side of [-1, 1]) for (const dy of [-0.13, 0, 0.13]) {
+      b.add(new THREE.BoxGeometry(0.091, 0.062, 1.83 - Math.abs(dy) * 3), bronze, at(-9.68, 4.69 + dy, side * 1.57));
+    }
+    b.add(new THREE.CylinderGeometry(0.82, 0.82, 0.23, 48), oak, at(-9.613, 4.69, 0, 0, 0, -Math.PI / 2));
+    b.add(new THREE.CircleGeometry(0.705, 48), face, at(-9.487, 4.69, 0, 0, Math.PI / 2));
+    b.add(new THREE.TorusGeometry(0.726, 0.047, 6, 48), bronze, at(-9.477, 4.69, 0, 0, Math.PI / 2));
+    // Recessed light under the gallery guides Jay from the lock to the aisle.
     b.add(new THREE.BoxGeometry(1.19, 0.06, 0.24), bronze, at(-6.08, 2.995, -6.45));
     b.add(new THREE.BoxGeometry(1.09, 0.034, 0.16), lamp, at(-6.08, 2.954, -6.45));
     b.light([-6.08, 2.89, -6.45], 'ceiling', 0, undefined, {
       embedded: true, aim: [0.44, -0.45, 0.78], cone: 57, fill: { share: 0.45, ahead: 0.32 },
+    });
+    b.light([2.78, 5.22, -9.37], 'ceiling', 0, undefined, {
+      embedded: true, aim: [-0.32, -0.57, 0.76], cone: 72, fill: { share: 0.35, ahead: 0.35 },
     });
     return b.build();
   },

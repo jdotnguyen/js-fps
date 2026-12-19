@@ -15,6 +15,9 @@ import type { MenuMusic } from '../audio/menuMusic.ts';
 import type { ScorePlayer } from '../audio/scorePlayer.ts';
 import type { EventBus } from '../core/events.ts';
 import type { CreditsInterlude, CreditsShowOptions as OverlayOptions, EndCredits, EpisodeCredits } from '../ui/credits.ts';
+import { creditsStaging } from './creditsScenes.ts';
+
+type SceneParts = Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll' | 'coda'>;
 
 /** Seconds the last scene's score takes to fade out, and the menu theme to fade in. */
 export const CREDITS_SCORE_FADE = 3;
@@ -210,12 +213,20 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
     };
   }
 
+  /** A scene staged after the roll (Episode 4's receiver): its `afterCards` once the roll is over; the credits then end. */
+  const afterRollCoda = (slot: Slot) => async (signal: AbortSignal): Promise<void> => {
+    const scene = await slot.ready;
+    if (!scene?.afterCards) throw new Error('credits: no scene to play after the roll');
+    await scene.afterCards(signal);
+  };
+
   /** The parts of a scene already made, mapped onto the overlay's options (D3). */
-  function sceneParts(slot: Slot, scene: CreditsScene): Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll'> {
-    const parts: Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll'> = {};
+  function sceneParts(slot: Slot, scene: CreditsScene, afterRoll: boolean): SceneParts {
+    const parts: SceneParts = {};
     if (scene.prelude) parts.prelude = (signal) => scene.prelude!(signal);
     if (scene.prelude && scene.fadeIn) parts.fadeIn = scene.fadeIn;
-    if (scene.afterCards) parts.interlude = afterCardsInterlude(slot);
+    if (scene.afterCards && afterRoll) parts.coda = afterRollCoda(slot);
+    else if (scene.afterCards) parts.interlude = afterCardsInterlude(slot);
     if (scene.midRoll) {
       const lead = scene.midRoll.lead;
       parts.midRoll = { at: scene.midRoll.at, play: (signal) => scene.midRoll!.play(signal), ...(lead ? { lead: { seconds: lead.seconds, cue: () => lead.cue() } } : {}) };
@@ -277,10 +288,11 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
       const known = adopted ? adopted.ready : Promise.resolve(undefined);
       return Promise.all([deps.load(), deps.credits(episode), known])
         .then(([credits, data, scene]) => {
-          let parts: Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll'> = {};
-          if (slot && scene === undefined) parts = { interlude: afterCardsInterlude(slot) };
+          const staging = creditsStaging(data.postCredits);
+          let parts: SceneParts = {};
+          if (slot && scene === undefined) parts = staging.afterRoll ? { coda: afterRollCoda(slot) } : { interlude: afterCardsInterlude(slot) };
           else if (slot && scene) {
-            parts = sceneParts(slot, scene);
+            parts = sceneParts(slot, scene, staging.afterRoll === true);
             if (scene.carry) {
               // Its sound replaces any score: it never carries one, and its own starts now if the episode did not.
               fadeScore();

@@ -44,7 +44,7 @@ declare module '../../core/events.ts' {
   interface EventMap {
     'weapon:fired': { weapon: WeaponId };
     /** Where Jay's shot (its first pellet) struck the level, and the way it was travelling (normalised). */
-    'weapon:impact': { weapon: WeaponId; x: number; y: number; z: number; dx: number; dy: number; dz: number };
+    'weapon:impact': { face?: import('../../actors/shots.ts').ShotReport['face']; weapon: WeaponId; x: number; y: number; z: number; dx: number; dy: number; dz: number };
     /** The impact was on armoured glass: chipped, never through (medbay-attack "Shooting the glass"). */
     'weapon:glass': { weapon: WeaponId; x: number; y: number; z: number };
     'weapon:dryFire': { weapon: WeaponId };
@@ -618,7 +618,7 @@ export class Viewmodel {
 
   /** Viewmodel treatment for an examined object, as the guns': drawn after AO, never culled, no shadows, and the
    *  flashlight's near-field clamp so the beam from the chest does not blow it out. */
-  private prepareExamine(root: THREE.Object3D): void {
+  prepareExamine(root: THREE.Object3D): void {
     root.traverse((o) => {
       o.frustumCulled = false;
       if (!(o instanceof THREE.Mesh)) return;
@@ -633,7 +633,7 @@ export class Viewmodel {
   private dropExamine(): void {
     const shown = this.examineShown;
     if (shown === null) return;
-    this.fill.intensity = FILL_INTENSITY;
+    this.fill.visible = true;
     this.examineShown = null;
     this.examineGroup.remove(shown.root);
     this.examineGroup.visible = false;
@@ -822,8 +822,9 @@ export class Viewmodel {
       return;
     }
     this.examineGroup.visible = true;
-    // The hands' fill gives way to the object's own light (D1), so the room around it stays as dark as it is.
-    this.fill.intensity = FILL_INTENSITY * (1 - ease(this.examineBlend));
+    // Swap the fill for the object's point light. A zero-intensity fill still counts
+    // toward NUM_POINT_LIGHTS and would recompile the whole room on first use.
+    this.fill.visible = false;
     // Breath stays while it is held still, a quarter of it with reduced motion; its own phase, as the weapon's stops then.
     const motion = this.d.reducedMotion() ? 0.25 : 1;
     this.examineBreath += dt * BREATH_RATE;

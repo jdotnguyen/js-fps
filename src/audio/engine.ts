@@ -161,6 +161,7 @@ export class AudioEngine {
   private readonly urlBuffers = new Map<string, AudioBuffer>();
   /** In-flight URL decodes shared across concurrent callers and aliases. */
   private readonly urlPending = new Map<string, PendingUrlLoad>();
+  private readonly warnedUrls = new Set<string>();
   /** Resolved URLs owned by UI samples (preserved across `releaseGameplayBuffers`). */
   private readonly uiUrls = new Set<string>();
   private readonly sampleListeners = new Set<(name: SampleName) => void>();
@@ -614,6 +615,7 @@ export class AudioEngine {
   /** Drop decoded gameplay SFX/ambience buffers while keeping UI menu sounds alive (session teardown). */
   releaseGameplayBuffers(): void {
     this.sampleGen++;
+    this.warnedUrls.clear();
     for (const name of [...this.buffers.keys()]) {
       if (!UI_KEEP_SET.has(name)) this.buffers.delete(name);
     }
@@ -630,11 +632,14 @@ export class AudioEngine {
 
   private async fetchSample(name: SampleName, url: string): Promise<AudioBuffer | null> {
     try {
-      const res = await fetch(import.meta.env.BASE_URL + url);
+      const res = await fetch((import.meta.env?.BASE_URL ?? '') + url);
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
       return await this.ctx.decodeAudioData(await res.arrayBuffer());
     } catch (err) {
-      console.warn(`[audio] could not load sample "${name}" from ${url}`, err);
+      if (!this.warnedUrls.has(url)) {
+        this.warnedUrls.add(url);
+        console.warn(`[audio] could not load sample "${name}" from ${url}`, err);
+      }
       return null;
     }
   }

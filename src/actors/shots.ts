@@ -84,8 +84,9 @@ export interface ShotReport {
   perBody: Map<BodyHit['humanoid'], number>;
   /** Aggregated gore intensity and impact locus per struck body (design D1). */
   bodySummaries: Map<BodyHit['humanoid'], BodyShotSummary>;
-  /** Nearest world impact of the first pellet, if it hit a wall (for sparks and decals). */
+  /** First unobstructed pellet to hit the world. One surface response per discharge. */
   wall: THREE.Vector3 | null;
+  face?: { normal: THREE.Vector3; material: import('./motor.ts').ImpactMaterial | null };
   /** The player's multi-surface blood spray targets, in priority order (empty for anyone else's shot). */
   sprays: WallSpray[];
 }
@@ -414,7 +415,12 @@ export function fireShot(
     const limit = Math.min(wall, spec.range);
     const hit = targets.raycast(origin, ray, limit);
     if (!hit) {
-      if (p === 0 && Number.isFinite(wall)) report.wall = origin.clone().addScaledVector(ray, wall);
+      if (!report.wall && solid) {
+        report.wall = origin.clone().addScaledVector(ray, wall);
+        const { impact, surface } = solid.box;
+        const material = impact ?? (surface === 'grate' || surface === 'metal' ? 'metal' : surface === 'concrete' ? 'concrete' : null);
+        report.face = { material, normal: entryNormal(solid.box, report.wall, ray) };
+      }
       continue;
     }
     impacts.push({ hit, dir: ray.clone(), solid });

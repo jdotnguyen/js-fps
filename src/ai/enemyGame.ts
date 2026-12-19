@@ -134,7 +134,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     // Who was alive before the shot: only a living infected's burst head stops the game (not a laid body's).
     const aliveBefore = new Set<unknown>();
     for (const e of director.list) if (e.alive) aliveBefore.add(e.body);
-    const { wall, sprays, bodySummaries } = director.playerShot(weapon, tmp, view, d.player.aimBlend, Math.random, spreadRad);
+    const { wall, face, sprays, bodySummaries } = director.playerShot(weapon, tmp, view, d.player.aimBlend, Math.random, spreadRad);
     d.accuracy?.onShot(weapon);
     // Blood from the bodies it hit sprays the walls, floors and ceilings behind them (spec blood-decals; player shots only).
     if (sprays.length) d.ctx.gore.wallSpray(sprays);
@@ -154,7 +154,7 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
         });
       }
     }
-    if (wall) ev.emit('weapon:impact', { weapon, x: wall.x, y: wall.y, z: wall.z, dx: view.x, dy: view.y, dz: view.z });
+    if (wall) ev.emit('weapon:impact', { weapon, face, x: wall.x, y: wall.y, z: wall.z, dx: view.x, dy: view.y, dz: view.z });
   });
   // Crouched steps make no noise the infected can hear.
   ev.on('player:footstep', (f) => {
@@ -211,18 +211,14 @@ export function setupEnemies(d: EnemyGameDeps): EnemyGame {
     play: (c) => {
       if (!audio) return;
       const position = new THREE.Vector3(c.x, c.y, c.z);
-      try {
-        audio.play('zombieVoice', { bus: 'sfx', gain: c.gain, rate: c.rate, variant: c.variant, offset: c.offset, duration: c.duration, position, reverb: 0.3 });
-      } catch {
+      if (audio.hasSound('zombieVoice')) {
+        audio.play('zombieVoice', { bus: 'sfx', refDistance: 5, gain: c.gain, rate: c.rate, variant: c.variant, offset: c.offset, duration: c.duration, position, reverb: 0.3 });
+      } else if (audio.hasSound('distantMoan')) {
         audio.play('distantMoan', { bus: 'sfx', gain: 0.55, rate: 1.25 + Math.random() * 0.2, position, reverb: 0.3 });
       }
     },
   });
   if (audio) {
-    ev.on('enemy:alerted', (a) => {
-      const e = director.list.find((x) => x.id === a.id);
-      zombieVoices.alerted({ x: a.x, y: a.y + 1.5, z: a.z }, e?.hero ?? false);
-    });
     // The R06 hunter shrieks once, as it rises from its drop into its first burst (ep01-playthrough-audit D11); until
     // the recording has loaded, the Stalker's snarl stands in.
     ev.on('enemy:hunt', (h) => {

@@ -15,7 +15,10 @@
 import { SIM_STEP } from '../core/loop.ts';
 
 /** ADR-0003 collider: `{ min:[x,y,z], max:[x,y,z] }`, world space. */
+export type ImpactMaterial = 'glass' | 'metal' | 'wood' | 'concrete';
+
 export interface Aabb {
+  readonly impact?: ImpactMaterial;
   min: readonly [number, number, number];
   max: readonly [number, number, number];
   /** Which solid this is, when the world names it (`CollisionWorld` does); impact reports are rate-limited by it. */

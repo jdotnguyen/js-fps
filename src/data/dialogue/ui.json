@@ -3,6 +3,12 @@
   "access_needs_tool": "You'll need a {item} to open this.",
   "access_sealed": "This door won't open.",
   "access_sealed_lockdown": "This door won't open. Lockdown in effect.",
+  "door_locked_D_UR15a_U01": "Katie has Level 3 access. She’ll open the door.",
+  "door_locked_D_U06_U26": "The workshop opens from inside. Go through the Crew Kitchen.",
+  "door_locked_D_U25_U26": "Cut the kitchen extractor or use the maintenance key.",
+  "door_locked_D_U13_U21": "Cross Plant Room or isolate the steam at the north bypass.",
+  "door_locked_D_U13_U15": "Start the lift motor in Drive Hall to release the lock.",
+  "door_locked_D_U21_U23": "Start the lift motor across Drive Hall to open Cable Return.",
   "access_sealed_vent": "This vent won't open.",
   "access_sealed_out_of_service": "This door won't open. Out of service."
 }

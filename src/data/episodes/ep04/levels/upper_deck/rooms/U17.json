@@ -34,7 +34,11 @@
     { "id": "ud_rail_service", "slot": "wall", "pattern": "steady", "color": "#ffe4c1", "intensity": 8, "range": 9, "shadow": true },
     { "id": "ud_rail_far", "slot": "wall", "pattern": "steady", "color": "#ffd299", "intensity": 9, "range": 9, "shadow": true },
     { "id": "ud_rail_home", "slot": "wall", "pattern": "steady", "color": "#ffcf92", "intensity": 10, "range": 9, "shadow": true },
-    { "id": "ud_rail_exit", "slot": "wall", "pattern": "steady", "color": "#ffe1b8", "intensity": 8, "range": 8, "shadow": true }
+    { "id": "ud_rail_exit", "slot": "wall", "pattern": "steady", "color": "#ffe1b8", "intensity": 8, "range": 8, "shadow": true },
+    { "id": "ud_rail_track_a", "slot": "wall", "pattern": "steady", "color": "#96c7f4", "intensity": 7, "range": 6, "shadow": true },
+    { "id": "ud_rail_track_b", "slot": "wall", "pattern": "steady", "color": "#b6dcf8", "intensity": 6, "range": 6, "shadow": true, "cookie": "grille" },
+    { "id": "ud_rail_track_c", "slot": "wall", "pattern": "steady", "color": "#96c7f4", "intensity": 6, "range": 6, "shadow": true },
+    { "id": "ud_rail_track_d", "slot": "wall", "pattern": "steady", "color": "#b6dcf8", "intensity": 7, "range": 6, "shadow": true }
   ],
   "props": [
     { "kit": "ud_rail_tunnel", "pos": [80, 4, 22] },

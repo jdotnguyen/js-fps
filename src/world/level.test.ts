@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
 import type { LevelData } from '../data/types/level.ts';
 import { createMaterials, disposeMaterials } from '../render/materials.ts';
+import { disposeSeabedCache, preloadSeabed } from '../render/fx/seabed.ts';
 import { disposeMergeCaches } from './kit/merge.ts';
 import { KitRegistry } from './registry.ts';
 import { Level, loadLevel } from './level.ts';
@@ -70,6 +71,37 @@ test('repeated station fittings retain flicker but isolate blackout, controls an
     disposeMaterials(materials);
     disposeMergeCaches();
   }
+});
+
+test('discarding a prepared world leaves the shared seabed bitmaps usable until session teardown', async t => {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const scene = new THREE.Group();
+  let closed = 0;
+  const texture = () => new THREE.Texture({ close() { closed++; } } as unknown as ImageBitmap);
+  const ground = texture();
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(20, 1, 20), new THREE.MeshStandardMaterial({ map: ground })));
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({
+    map: texture(), normalMap: texture(), aoMap: texture(),
+  })));
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', async () => ({ scene }));
+  const materials = createMaterials(8, 4);
+  const registry = new KitRegistry({ glb: {} });
+  try {
+    await preloadSeabed();
+    for (let i = 0; i < 2; i++) {
+      const level = new Level(minimalLevel(), { materials, registry, events: new EventBus(), scene: new THREE.Scene(), inventory: null });
+      const floor = level.group.getObjectByName('seabed-ground') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      assert.equal(floor.material.map, ground);
+      level.dispose();
+      assert.equal(closed, 0);
+    }
+  } finally {
+    registry.dispose();
+    disposeSeabedCache();
+    disposeMaterials(materials);
+    disposeMergeCaches();
+  }
+  assert.equal(closed, 4);
 });
 
 test('Level.dispose and KitRegistry.dispose release geometries, pools, cached GLBs and listeners', async () => {

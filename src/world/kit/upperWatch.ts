@@ -20,6 +20,35 @@ export function aisleRunner() {
       nap.addColorStop(stop, color);
     ctx.fillStyle = nap;
     ctx.fillRect(0, 0, 384, 1024);
+    // A woven compass at the foot of the stairs. Correct for the 2 × 6.11 m
+    // runner before drawing the rings, then put the carpet nap over the weave.
+    ctx.save();
+    ctx.translate(192, 512);
+    ctx.scale(1, 0.873);
+    ctx.strokeStyle = '#b69c70';
+    for (const r of [79, 87, 111]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.lineWidth = r === 87 ? 4 : 2;
+      ctx.stroke();
+    }
+    for (let i = 0; i < 64; i++) {
+      ctx.fillStyle = '#d2b77d';
+      ctx.fillRect(-1, 94, 2, i % 4 ? 6 : 13);
+      if (!(i % 8)) {
+        const radius = i % 16 ? 70 : 135;
+        for (const s of [-1, 1]) {
+          ctx.fillStyle = s > 0 ? '#bea372' : '#293743';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(s * 17, 31);
+          ctx.lineTo(0, radius);
+          ctx.fill();
+        }
+      }
+      ctx.rotate(Math.PI / 32);
+    }
+    ctx.restore();
     for (let i = 0; i < 41000; i++) {
       ctx.fillStyle = rnd() < 0.5 ? 'rgba(15,22,28,0.26)' : 'rgba(250,241,214,0.17)';
       ctx.fillRect(rnd() * 384, rnd() * 1024, 0.7 + rnd() * 2.1, 1);
@@ -27,6 +56,8 @@ export function aisleRunner() {
     for (const x of [8, 374]) {
       ctx.fillStyle = '#927a53';
       ctx.fillRect(x, 0, 2, 1024);
+      ctx.fillRect(x < 10 ? x + 19 : x - 19, 0, 3, 1024);
+      for (let y = 8; y < 1024; y += 23) ctx.fillRect(x < 10 ? x + 9 : x - 12, y, 5, 9);
       for (let y = 0; y < 1024; y += 4) ctx.fillRect(x < 10 ? x + 4 : x - 4, y, 1, 2);
     }
   });

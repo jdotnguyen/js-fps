@@ -6,8 +6,8 @@
   "height": 4.0,
   "visibleFrom": [],
   "atmosphere": {
-    "fog": "#050912",
-    "fogDensity": 0.021,
+    "fog": "#111d28",
+    "fogDensity": 0.019,
     "ambient": "dock",
     "reverb": "hall",
     "ambience": "hull_hum",
@@ -23,13 +23,15 @@
     "floorMaterial": "concretePainted",
     "walls": ["wall_panel", "wall_plain"],
     "ceiling": "ceiling_pipes",
-    "fixtures": []
+    "fixtures": [[5, -6], [6, -5]]
   },
   "lights": [
-    { "id": "ud_u12_far_lamp", "slot": "wall", "pattern": "steady", "color": "#abd9ff", "intensity": 24, "range": 13, "shadow": true, "priority": 1 },
-    { "id": "ud_u12_exit_glow", "slot": "wall", "pattern": "steady", "color": "#ffb55b", "intensity": 7, "range": 5.5, "shadow": true },
+    { "id": "ud_u12_sorting", "slot": 0, "pattern": "steady", "color": "#93cfd5", "intensity": 18, "range": 8.5, "shadow": true, "shaft": 0.06 },
+    { "id": "ud_u12_press", "slot": 1, "pattern": "steady", "color": "#ffe1ac", "intensity": 17, "range": 8, "shadow": true, "cookie": "grille", "shaft": 0.07 },
+    { "id": "ud_u12_far_lamp", "slot": "wall", "pattern": "steady", "color": "#afdfff", "intensity": 18, "range": 11, "shadow": true, "priority": 1 },
+    { "id": "ud_u12_exit_glow", "slot": "wall", "pattern": "steady", "color": "#ffb55b", "intensity": 9, "range": 6.5, "shadow": true },
     { "id": "ud_u12_conveyor", "slot": "wall", "pattern": "steady", "color": "#b0ceff", "intensity": 1.3, "range": 1.8, "drop": 0, "shadow": true },
-    { "id": "ud_u12_wash", "slot": "wall", "pattern": "steady", "color": "#c8e0ff", "intensity": 12, "range": 6, "drop": 0, "shadow": false },
+    { "id": "ud_u12_wash", "slot": "wall", "pattern": "steady", "color": "#c8e0ff", "intensity": 11, "range": 7, "drop": 0, "shadow": true },
     { "id": "ud_u12_crossing", "slot": "wall", "pattern": "steady", "color": "#c0e0fa", "intensity": 10, "range": 8, "shadow": true },
     { "id": "ud_u12_linen", "slot": "wall", "pattern": "steady", "color": "#ffd39b", "intensity": 6.5, "range": 8, "shadow": true },
     { "id": "ud_u12_bays", "slot": "wall", "pattern": "steady", "color": "#ffcf94", "intensity": 5, "range": 7, "shadow": true },
@@ -37,7 +39,7 @@
     { "id": "ud_u12_packing", "slot": "wall", "pattern": "steady", "color": "#ffe2c1", "intensity": 18, "range": 8.5, "shadow": true }
   ],
   "props": [
-    { "kit": "laundry_cage_lamp", "pos": [27.6, 4, -25.748], "rot": 0, "params": { "y": 2.75, "color": "#abd9ff", "glow": 2.8, "halo": 0.85 } },
+    { "kit": "laundry_cage_lamp", "pos": [27.6, 4, -25.748], "rot": 0, "params": { "y": 2.75, "color": "#afdfff", "glow": 1.85, "halo": 0.59 } },
     { "kit": "laundry_cage_lamp", "pos": [29.66, 4, -20], "rot": 270, "params": { "y": 3.04, "color": "#ffb55b", "surround": true, "halo": 0.5 } },
     { "kit": "laundry_dryer_bank", "pos": [29.748, 4, -23.85], "rot": 270, "params": { "count": 2 } },
     { "kit": "laundry_dryer_bank", "pos": [29.748, 4, -16.15], "rot": 270, "params": { "count": 2 } },

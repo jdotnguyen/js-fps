@@ -30,7 +30,7 @@
     { "id": "ud_lift_wash", "slot": "wall", "pattern": "steady", "color": "#ffcf90", "intensity": 4, "range": 5, "shadow": true },
     { "id": "ud_lift_bench", "slot": "wall", "pattern": "steady", "color": "#ffbf83", "intensity": 6, "range": 5, "shadow": true },
     { "id": "ud_lift_landing", "slot": "pendant", "pattern": "steady", "color": "#ffe1b8", "intensity": 11, "range": 9, "shadow": true },
-    { "id": "ud_lift_glass", "slot": "pendant", "pattern": "steady", "color": "#ffe4c8", "intensity": 12, "range": 9, "shadow": true },
+    { "id": "ud_lift_glass", "slot": "pendant", "pattern": "steady", "color": "#b6d8ee", "intensity": 10, "range": 8, "shadow": true },
     { "id": "ud_lift_entry", "slot": "pendant", "pattern": "steady", "color": "#f3eee0", "intensity": 10, "range": 8, "shadow": true }
   ],
   "props": [

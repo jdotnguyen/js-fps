@@ -369,7 +369,16 @@ export class WebAudioVoicePlayer implements VoicePlayer {
       }
       localOut.connect(this.output);
       if (this.reverbIn && this.reverbSend > 0) {
-        const send = new GainNode(ctx, { gain: this.reverbSend * (isPa ? 0.7 : 1) });
+        const send = new GainNode(ctx, { gain: req.reflection ?? this.reverbSend * (isPa ? 0.7 : 1) });
+        if (req.reflection) {
+          for (const delayTime of [0.138, 0.284]) {
+            const delay = new DelayNode(ctx, { delayTime });
+            const echo = new GainNode(ctx, { gain: req.reflection * (delayTime < 0.2 ? 0.46 : 0.23) });
+            localOut.connect(delay).connect(echo).connect(this.output);
+            echo.connect(this.reverbIn);
+            nodes.push(delay, echo);
+          }
+        }
         localOut.connect(send).connect(this.reverbIn);
         nodes.push(send);
       }

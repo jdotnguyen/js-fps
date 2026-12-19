@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Humanoid, HumanoidContext, HumanoidSpec, BodyHit } from '../actors/humanoid.ts';
-import type { HitResult } from '../actors/damage.ts';
+import { DEFAULT_PROFILE, HERO_PROFILE, type HitResult } from '../actors/damage.ts';
 import { OUTFITS, type Outfit } from '../actors/bodyGeometry.ts';
 import { floorBelow, type ColliderQuery } from '../actors/motor.ts';
 import { separate, type SepBody } from '../actors/separation.ts';
@@ -45,6 +45,7 @@ declare module '../core/events.ts' {
     /** A hunter started a burst or coiled to lunge, where it is (blade-creature-aggression D8: its shrieks). */
     'enemy:hunt': { id: string; phase: HuntCue; x: number; y: number; z: number };
     /** A weapon hit an enemy (`by`: 'player' or a squad id). */
+    'enemy:shotResolved': { id: string };
     'enemy:hit': { id: string; region: string; amount: number; severed: string | null; killed: boolean; weakSpot: boolean; by: string };
     /** Every enemy a spawn group produced is dead (sequences `waitFor` it; also `group:cleared:<group>`). */
     'group:cleared': { group: string };
@@ -292,9 +293,10 @@ export class EnemyDirector implements EnemyHost {
   }
 
   /** Spawn one enemy now (debug, scripts). Feet position. */
-  spawn(variant: EnemyVariantId, pos: P3, yaw = 0, opts: { group?: string | null; outfit?: string; infection?: number; start?: 'stand' | 'playDead' | 'emerge' | 'drop' | 'rise'; pose?: string; rise?: string; id?: string; model?: string | null; look?: string; hp?: number; blood?: BloodAmount; whiteEyes?: boolean; missingLimbs?: readonly SeverableRegion[]; alert?: boolean; charge?: number } = {}): Enemy {
+  spawn(variant: EnemyVariantId, pos: P3, yaw = 0, opts: { group?: string | null; outfit?: string; infection?: number; start?: 'stand' | 'playDead' | 'emerge' | 'drop' | 'rise'; pose?: string; rise?: string; id?: string; model?: string | null; look?: string; hp?: number; blood?: BloodAmount; whiteEyes?: boolean; fatalHeadshot?: boolean; missingLimbs?: readonly SeverableRegion[]; alert?: boolean; charge?: number; attack?: Partial<EnemyTable[EnemyVariantId]['attack']> } = {}): Enemy {
     const table = this.d.table;
-    const tuning = table[variant];
+    const base = table[variant];
+    const tuning = opts.attack ? { ...base, attack: { ...base.attack, ...opts.attack } } : base;
     const id = opts.id ?? `${variant}-${++this.counter}`;
     const rng = this.rng.fork(id);
     const hero = variant === 'hero';
@@ -311,6 +313,7 @@ export class EnemyDirector implements EnemyHost {
     // A variant's own body profile (the R06 hunter's toughness, blade-creature-aggression D10); others keep the default.
     const body = tuning.body;
     if (body) spec.damageProfile = { weakSpotTaken: 1, poise: body.poise, ...(body.taken ? { taken: body.taken } : {}), ...(body.partHp ? { partHp: body.partHp } : {}) };
+    if (opts.fatalHeadshot) spec.damageProfile = { ...(spec.damageProfile ?? (hero ? HERO_PROFILE : DEFAULT_PROFILE)), fatalHeadshot: true };
     // Imported bodies for the crowd only (ADR-0026). Own rng fork, so procedural spawns stay as they were.
     const model = opts.model !== undefined ? opts.model : hero ? (this.d.ctx.bodyModels?.get(HERO_MODEL) ? HERO_MODEL : null) : (this.d.ctx.bodyModels?.pick(variant, rng.fork('model')) ?? null);
     if (model) spec.model = model;
@@ -566,6 +569,11 @@ export class EnemyDirector implements EnemyHost {
       if (pellets < spec.staggerPellets) continue;
       const e = this.list.find((x) => x.body === body);
       if (e?.alive) this.staggerEnemy(e, e.hero ? 0.3 : e.tuning.stagger, view.x, view.z, e.hero ? 0 : 0.25);
+    }
+    // Commit scripted changes only once every pellet has hit its original target.
+    for (const body of report.perBody.keys()) {
+      const enemy = this.list.find(e => e.body === body);
+      if (enemy) this.d.events.emit('enemy:shotResolved', { id: enemy.id });
     }
     this.noise('gunshot', origin, 'player');
     return report;

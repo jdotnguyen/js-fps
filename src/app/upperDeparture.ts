@@ -66,14 +66,14 @@ export function wireUpperDeparture(o: UpperSession) {
       if (!clearWalk(level.collision, cabin, platform, DEFAULT_MOTOR.radius)) return false;
       phase = 'walk';
       directing = a;
-      void a.moveTo(reader.pos, { track: [platform, crossing, reader.pos], speed: 2.05, yaw: reader.yaw });
+      void a.moveTo(reader.pos, { track: [platform, crossing, reader.pos], speed: 1.52, yaw: reader.yaw });
       return false;
     }
     if (phase === 'walk') {
       if (a.moving) return false;
       // A blocked move also resolves. Replan from the current spot without walking back to the coach.
       if (a.position.distanceTo(reader.pos) > 0.36) {
-        void a.moveTo(reader.pos, { speed: 1.7, yaw: reader.yaw });
+        void a.moveTo(reader.pos, { speed: 1.52, yaw: reader.yaw });
         return false;
       }
       a.turnTo(reader.yaw);
@@ -99,6 +99,7 @@ export function wireUpperDeparture(o: UpperSession) {
 
   return {
     update,
+    get authorized() { return phase === 'wait'; },
     dispose() {
       if (disposed) return;
       disposed = true;

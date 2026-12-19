@@ -18,6 +18,8 @@
     {"id":"ud_hunt_desk","speaker":"medic","text":"Jay, the reader’s on the front of the duty desk. That’ll get the lift moving.","emote":"neutral","direction":"Tired but deliberate, helping a friend","channel":"pa","priority":"story","audio":"assets/vo/ud_hunt_desk.mp3","minDuration":5.4,"choices":[]},
     {"id":"ud_hunt_hear","speaker":"medic","text":"We hear you.","emote":"neutral","direction":"The original reflexive reply from Medbay.","channel":"pa","priority":"story","audio":"assets/vo/sec_okafor_12.mp3","minDuration":1.2,"choices":[]},
     {"id":"ud_hunt_doc","speaker":"player","text":"Doc.","emote":"neutral","direction":"Gently bringing a friend back to the present.","channel":"local","priority":"story","audio":"assets/vo/ud_hunt_doc.mp3","minDuration":1.2,"choices":[]},
-    {"id":"ud_hunt_know","speaker":"medic","text":"I know.","emote":"pained","direction":"Caught answering a dead friend, very quiet.","channel":"pa","priority":"story","audio":"assets/vo/ud_hunt_know.mp3","minDuration":1.2,"choices":[]}
+    {"id":"ud_hunt_know","speaker":"medic","text":"I know.","emote":"pained","direction":"Caught answering a dead friend, very quiet.","channel":"pa","priority":"story","audio":"assets/vo/ud_hunt_know.mp3","minDuration":1.2,"choices":[]},
+    {"id":"ud_sorry","speaker":"player","text":"Priya... I'm so sorry.","emote":"neutral","direction":"Grief strangles the words. You have a gun trained on a friend.","channel":"local","priority":"story","audio":"assets/vo/ud_sorry.mp3","minDuration":1.2,"choices":[]},
+    {"id":"ud_overload","speaker":"player","text":"Damn it. The pump's still drawing power. I can cut the lights... or flood the crossing again.","emote":"neutral","direction":"Working it out aloud, impatient at first.","channel":"local","priority":"story","audio":"assets/vo/ud_overload.mp3","minDuration":5.3,"choices":[]}
   ]
 }

@@ -12,6 +12,31 @@ import type { PieceBuilder } from './types.ts';
 
 export const D2R = Math.PI / 180;
 
+/** Shared travel for the wall breakers. A restore sets the initial detent
+ * directly. A live throw can reverse mid-stroke without moving the use box. */
+export function breakerHandle(b: PieceBuilder, handle: THREE.Object3D, throwAngle: number) {
+  let armed = false;
+  let start = 0;
+  let target = 0;
+  let elapsed = 0;
+  const duration = 0.17;
+  b.on('level:reset', () => { armed = false; });
+  b.tick((_t, dt) => {
+    armed = true;
+    if (elapsed >= duration) return;
+    elapsed += dt;
+    handle.rotation.x = THREE.MathUtils.lerp(start, target, THREE.MathUtils.smoothstep(elapsed, 0, duration));
+  });
+  return (on: boolean) => {
+    const angle = on ? throwAngle : -throwAngle;
+    if (armed && angle === target) return;
+    start = handle.rotation.x;
+    target = angle;
+    elapsed = armed ? 0 : duration;
+    if (!armed) handle.rotation.x = angle;
+  };
+}
+
 export function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, fallback: [number, number, number] = [16, 26, 36]): THREE.Texture {
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas');

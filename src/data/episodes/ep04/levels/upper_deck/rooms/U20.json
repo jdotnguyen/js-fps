@@ -22,15 +22,15 @@
     "fixtures": [[12, 1]]
   },
   "lights": [
-    { "id": "ud_katie_ceiling", "slot": 0, "pattern": "steady", "color": "#ebdfc9", "intensity": 4.5, "range": 6, "emissive": 0.9, "shadow": true },
-    { "id": "ud_katie_lamp", "slot": 1, "pattern": "steady", "color": "#ffbb70", "intensity": 2.05, "range": 4, "drop": 0, "shadow": true, "emissive": 1.2 },
+    { "id": "ud_katie_ceiling", "slot": 0, "pattern": "steady", "color": "#cad8d5", "intensity": 3.2, "range": 6, "emissive": 0.7, "shadow": true },
+    { "id": "ud_katie_lamp", "slot": 1, "pattern": "steady", "color": "#ffbc72", "intensity": 2.65, "range": 4, "drop": 0, "shadow": true, "emissive": 1.55 },
     { "id": "ud_katie_picture", "slot": 2, "pattern": "steady", "color": "#ffcc92", "intensity": 1.9, "range": 3.6, "drop": 0, "shadow": true }
   ],
   "props": [
     { "kit": "ud_cabin_lining", "pos": [48, 4, 4], "params": { "w": 3.5, "d": 3.5, "north": true, "label": "U20" } },
     { "kit": "ud_checker_floor", "pos": [48, 4, 4], "params": { "w": 3.5, "d": 3.5, "tile": 0.35 } },
     { "kit": "ud_single_bed", "pos": [46.37, 4, 4.6], "rot": 270 },
-    { "kit": "ud_model_bench", "pos": [49.63, 4, 4.1], "rot": 90, "params": { "drawer": "katie_drawer", "lamp": "katie_lamp", "lampOn": true } },
+    { "kit": "ud_model_bench", "pos": [49.63, 4, 4.1], "rot": 90, "params": { "drawer": "katie_drawer", "lamp": "katie_lamp", "lampOn": true, "roster": true } },
     { "kit": "ud_model_shelf", "pos": [48.12, 4, 5.625] },
     { "kit": "ud_locker_bank", "pos": [49.58, 4, 5.25], "rot": 90, "params": { "count": 1, "width": 0.5, "color": "grey", "fixture": "katie_locker" } }
   ],

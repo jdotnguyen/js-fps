@@ -40,6 +40,7 @@ export interface Collider extends Aabb {
 }
 
 export interface BoxLike {
+  impact?: import('../actors/motor.ts').ImpactMaterial;
   friction?: number;
   min: readonly [number, number, number];
   max: readonly [number, number, number];
@@ -88,6 +89,7 @@ export class CollisionWorld implements ColliderQuery {
       tag,
       surface,
       ...(box.friction !== undefined ? { friction: box.friction } : {}),
+      ...(box.impact ? { impact: box.impact } : {}),
       ...(box.acoustic ? { acoustic: box.acoustic } : {}),
       ...(box.playerOnly ? { playerOnly: true as const } : {}),
     };

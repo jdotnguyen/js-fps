@@ -215,6 +215,23 @@
       }
     ]
   },
+  "upperDeck": {
+    "beat": 0.8, "beatsPerBar": 4, "bars": 4, "level": 4.5,
+    "layers": ["hull", "glass", "steps", "fracture"],
+    "stingers": { "seat": 0.72, "rail": 0.63, "surge": 0.84, "shock": 0.92, "return": 0.98 },
+    "cues": {
+      "watch": { "fade": 0.45, "layers": {} },
+      "danny": { "stinger": "shock", "fade": 0.25, "layers": {} },
+      "rise": { "stinger": "surge", "fade": 0.35, "layers": { "hull": 0.82, "steps": 1, "glass": 0.62 } },
+      "aftermath": { "fade": 1.8, "layers": {} },
+      "seat": { "stinger": "seat", "fade": 1.2, "layers": { "glass": 0.22 } },
+      "empty": { "fade": 1, "layers": { "hull": 0.28 } },
+      "reveal": { "stinger": "return", "fade": 0.12, "layers": { "hull": 0.9, "fracture": 0.82, "steps": 0.88 } },
+      "laundry": { "fade": 3, "layers": { "glass": 0.42, "hull": 0.24 } },
+      "loss": { "fade": 2.4, "layers": {} },
+      "rail": { "stinger": "rail", "release": 18 }
+    }
+  },
   "medbay": {
     "beat": 0.8,
     "beatsPerBar": 4,

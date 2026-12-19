@@ -41,6 +41,8 @@ export const DAMAGE_TAKEN: Readonly<Record<Region, number>> = {
  * have a bigger torso pool, and take extra damage through their weak spot.
  */
 export interface DamageProfile {
+  /** A vulnerable encounter can opt into a fatal, severing player firearm headshot. */
+  fatalHeadshot?: boolean;
   taken?: Partial<Record<Region, number>>;
   partHp?: Partial<Record<Region, number>>;
   /** Multiplier applied instead of `taken` for hits on the weak spot (the torso pool). */
@@ -119,6 +121,15 @@ export interface HitResult {
  * tested and reused by the AI (ADR-0007) to pick locomotion and attacks.
  */
 export class BodyDamage {
+  /** A multi-form encounter owns death until its final weak spot is exposed. */
+  deathGate: 'protected' | 'head' | null = null;
+
+  restoreParts(parts: Partial<Record<Region, number>>): void {
+    for (const region of REGIONS) {
+      const hp = parts[region];
+      if (hp !== undefined && Number.isFinite(hp) && hp > 0 && !this.isSevered(region)) this.hp[region] = Math.min(this.maxHp[region], hp);
+    }
+  }
   readonly baseHp: number;
   readonly maxHp: Readonly<Record<Region, number>>;
   private readonly hp: Record<Region, number>;
@@ -195,11 +206,24 @@ export class BodyDamage {
   apply(hitRegion: Region, amount: number, weakSpot = false, coreDamage = 0): HitResult {
     const region: Region = weakSpot ? 'torso' : hitRegion;
     const taken = weakSpot ? this.profile.weakSpotTaken : (this.profile.taken?.[region] ?? DAMAGE_TAKEN[region]);
+    if (this.deathGate) {
+      if (region === 'torso' || (region === 'head' && this.deathGate === 'head' && coreDamage <= 0)) {
+        return { ...this.applyPart(region, 0, weakSpot), applied: amount };
+      }
+      const headshot = region === 'head' && coreDamage > 0;
+      const result = this.applyPart(region, headshot ? this.hp.head : amount * taken, weakSpot);
+      if (this.deathGate === 'head' && headshot && result.severed === 'head') {
+        this.deadBy = result.killedBy = 'torso';
+        result.killed = true;
+      }
+      return result;
+    }
     // Authored armor and weak spots keep their own damage rules.
     const useCoreDamage = coreDamage > 0 && !weakSpot && this.profile.taken?.[region] === undefined;
     if (useCoreDamage && region === 'head') {
-      const head = this.applyPart(region, amount * taken, false);
-      const core = this.applyPart('torso', coreDamage, false);
+      const fatal = this.profile.fatalHeadshot;
+      const head = this.applyPart(region, fatal ? this.hp.head : amount * taken, false);
+      const core = this.applyPart('torso', fatal ? this.hp.torso : coreDamage, false);
       return { ...head, applied: core.applied || head.applied, killed: head.killed || core.killed, killedBy: head.killedBy ?? core.killedBy };
     }
     const applied = useCoreDamage && region === 'torso' ? coreDamage : amount * taken;
@@ -232,7 +256,7 @@ export class BodyDamage {
     }
     const limb = limbOf(region);
     if (!limbsBefore.has(limb)) result.newLimb = limb;
-    if (this.combatLimbsLost() >= LIMBS_TO_KILL) {
+    if (!this.deathGate && this.combatLimbsLost() >= LIMBS_TO_KILL) {
       this.deadBy = 'limbs';
       result.killed = true;
       result.killedBy = 'limbs';

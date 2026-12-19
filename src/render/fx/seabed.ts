@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { dequantizeForTransform } from '../gltf.ts';
+import { disposeTexture } from '../materials.ts';
 import { applyExterior } from './exteriorLight.ts';
 
 /**
@@ -43,18 +44,24 @@ export function preloadSeabed(baseUrl = '/'): Promise<void> {
   return loading;
 }
 
+/** A prepared title level and its replacement can both borrow these same maps. */
+export function seabedTextures(): Set<THREE.Texture> {
+  const textures = new Set<THREE.Texture>();
+  if (source?.groundMap) textures.add(source.groundMap);
+  for (const material of source?.rockMaterials ?? []) {
+    for (const value of Object.values(material)) {
+      if (value instanceof THREE.Texture) textures.add(value);
+    }
+  }
+  return textures;
+}
+
 /** Dispose cached seabed GLB geometries/materials/textures (session teardown). */
 export function disposeSeabedCache(): void {
   if (source) {
     for (const g of source.rocks) g.dispose();
-    for (const m of source.rockMaterials) {
-      const std = m as THREE.MeshStandardMaterial;
-      std.map?.dispose();
-      std.normalMap?.dispose();
-      std.roughnessMap?.dispose();
-      m.dispose();
-    }
-    source.groundMap?.dispose();
+    for (const texture of seabedTextures()) disposeTexture(texture);
+    for (const m of source.rockMaterials) m.dispose();
     source = null;
   }
   loading = null;

@@ -1,13 +1,8 @@
 import * as THREE from 'three';
+import type { PowerState } from '../../game/upperPower.ts';
 import { at, MergeBuilder, rounded } from './geom.ts';
 import { PieceBuilder, numParam, strParam, type PieceDef } from './types.ts';
 import { canvasTexture, glow, std } from './upperIndustryShared.ts';
-
-declare module '../../core/events.ts' {
-  interface EventMap {
-    'upper:power': { breaker: boolean; lift: boolean };
-  }
-}
 
 /** The service reader follows the actual lock, including when its automatic leaves close between crossings. */
 function stationControl(lift: boolean): PieceDef {
@@ -20,7 +15,7 @@ function stationControl(lift: boolean): PieceDef {
       const slot = numParam(p, 'slotY', 1.429);
       const bezel = std(0x171e20, 0.37, 0.36);
       const trim = std(0xb5985f, 0.37, 0.75);
-      const lamp = glow(0xffab34, lift ? 2.5 : 1.55);
+      const lamp = glow(0xffab34, lift ? 1.3 : 1.55);
       if (lift) {
         const label = canvasTexture(512, 132, (ctx) => {
           ctx.fillStyle = '#102025';
@@ -53,14 +48,15 @@ function stationControl(lift: boolean): PieceDef {
         lamp.color.copy(lamp.emissive);
       }
       if (lift) {
-        b.on('upper:power', payload => indicate((payload as { lift: boolean }).lift));
+        b.on('upper:power', payload => indicate((payload as PowerState).ready));
       } else {
+        const door = strParam(p, 'door', 'D_U13_U15');
         b.on('door:state', payload => {
           const { id, state } = payload as { id: string; state: string };
-          if (id === 'D_U13_U15') indicate(state === 'open' || state === 'closed');
+          if (id === door) indicate(state === 'open' || state === 'closed');
         });
-        b.on('level:reset', () => indicate(false));
       }
+      b.on('level:reset', () => indicate(false));
       return b.build();
     },
   };
@@ -90,6 +86,7 @@ const extractor: PieceDef = {
     }
     const fan = b.dynamic(rotor.build('ud_extract'));
     fan.position.set(0, y, 0.212);
+    b.soundLoop({ sound: 'freightFanLoop', pos: [0, y, 0.35], gain: 0.21, rate: 0.86, maxDist: 10 });
     b.tick((t) => { fan.rotation.z = -t * 0.88; });
     b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.18, 20), m.steel, at(0, y, 0.238, Math.PI / 2));
     b.add(new THREE.CylinderGeometry(0.11, 0.14, 0.08, 12), m.paintTeal, at(0, y, 0.34, Math.PI / 2));

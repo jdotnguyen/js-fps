@@ -70,6 +70,27 @@ const servicePassagePiece: PieceDef = {
     // Stay behind the paired release in U06 and clear of the sliding leaves at both ends.
     const span = L - 0.68;
     const threshold = -span / 2;
+    // The side panels are flush inspection covers with recessed latches.
+    // Warm service lights pick out the flanges on both approaches.
+    const marker = glow(0xffbe72, 0.87, 0x49301e);
+    const latch = new THREE.BoxGeometry(0.027, 0.097, 0.041);
+    for (const s of [-1, 1]) {
+      for (let z = -L / 2 + 1; z < L / 2; z += 2) {
+        if (s < 0 && z === 1) continue; // hose reel
+        b.add(new THREE.BoxGeometry(0.04, 0.987, 1.63), dark, at(s * 1.711, 1.493, z));
+        const replaced = (z + 3 * s) % 6 !== 0;
+        b.add(new THREE.BoxGeometry(0.034, 0.932, 1.578), replaced ? m.cleanWall : m.paintBone, at(s * 1.676, 1.493, z));
+        for (const dz of [-0.714, 0.714]) {
+          b.add(latch, rib, at(s * 1.648, 1.474, z + dz));
+          b.add(new THREE.BoxGeometry(0.01, 0.023, 0.077), brass, at(s * 1.63, 1.474, z + dz));
+        }
+        for (let j = 0; j < 6; j++) {
+          b.add(new THREE.BoxGeometry(0.024, 0.019, 0.48), rib, at(s * 1.653, 1.207 + 0.044 * j, z + (replaced ? -0.32 : 0.32)));
+        }
+        b.add(new THREE.BoxGeometry(0.027, 0.082, 1.47), tray, at(s * 1.661, 0.21, z));
+        b.add(new THREE.BoxGeometry(0.027, 0.033, 1.39), marker, at(s * 1.644, 0.21, z));
+      }
+    }
     for (const s of [-1, 1]) {
       b.add(new THREE.BoxGeometry(0.027, 0.65, span), enamel, at(s * 1.69, 0.566, 0));
       b.add(new THREE.BoxGeometry(0.036, 0.037, span), tray, at(s * 1.68, 0.9, 0));
@@ -82,6 +103,11 @@ const servicePassagePiece: PieceDef = {
     for (let z = -L / 2 + 2; z < L / 2 - 0.1; z += 2) {
       for (const s of [-1, 1]) {
         b.add(new THREE.BoxGeometry(0.18, H - 0.2, 0.19), rib, at(s * (half - 0.09), (H - 0.2) / 2, z));
+        b.add(new THREE.BoxGeometry(0.046, 0.68, 0.226), dark, at(s * 1.534, 1.72, z));
+        b.add(new THREE.BoxGeometry(0.032, 0.536, 0.202), marker, at(s * 1.507, 1.72, z));
+        for (const y of [1.51, 1.65, 1.79, 1.93]) {
+          b.add(new THREE.BoxGeometry(0.071, 0.013, 0.221), tray, at(s * 1.522, y, z));
+        }
         for (const dz of [-0.096, 0.096]) {
           b.add(new THREE.BoxGeometry(0.204, H - 0.28, 0.022), tray, at(s * (half - 0.102), (H - 0.28) / 2, z + dz));
         }

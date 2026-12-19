@@ -143,3 +143,9 @@ A clip from anywhere else (OpenGameArt, Freesound, a purchased pack) must be lis
 
 Run `npm run audio:audit`. It fails when a procedural sound, a registered sample or a file in
 `public/assets/audio/` is not used by anything. `npm test` runs the same check.
+
+## Upper Deck scripted sounds
+
+Register room and approach samples in `src/app/upperSamples.ts` for the shared sample planner. Include all variants for actors created by scripts, including restores. Start a fresh scratch session at ud_start, ud_annex, ud_lock and ud_lift. Check for missing buffers and played-before-load warnings, then simulate a failed decode and check the fallback. Listen for distinct alerts, pursuit and attack sounds around corners and after pause at ud_plant and r06.
+
+Run `node scripts/upper-foley.mjs` to rebuild the shared glass smear and the joint, tissue, breath and skull layers from the project recordings. The layered sounds use the existing sources and licences. Check Ellis with music muted and compare the final Laundry roar.

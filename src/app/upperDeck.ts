@@ -6,13 +6,16 @@ import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
 import type { SpeechManager } from '../dialogue/speech.ts';
 import type { Game } from '../game/game.ts';
-import { firstUse, readyToSeparate, returnChanges, seedVisit, stageOf, storyVisit, upperSection, type Stage, type Visit } from '../game/upperDeck.ts';
+import { firstUse, readyToSeparate, returnChanges, seedVisit, stageOf, storyVisit, upperSection, type Visit } from '../game/upperDeck.ts';
 import { wireUpperOpening } from './upperOpening.ts';
-import { wireUpperHunt } from './upperHunt.ts';
+export { WATCH_MODELS } from './upperOpening.ts';
+import { restorePoweredRoute, wireUpperHunt } from './upperHunt.ts';
 import { wireUpperEnding } from './upperEnding.ts';
+import { boothVisible } from './upperWindow.ts';
+import { upperRifle } from './upperRifle.ts';
 import type { Level } from '../world/level.ts';
-import { residentialFixtures } from '../world/kit/upperResidentialParts.ts';
-import { buildRelease } from '../world/setpieces/upper/upperRelease.ts';
+import { wireStorage } from './upperStorage.ts';
+import { wireUpperServices } from './upperServices.ts';
 import type { SetPieceEnemies, SetPieceEnemy } from '../world/setpieces/types.ts';
 
 declare module '../core/events.ts' {
@@ -21,13 +24,18 @@ declare module '../core/events.ts' {
   }
 }
 
+export type UpperCue = 'watch' | 'danny' | 'rise' | 'aftermath' | 'seat' | 'empty' | 'reveal' | 'laundry' | 'loss' | 'rail';
+
 export interface UpperSession {
+  camera: THREE.PerspectiveCamera;
+  toast?(title: string, detail: string): void;
+  score(cue: UpperCue): void;
   signal(stage: string): void;
   checkpoint(id: string, label: string): void;
   equipRifles(): void;
+  rifleModel: THREE.Object3D | undefined;
+  guardBones(id: string): import('../actors/humanoid.ts').Humanoid['bones'] | undefined;
   assistGuard(id: string, amount: number): void;
-  cloudEye(id: string, seconds: number): void;
-  burst(pos: THREE.Vector3): void;
   visit: Visit;
   level: Level;
   npcs: NpcDirector;
@@ -37,9 +45,10 @@ export interface UpperSession {
   player: Player;
   speech: SpeechManager;
   enemies: SetPieceEnemies;
-  operator: Parameters<typeof buildRelease>[3];
+  ensureAmmo?(weapon: 'pistol' | 'rifle', minimum: number): void;
+  giveAmmo(amount: number): void;
   fade(value: number, duration: number): void;
-  sound(name: SoundName, pos: THREE.Vector3): void;
+  sound(name: SoundName, pos: THREE.Vector3, gain?: number, rate?: number): void;
 }
 
 const hallDoor = 'D_U06_U11';
@@ -49,9 +58,12 @@ const point = (x: number, z: number) => new THREE.Vector3(x, 4, z);
 export const searchMarks = new Map([
   ['U07', 'u07_katie_locker'],
   ['U08', 'u08_katie_door'],
-  ['U09', 'u09_katie_entrance'],
+  ['U09', 'u06_katie_washroom'],
   ['U19', 'u19_katie_look'],
   ['U20', 'u06_katie_hall'],
+  ['U24', 'u24_katie'],
+  ['U25', 'u25_katie'],
+  ['U26', 'u26_katie'],
 ]);
 
 /** What Jay and Katie say over each keepsake, in order. The window cuts these off. */
@@ -59,9 +71,9 @@ const remarks: Record<string, string[]> = {
   ud_book: ['book', 'book_long', 'book_pages'],
   ud_ship: ['ship', 'ship_time', 'ship_four', 'ship_sleep', 'ship_here'],
 };
-/** What Jay tells Katie after the window. The ambush waits for it. */
-const sighting = ['saw_katie', 'saw_priya', 'saw_where', 'saw_booth', 'saw_dead', 'saw_is'];
-const jayLines = new Set(['book_long', 'ship_time', 'ship_sleep', 'saw_priya', 'saw_booth', 'saw_is', 'jay', 'reply']);
+/** What Jay tells Katie after the window. Katie listens while they walk. */
+const sighting = ['saw_katie', 'saw_priya', 'saw_where', 'saw_booth', 'saw_dead', 'saw_is', 'saw_sure', 'saw_seat'];
+const jayLines = new Set(['book_long', 'ship_time', 'ship_sleep', 'saw_priya', 'saw_booth', 'saw_is', 'saw_seat', 'anything', 'wait', 'jay', 'reply']);
 const EARSHOT = 5;
 
 /** Only the current section may own Katie, interactables or enemies. Switch between ticks. */
@@ -72,25 +84,35 @@ export function wireUpperDeck(input: Omit<UpperSession, 'signal' | 'checkpoint'>
     signal: stage => events.emit('upper:stage', { stage }),
     checkpoint: (id, label) => events.emit('checkpoint:reached', { id, label }),
   };
-  let current: { update(dt: number): void; dispose(): void; stage?(): string } | undefined;
+  const rifle = o.rifleModel ? upperRifle(o.rifleModel) : null;
+  if (rifle) rifle.mount(level.roomGroup('U05')!);
+  let current: { update(dt: number): void; dispose(): void; stage?(): string; target?(): SetPieceEnemy | null } | undefined;
   let section: ReturnType<typeof upperSection> | 'prototype' | 'review';
   let pending = false;
   let finished = false;
   let generation = 0;
-  function reset() {
+  function reset(parting = false) {
+    // On a fast walk the last question and reply can still be playing when
+    // the Laundry door shuts. Queue the farewell behind them, without holding Jay.
+    const line = parting ? input.speech.speaking()?.id : undefined;
     generation++;
     pending = finished = false;
+    rifle?.stow();
     current?.dispose();
     current = undefined;
+    if (!line?.startsWith('ud_saw_')) input.speech.stopChannel('ud_quarters');
   }
   function placeOnEntry() {
     if (!player.alive || finished || (current && !pending)) return;
-    reset();
+    const parting = pending && section === 'quarters';
+    const leavingOperations = pending && section === 'hunt';
+    reset(parting);
     const f = game.flags;
     const fresh = !f.ud_visit;
     if (fresh) seedVisit(visit, f);
+    rifle?.locker(!!f.ud_equipped, 0);
     if (fresh && f.ud_equipped) o.equipRifles();
-    if (visit.startsWith('ud_quarters') || visit === 'ud_release') f.ud_crew = true;
+    if (visit.startsWith('ud_quarters') || visit === 'ud_release' || visit === 'ud_services') f.ud_crew = true;
     section = visit === 'ud_armfight' ? 'prototype' : !storyVisit(visit) ? 'review' : upperSection(f);
     const run = generation;
     const advance = () => {
@@ -118,20 +140,66 @@ export function wireUpperDeck(input: Omit<UpperSession, 'signal' | 'checkpoint'>
     } else if (section === 'opening') current = wireUpperOpening(o, advance);
     else {
       level.setDoor(laundryDoor, 'locked');
-      if (section === 'hunt') current = wireUpperHunt(o, advance);
-      else {
+      if (section === 'hunt') {
+        // The door is already shut. Jay can reach the racks before the farewell ends.
+        if (parting || (f.ud_farewell === false && !f.ud_defeated)) {
+          const door = point(20, -13.7).setY(5.5);
+          const lines = ['jay', 'stand', 'muster', 'reply', 'better'];
+          void Promise.all(lines.map(id => {
+            const local = jayLines.has(id);
+            return o.speech.say('ud_' + id, { channel: 'ud_quarters', at: () => local ? player.body : door,
+              ...(!local ? { through: 'wall' as const } : {}) }).done;
+          })).then(results => {
+            if (run === generation && results.every(r => r === 'finished')) f.ud_farewell = true;
+          });
+        }
+        f.ud_key = true;
+        for (const id of ['survive', 'finish']) delete f['obj:obj_ud_' + id];
+        const storage = wireStorage(o, true, () => {}, () => {});
+        storage.start();
+        const hunt = wireUpperHunt(o, advance);
+        const services = wireUpperServices(o);
+        current = {
+          stage: hunt.stage,
+          update(dt) { storage.update(dt); services.update(dt); hunt.update(dt); },
+          dispose() { storage.dispose(); services.dispose(); hunt.dispose(); },
+        };
+      } else {
         input.prepareCredits();
+        if (!leavingOperations) restorePoweredRoute(o);
         current = wireUpperEnding(o, advance);
       }
     }
     if (jump && section !== 'opening') o.checkpoint('cp_' + visit, level.source.name ?? 'Upper Deck');
   }
-  const off = events.on('game:restarted', reset);
+  let awaitingRoom = false;
+  const restoredEye = new THREE.Vector3();
+  const off = events.on('game:restarted', () => {
+    reset();
+    awaitingRoom = true;
+  });
   return {
     placeOnEntry,
+    warmProp: rifle?.prop,
     stage: () => current?.stage?.() ?? section,
-    update(dt: number) { if (!finished && player.alive) current?.update(dt); },
-    dispose() { off(); reset(); },
+    update(dt: number) {
+      if (finished || !player.alive) return;
+      // The rendered room can still be the one where Jay died. Do not start
+      // an encounter or take a new checkpoint there on the first restored tick.
+      if (awaitingRoom && current) {
+        const { x, y, z } = player.body;
+        const room = level.roomAt(restoredEye.set(x, y + PLAYER_TUNING.eyeHeight, z));
+        if (room && level.currentRoomId() !== room.data.id) return;
+        awaitingRoom = false;
+      }
+      current?.update(dt);
+      if (section === 'opening' && rifle) {
+        const focus = o.interactions.focus;
+        rifle.locker(!!game.flags.ud_equipped, focus?.target.id === 'ud_draw_rifles' ? focus.progress : 0);
+      }
+      if (rifle && game.flags.ud_equipped) rifle.update(o.npcs.actor('heins', false), current?.target?.() ?? null, dt, o);
+    },
+    dispose() { off(); reset(); rifle?.dispose(); },
   };
 }
 
@@ -145,142 +213,60 @@ function wireQuarters(o: UpperSession, advance: () => void) {
   const atLounge = (room: string | null, radius: number) =>
     room === 'U19' || (room === 'U06' && p.y < 5 && close(36, 14) < radius);
   const stage = () => stageOf(game.flags);
-  const signal = (stage: Stage) => events.emit('upper:stage', { stage });
+  const signal = o.signal;
   const checkpoint = (id: string, label: string) => events.emit('checkpoint:reached', { id: 'cp_ud_' + id, label });
-  const release = story
-    ? buildRelease(level.roomGroup('U06')!, interactions, player, o.operator, katie, () => stage() === 'release' && player.alive)
-    : null;
-  const booth = level.anchor('ud_window_focus')!;
+  const booth = level.anchor('ud_window_priya')!;
   const landing = level.anchor('ud_window_view')!;
   const say = (id: string) =>
     speech.say('ud_' + id, { channel: 'ud_quarters', at: jayLines.has(id) ? () => p : () => katie()?.position ?? null });
   let examining = false;
   let telling = false;
-  let dip = -1;
-  let unlock: (() => void) | null = null;
-  let ambush: SetPieceEnemy | null = null;
-  let attackTime = 0;
-  let retreat = false;
-  let departure = false;
-  let departureTime = 0;
-  let goal = new THREE.Vector3(Infinity, 0, 0);
+  const emptySeat = level.anchor('ud_window_seat_empty')!.pos.clone();
+  let heldLook = 0;
+  let seen = false;
+  let focusing = false;
+  let target: SetPieceEnemy | null = null;
+  const goal = new THREE.Vector3(Infinity, 0, 0);
   let generation = 0;
   const crew: SetPieceEnemy[] = [];
+  const services = story ? wireUpperServices(o, crew) : null;
   let sheltered = false;
   function clearCrew() {
     for (const actor of crew.splice(0)) if (actor.alive) actor.remove();
     sheltered = false;
   }
-  function wake(id: string, x: number, z: number) {
-    const actor = enemies.spawn('shambler', point(x, z), Math.PI, { id: 'ud_' + id });
+  function wake(id: string, x: number, z: number, resting = false) {
+    if (game.flags['ud_' + id + '_dead'] || crew.some(e => e.id === 'ud_' + id)) return;
+    const actor = enemies.spawn(resting ? 'playDead' : 'shambler', point(x, z), Math.PI, { id: 'ud_' + id });
     if (actor) {
       crew.push(actor);
-      actor.hunt();
+      if (!resting) actor.hunt();
     }
   }
+  const storage = wireStorage(o, story, () => {
+    const at = level.anchor('u07_infected_rise')!.pos;
+    wake('bunk', at.x, at.z);
+  }, () => {
+    signal('key');
+    if (game.flags.ud_window) signal('return');
+  });
+
   function disappear() {
     if (npcs.actor('priya', false)) void npcs.command('despawn', { npc: 'priya' });
   }
-  function finishDip() {
-    if (!unlock) return;
-    unlock();
-    unlock = null;
-    player.cancelWalk();
-    player.frameView(null);
-    level.setLight('ud_commons_booth', 'steady');
-    level.setLight('ud_commons_pendant_booth', 'steady');
-    o.fade(0, 0.18);
-    dip = -1;
-  }
   function reset() {
+    if (focusing) player.focusZoom = 1;
+    focusing = false;
     generation++;
-    examining = telling = departure = retreat = false;
-    attackTime = 0;
+    examining = telling = false;
     goal.set(Infinity, 0, 0);
-    finishDip();
+    seen = false;
+    heldLook = 0;
     clearCrew();
-    if (ambush?.alive) ambush.remove();
-    ambush = null;
-    release?.reset(false);
     disappear();
     if (katie()) void npcs.command('despawn', { npc: 'heins' });
-    speech.stopChannel('ud_quarters');
   }
 
-  const fixtures = ['U06', 'U07', 'U08', 'U09', 'U19', 'U20'].flatMap((room) => {
-    const group = level.roomGroup(room)!;
-    return residentialFixtures(group).map((f) => {
-      const pos = f.node.getWorldPosition(new THREE.Vector3());
-      const key = 'ud_' + f.id;
-      const power = f.kind === 'lamp' || f.kind === 'tv';
-      const curtain = f.kind === 'curtain' || f.kind === 'shower';
-      const radius = curtain ? 0.22 : f.kind === 'lamp' ? 0.065 : 0.17;
-      const targetBox = { min: pos.toArray(), max: pos.toArray() };
-      const bounds = () => {
-        f.node.getWorldPosition(pos);
-        for (const axis of [0, 1, 2] as const) {
-          targetBox.min[axis] = pos.getComponent(axis) - radius;
-          targetBox.max[axis] = pos.getComponent(axis) + radius;
-        }
-      };
-      bounds();
-      const contents = f.node.parent?.getObjectByName('supplies:' + f.id);
-      const item = { f, pos, key, power, value: 0, contents, bounds, curtain };
-      if (!story) return item;
-      cleanup.push(
-        interactions.add({
-          id: key,
-          get prompt() {
-            return (
-              (power ? (game.flags[key] ? 'Switch off ' : 'Switch on ') : game.flags[key] ? 'Close ' : 'Open ') +
-              (curtain ? 'curtain' : f.kind)
-            );
-          },
-          box: targetBox,
-          enabled: () => level.currentRoomId() === room && (f.id !== 'jay_lamp' || !!game.flags.ud_jay_curtain),
-          use() {
-            game.flags[key] = !game.flags[key];
-            if (!power && !curtain) o.sound('metalKnock', pos);
-            if (f.id === 'infected_curtain' && stage() === 'stairs' && firstUse(game.flags, 'ud_infected_seen')) {
-              const at = level.anchor('u07_infected_rise')!.pos;
-              wake('bunk', at.x, at.z);
-            }
-          },
-        }),
-      );
-      if (contents) {
-        const taken = key + '_taken';
-        cleanup.push(
-          interactions.add({
-            id: taken,
-            prompt: 'Take medical supplies',
-            box: { min: [pos.x - 0.4, pos.y - 0.4, pos.z - 0.4], max: [pos.x + 0.4, pos.y + 0.4, pos.z + 0.4] },
-            enabled: () =>
-              level.currentRoomId() === room && item.value > 0.95 && !!game.flags[key] && !game.flags[taken] && player.vitals.hp < 100,
-            use() {
-              if (firstUse(game.flags, taken)) player.heal(40);
-            },
-          }),
-        );
-      }
-      return item;
-    });
-  });
-  function updateFixtures(dt: number, snap = false) {
-    game.flags.ud_jay_closed = !game.flags.ud_jay_curtain;
-    for (const item of fixtures) {
-      const { f, key } = item;
-      if (item.contents) item.contents.visible = !game.flags[key + '_taken'];
-      const on = game.flags[key] ?? item.power;
-      const swingPending = f.id === 'hall_locker' && game.flags.ud_swing && !game.flags.ud_hinge;
-      const target = on && !swingPending ? 1 : 0;
-      if (snap || target !== item.value) {
-        item.value = snap ? target : THREE.MathUtils.clamp(target, item.value - dt * 1.8, item.value + dt * 1.8);
-        f.apply(item.value, true);
-        if (item.curtain) item.bounds();
-      }
-    }
-  }
   function start(first: boolean) {
     const flags = game.flags;
     const fresh = !story || first;
@@ -289,82 +275,100 @@ function wireQuarters(o: UpperSession, advance: () => void) {
       delete flags.ud_window;
       delete flags.ud_saw_told;
       flags.ud_visit = visit;
-      for (const item of fixtures) flags[item.key] = item.f.initial > 0.5;
+
       if (visit === 'ud_quarters_return' || visit === 'ud_release') flags.ud_jay_curtain = true;
       if (visit === 'ud_release') {
         returnChanges(flags);
-        flags.ud_escaped = true;
+        flags.ud_key = flags.ud_saw_told = true;
       }
-      if (visit === 'ud_quarters' || visit === 'ud_release') {
-        const cp = level.checkpointSpot(visit === 'ud_release' ? 'cp_ud_release' : 'cp_ud_crew')!;
+      if (visit === 'ud_quarters' || visit === 'ud_release' || visit === 'ud_services') {
+        const cp = level.checkpointSpot(visit === 'ud_quarters' ? 'cp_ud_crew' : 'cp_' + visit)!;
         player.placeAtEye(cp.position, cp.yaw);
       } else if (!story || visit === 'ud_quarters_return') {
         const a = visit === 'ud_quarters_return' ? landing : level.anchor(visit + '_view')!;
         player.placeAtEye(a.pos.clone().setY(a.pos.y + PLAYER_TUNING.eyeHeight), a.yaw);
       }
     }
-    updateFixtures(0, true);
-    if (visit === 'ud_laundry' || visit === 'ud_operations') {
-      const laundry = visit === 'ud_laundry';
-      void npcs.command('spawn', {
-        npc: 'priya',
-        kind: 'priya',
-        at: 'anchor:' + visit + '_priya',
-        model: laundry ? 'priya_arm' : 'priya_chest',
-        pose: laundry ? 'priya_blade_stance' : 'priya_chest_stance',
-      });
-      return;
-    }
-    if (visit === 'ud_bunks') return;
+    // Existing saves at the old paired release have already earned access.
+    if (flags.ud_escaped || flags.ud_open) flags.ud_key = true;
+    storage.start();
+    if (visit === 'ud_bunks' || visit === 'ud_operations') return;
     if (!flags.ud_window) void npcs.command('spawn', { npc: 'priya', kind: 'priya', at: 'anchor:ud_window_priya', pose: 'sit_chair' });
     if (!story) return;
-    const x = flags.ud_split || flags.ud_open || flags.ud_window || visit === 'ud_quarters_return' ? 20 : 56;
-    void npcs.command('spawn', { npc: 'heins', kind: 'heins', at: [x, 4, flags.ud_split ? -11 : x === 56 ? 2.4 : 0.6] });
+    const x = flags.ud_open || flags.ud_window || visit === 'ud_quarters_return' ? 20 : 56;
+    // On the live walk she is already moving out of Security. Only restores and jumps need a spawn.
+    if (!katie()) {
+      const kitchen = visit === 'ud_services' && fresh;
+      // A restore can place Jay before the camera has updated the visible room.
+      const room = !fresh && flags.ud_services_seen ? level.roomAt(point(p.x, p.z).setY(p.y + 0.5))?.data.id : undefined;
+      const mark = room && ['U24', 'U25', 'U26'].includes(room) ? searchMarks.get(room) : undefined;
+      const at = kitchen ? [16.95, 4, 0.73] : mark ? 'anchor:' + mark : [x, 4, x === 56 ? 2.4 : 0.6];
+      void npcs.command('spawn', { npc: 'heins', kind: 'heins', at });
+    }
     level.setDoor('D_U06_U09', 'open');
     level.setDoor(hallDoor, flags.ud_open ? 'open' : 'locked');
-    level.setDoor(laundryDoor, flags.ud_split ? 'locked' : 'open');
+    level.setDoor(laundryDoor, 'open');
     if (flags.ud_ajar) level.pryDoor(serviceDoor, 0.2, 0);
-    release?.reset(!!flags.ud_open);
-    signal(flags.ud_split ? 'apart' : flags.ud_open ? 'cross' : flags.ud_window ? 'return' : 'stairs');
-    if (fresh && visit !== 'ud_quarters_return' && visit !== 'ud_release') {
+    if (flags.ud_open) signal('cross');
+    else {
+      if (!flags.ud_key || !flags.ud_window) {
+        if (flags['obj:obj_ud_return'] === 'active') delete flags['obj:obj_ud_return'];
+        signal('search');
+      }
+      if (flags.ud_key) signal('key');
+      if (flags.ud_window) signal('window');
+      if (flags.ud_key && flags.ud_window) signal('return');
+    }
+    if (fresh && visit === 'ud_services') checkpoint('services', 'Crew Kitchen');
+    else if (fresh && visit !== 'ud_quarters_return' && visit !== 'ud_release') {
       say('giles_01');
       say('giles_02');
+      say('try');
+      say('anything');
+      say('oneway');
       flags.ud_hail = true;
       checkpoint('crew', 'Crew quarters');
-    } else if (fresh && visit === 'ud_release') checkpoint('release', 'Passage release');
-    departure = !!flags.ud_split;
+    } else if (fresh && visit === 'ud_release') checkpoint('release', 'Laundry passage');
   }
 
   function windowBeat(dt: number) {
-    if (dip < 0) {
-      if (game.flags.ud_window || examining || p.y > 2.45 || p.z < 7.65 || level.currentRoomId() !== 'U10') return;
-      dip = 0;
-      // Jay can sprint here mid-remark, and nobody talks over the window.
-      for (const id of Object.values(remarks).flat()) speech.stop('ud_' + id);
-      unlock =player.control.push({ move: 'locked', look: 'clamped', weapons: false, interact: false }, 'ud_window');
-      if (close(landing.pos.x, landing.pos.z) > 0.15) void player.walkTo(landing.pos, 2.25);
-      player.frameView(booth.pos, { duration: 0.86, give: 2, hold: 3, returnTime: 0.3, zoom: 7 });
+    if (examining) return;
+    const atWindow = level.currentRoomId() === 'U10';
+    const visible = atWindow && boothVisible(o.camera, booth.pos, seen);
+    // A deliberate aim through the glass lets Jay study the far booth. Keep
+    // the same view on a return visit, without steering the player's look.
+    // Latch until aim is released so the narrower lens cannot toggle itself.
+    if (player.aimBlend > 0 && atWindow && (visible || focusing)) {
+      focusing = true;
+      player.focusZoom = 1 + 1.7 * player.aimBlend;
+    } else if (focusing) {
+      focusing = false;
+      player.focusZoom = 1;
     }
-    const before = dip;
-    dip += dt;
-    if (before < 2.85 && dip >= 2.85) {
-      level.setLight('ud_commons_booth', 'off');
-      level.setLight('ud_commons_pendant_booth', 'off');
-      o.fade(1, 0.13);
+    if (game.flags.ud_window) return;
+    if (!seen) {
+      if (!visible) return;
+      seen = true;
+      for (const id of ['stairs', 'stairs_key', ...Object.values(remarks).flat()]) speech.stop('ud_' + id);
+      o.score('seat');
+      return;
     }
-    if (before < 3.05 && dip >= 3.05) {
-      disappear();
-      if (story) {
-        game.flags.ud_swing = !game.flags.ud_hall_locker;
-        returnChanges(game.flags);
-        level.pryDoor(serviceDoor, 0.2, 0.6);
-        signal('return');
-      } else game.flags.ud_window = true;
+    if (visible) {
+      // She looks down at Jay's place, never at the player.
+      if (heldLook < 1.8 && heldLook + dt >= 1.8) npcs.actor('priya', false)?.lookAt(() => emptySeat);
+      heldLook += dt;
+      return;
     }
-    if (dip >= 3.3) {
-      finishDip();
-      if (story) checkpoint('return', 'Commons stairs');
-    }
+    disappear();
+    o.score('empty');
+    if (story) {
+      game.flags.ud_swing = !game.flags.ud_hall_locker;
+      returnChanges(game.flags);
+      level.pryDoor(serviceDoor, 0.2, 0.6);
+      signal('window');
+      if (game.flags.ud_key) signal('return');
+      checkpoint('return', 'Commons stairs');
+    } else game.flags.ud_window = true;
   }
 
   function move(to: { x: number; y: number; z: number }, yaw = 0, speed = 2.6) {
@@ -378,121 +382,143 @@ function wireQuarters(o: UpperSession, advance: () => void) {
     goal.copy(to);
     void actor.moveTo(to, { speed, yaw });
   }
-  const follow = () => move(point(Math.max(20, Math.round(p.x - 2)), 0.7), Math.PI / 2);
+  const passagePost = point(21.28, -0.98);
+  const resting = (enemy: SetPieceEnemy) => enemy.id === 'ud_sleeper' && enemy.head().y - enemy.feet().y < 0.6;
+  function cover(enemy: SetPieceEnemy) {
+    const actor = katie();
+    if (!actor || !enemy.alive || !game.flags.ud_equipped) return false;
+    const at = enemy.feet();
+    if (resting(enemy)) return false;
+    if (actor.position.distanceToSquared(at) > 12 ** 2 || !level.navGraph().direct(actor.position, at, 0)) return false;
+    if (actor.moving) actor.stopMove();
+    actor.turnTo(Math.atan2(actor.position.x - at.x, actor.position.z - at.z));
+    target = enemy;
+    return true;
+  }
   function tellSighting() {
     const actor = katie();
-    if (telling || !actor || close(actor.position.x, actor.position.z) > EARSHOT) return;
+    if (telling || !actor || close(actor.position.x, actor.position.z) > 3.2) return;
+    if (actor.moving) actor.stopMove();
+    actor.turnTo(Math.atan2(actor.position.x - p.x, actor.position.z - p.z));
     telling = true;
     const run = generation;
     // Delivery is saved apart from the window, so a restart partway through hears it again.
-    void Promise.all(sighting.map((id) => say(id).done)).then(() => {
+    void Promise.all(sighting.map((id) => say(id).done)).then(results => {
       if (run !== generation) return;
       telling = false;
-      game.flags.ud_saw_told = true;
+      if (!results.some(r => r === 'stopped')) game.flags.ud_saw_told = true;
     });
   }
   function residences(room: string | null) {
     const flags = game.flags;
-    if (visit === 'ud_quarters_return') return;
-    if (flags.ud_hail && p.x < 52 && firstUse(flags, 'ud_awake')) wake('hall', 39, 0.1);
-    if (room === 'U09' && firstUse(flags, 'ud_shower_noise')) o.sound('metalKnock', point(40, -7));
-    if (!speech.speaking() && room === 'U06') {
-      if (p.x < 34 && firstUse(flags, 'ud_plan')) say('stairs');
-      else if (p.x > 34 && !flags.ud_plan && firstUse(flags, 'ud_quiet')) say('quiet');
+    if (room === 'U08' || room === 'U09' || (room === 'U06' && !game.flags.ud_window && p.x < 38 && p.x > 28)) wake('sleeper', 34.9, -6.9, true);
+    if (room === 'U09' || (room === 'U07' && p.z < -5) || (room === 'U08' && p.z < -5)) {
+      wake('wash_west', 40.45, -5.45);
+      wake('wash_east', 39.8, -8.45);
     }
-    if (room === 'U10' || room === 'U08') clearCrew();
-    else if (sheltered !== atLounge(room, 1.7)) {
-      sheltered = !sheltered;
+    if (room === 'U09' && firstUse(flags, 'ud_shower_noise')) o.sound('metalKnock', point(40, -7));
+    const actor = katie();
+    // Katie waits outside the stair, then rejoins unfinished searches.
+    // Keep the plan at the stair. The door opposite the workshop window
+    // opens from inside and Katie isn't working on that one.
+    const nearStair = room === 'U06' && p.x >= 30 && p.x < 35 && p.z < 2;
+    if (visit !== 'ud_quarters_return' && !flags.ud_window && !flags.ud_plan && actor && (room === 'U10' || (nearStair && !speech.speaking()
+        && close(actor.position.x, actor.position.z) <= EARSHOT)) && !seen) {
+      flags.ud_plan = true;
+      say(flags.ud_key ? 'stairs_key' : 'stairs');
+    }
+    const safe = room === 'U10' || room === 'U20' || atLounge(room, 2.2);
+    if (sheltered !== safe) {
+      sheltered = safe;
       for (const actor of crew)
-        if (actor.alive) {
+        if (actor.alive && !resting(actor)) {
           actor.errand(sheltered ? point(43, -0.5) : null);
           if (!sheltered) actor.hunt();
         }
     }
-    const mark = level.anchor(searchMarks.get(room ?? '') ?? '');
-    if (mark && !crew.some((e) => e.alive && close(e.feet().x, e.feet().z) < 4)) move(mark.pos, mark.yaw);
-    else if (p.x < 32 || room === 'U10') move(point(21.28, -0.98));
-    else follow();
+    if (!sheltered && crew.some(cover)) return;
+    if (!actor) return;
+    if (room === 'U06' && flags.ud_window && !flags.ud_saw_told && !examining && player.control.state.interact) {
+      if (close(actor.position.x, actor.position.z) > (telling ? EARSHOT : 3.2)) {
+        if (!actor.moving || goal.distanceTo(p) > 3.5)
+          move(point(THREE.MathUtils.clamp(p.x - 2, 20, 55), 0.7), -Math.PI / 2, 3.6);
+      } else tellSighting();
+      return;
+    }
+    if (room === 'U10' || (room === 'U06' && flags.ud_key && (flags.ud_plan || flags.ud_window))) {
+      move(passagePost);
+      return;
+    }
+    const mark = searchMarks.get(room ?? '');
+    const search = mark && level.anchor(mark);
+    if (search) {
+      move(search.pos, search.yaw);
+      return;
+    }
+    if (room !== 'U06') return;
+    const distance = actor.position.distanceTo(p);
+    if (distance < 2.2) {
+      if (actor.moving) actor.stopMove();
+      return;
+    }
+    // Follow a trail of reachable player positions. Keep a dead band around doorways.
+    if (distance > 3.4 && (!actor.moving || goal.distanceTo(p) > 2.3)) {
+      const to = new THREE.Vector3(p.x, p.y, p.z);
+      if (p.z < 1.7 && p.y < 5) {
+        to.z = p.z < 0 ? 0.78 : -0.78;
+        to.x = THREE.MathUtils.clamp(p.x + Math.sign(actor.position.x - p.x) * 1.6, 19, 56);
+      }
+      move(to, Math.atan2(to.x - p.x, to.z - p.z), distance > 6 ? 3.9 : 2.85);
+    }
   }
 
-  function encounter(dt: number, room: string | null) {
-    const flags = game.flags;
-    if (stage() === 'return') {
-      if (room !== 'U06' || examining || !player.control.state.interact) return;
-      if (!flags.ud_saw_told) return tellSighting();
-      if (flags.ud_swing && firstUse(flags, 'ud_hinge'))
-        o.sound('metalKnock', fixtures.find((i) => i.f.id === 'hall_locker')?.pos ?? point(29, -1));
-      flags.ud_ambush = true;
-    }
-    if (!ambush) {
-      ambush = enemies.spawn('priyaArm', point(40, -3.5), Math.PI, { look: 'priya', model: 'priya_arm', id: 'ud_arm' });
-      if (!ambush) return;
-      ambush.hunt(4.8);
-    }
-    attackTime += dt;
-    if (!retreat && (attackTime > 7 || atLounge(room, 1.4))) retreat = true;
-    if (retreat && ambush.alive && firstUse(flags, 'ud_retreat')) ambush.errand(point(40, -7.9), 4.6);
-    if (!ambush.alive || (retreat && ambush.feet().z < -5) || attackTime > 14) {
-      if (ambush.alive) ambush.remove();
-      ambush = null;
-      flags.ud_escaped = true;
-      checkpoint('release', 'Passage release');
-    }
-  }
-
-  function passage(dt: number) {
-    const flags = game.flags;
+  function passage() {
     const actor = katie();
-    if (!actor || !release) return;
-    if (stage() === 'release') {
-      move(release.mark());
-      if (close(20, -1) < 4 && firstUse(flags, 'ud_braces')) say('braces');
-      if (!release.update(dt)) return;
-      flags.ud_open = true;
-      release.reset(true);
+    if (!actor) return;
+    if (p.z < -3) move(point(20.6, -11), 0, 3.4);
+    else move(point(21.3, -0.55));
+    if (level.currentRoomId() !== 'U12' || !readyToSeparate(p, actor.position)) return;
+    game.flags.ud_farewell = false;
+    game.flags.ud_split = true;
+    level.setDoor(laundryDoor, 'locked');
+    signal('apart');
+    events.emit('camera:shake', { amount: 0.5, seconds: 0.62 });
+    o.sound('floodDoorSlam', point(20, -14), 1.85);
+    checkpoint('laundry', 'Laundry');
+    advance();
+  }
+
+  if (story) cleanup.push(interactions.add({
+    id: 'ud_passage_key',
+    box: { min: [18.85, 4.25, -2.1], max: [21.82, 6.2, -1.43] },
+    enabled: () => !game.flags.ud_open && level.currentRoomId() === 'U06',
+    get prompt() {
+      if (!game.flags.ud_key) return 'Requires Laundry maintenance key';
+      if (!game.flags.ud_window) return 'Check the Commons Stair window';
+      return 'Unlock Laundry passage';
+    },
+    use() {
+      if (stage() !== 'return') return o.sound('signalsDeadButton', point(21.5, -1.7));
+      game.flags.ud_open = true;
       level.setDoor(hallDoor, 'open');
+      o.sound('relayClick', point(21.5, -1.7));
       signal('cross');
       checkpoint('passage', 'Passage open');
       say('lead');
-    }
-    if (stage() === 'cross') {
-      if (p.z < -3) move(point(20.6, Math.max(-11, p.z + 2.5)), 0, 3.4);
-      else move(point(21.3, -0.55));
-      if (!readyToSeparate(p, actor.position)) return;
-      flags.ud_split = true;
-      level.setDoor(laundryDoor, 'locked');
-      signal('apart');
-      events.emit('camera:shake', { amount: 0.5, seconds: 0.62 });
-      o.sound('floodDoorSlam', point(20, -14));
-      const run = generation;
-      say('jay');
-      say('muster');
-      void say('reply').done.then(() => {
-        if (run === generation) departure = true;
-      });
-      checkpoint('laundry', 'Laundry');
-    }
-    if (departure) {
-      const exit = level.anchor('ud_security_depart')!.pos;
-      move(exit, Math.PI, 3);
-      // The closed bulkhead hides her. A blocked return path must not strand Jay in Laundry.
-      departureTime += dt;
-      if (actor.position.z > -6 || departureTime >= 3) advance();
-    }
-  }
+    },
+  }));
 
   cleanup.push(
-    events.on('player:died', finishDip),
-    events.on('enemy:attack', ({ id }) => {
-      if (id === 'ud_arm') retreat = true;
+    events.on('speech:ended', ({ id, reason }) => {
+      if (id === 'ud_try' && reason === 'finished') o.sound('intercomStatic', new THREE.Vector3().copy(p), 1.3);
     }),
-    events.on('enemy:hit', ({ id }) => {
-      if (id === 'ud_arm') retreat = true;
+    events.on('enemy:died', ({ id }) => {
+      if (crew.some(actor => actor.id === id)) game.flags[id + '_dead'] = true;
     }),
     events.on('examine:opened', ({ object }) => {
       examining = true;
       const actor = katie();
-      if (!story || !actor || speech.speaking() || stage() !== 'stairs' || close(actor.position.x, actor.position.z) > 5) return;
+      if (!story || !actor || speech.speaking() || game.flags.ud_open || telling || close(actor.position.x, actor.position.z) > 5) return;
       const expected = object === 'ud_book' ? 'U07' : object === 'ud_ship' ? 'U20' : null;
       if (!expected || level.currentRoomId() !== expected) return;
       if (crew.some((e) => e.alive && close(e.feet().x, e.feet().z) < 5)) return;
@@ -504,25 +530,28 @@ function wireQuarters(o: UpperSession, advance: () => void) {
   );
   return {
     stage,
+    target: () => target,
     start,
     update(dt: number) {
       if (!player.alive) return;
-      updateFixtures(dt);
+      target = null;
+      storage.update(dt);
       if (!story && visit !== 'ud_window') return;
       windowBeat(dt);
-      if (!story || unlock) return;
+      if (!story) return;
       const room = level.currentRoomId();
-      if (stage() === 'stairs') residences(room);
-      else if (stage() === 'return' || stage() === 'attack') {
-        // Katie comes along the hall to hear him out, then goes back to the releases.
-        if (stage() === 'return' && !game.flags.ud_saw_told && room === 'U06') follow();
-        else if (!telling) move(point(21.28, -0.98));
-        encounter(dt, room);
-      } else passage(dt);
+      services?.update(dt);
+      if (stage() === 'cross' && !services?.inside()) passage();
+      else {
+        if (room === 'U06' && game.flags.ud_window && firstUse(game.flags, 'ud_hinge'))
+          o.sound('metalKnock', point(40, -7));
+        residences(room);
+      }
     },
     dispose() {
       reset();
-      release?.dispose();
+      services?.dispose();
+      storage.dispose();
       for (const off of cleanup) off();
     },
   };

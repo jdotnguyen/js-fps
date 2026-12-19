@@ -37,6 +37,7 @@ export const WALL_INSET = 0.002;
 export type Vec3 = [number, number, number];
 
 export interface BoxSpec {
+  impact?: import('../../actors/motor.ts').ImpactMaterial;
   min: Vec3;
   max: Vec3;
   /** Optional topcoat friction independent of the footstep sound. */
@@ -47,6 +48,8 @@ export interface BoxSpec {
   enabled?: boolean;
   /** Stops the player only (collision.ts `Collider.playerOnly`). */
   playerOnly?: boolean;
+  /** A retractable barrier. Navigation follows the collider's live enabled state. */
+  navGate?: boolean;
 }
 
 /** Handle returned by `PieceBuilder.solid` to toggle a collider's enabled state at runtime. */
@@ -455,8 +458,8 @@ export class PieceBuilder {
   }
 
   /** Collider from min/max corners. */
-  solid(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number, surface?: SurfaceMaterial, acoustic?: ColliderAcoustic, enabled = true): SolidRef {
-    const box: BoxSpec = { min: [minX, minY, minZ], max: [maxX, maxY, maxZ], ...(acoustic ? { acoustic } : {}), ...(enabled ? {} : { enabled: false }) };
+  solid(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number, surface?: SurfaceMaterial, acoustic?: ColliderAcoustic, enabled = true, impact?: BoxSpec['impact']): SolidRef {
+    const box: BoxSpec = { min: [minX, minY, minZ], max: [maxX, maxY, maxZ], ...(impact ? { impact } : {}), ...(acoustic ? { acoustic } : {}), ...(enabled ? {} : { enabled: false }) };
     const index = this.colliders.length;
     this.colliders.push(box);
     if (surface) this.surfaces.push({ box, material: surface });
@@ -480,6 +483,14 @@ export class PieceBuilder {
   playerOnlySolid(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): SolidRef {
     const ref = this.solid(minX, minY, minZ, maxX, maxY, maxZ);
     this.colliders[this.colliders.length - 1]!.playerOnly = true;
+    return ref;
+  }
+
+  /** A thin leaf spanning a ground-level passage. Like a door, it needs a
+   * distinct walkable strip through the opening when the leaf retracts. */
+  navGate(minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): SolidRef {
+    const ref = this.solid(minX, minY, minZ, maxX, maxY, maxZ);
+    this.colliders[this.colliders.length - 1]!.navGate = true;
     return ref;
   }
 
@@ -599,7 +610,8 @@ export function transformBox(box: BoxSpec, matrix: THREE.Matrix4): BoxSpec {
     min: [r(b.min.x), r(b.min.y), r(b.min.z)],
     max: [r(b.max.x), r(b.max.y), r(b.max.z)],
     ...(box.friction !== undefined ? { friction: box.friction } : {}),
-    ...(box.acoustic ? { acoustic: box.acoustic } : {}),
+    ...(box.impact ? { impact: box.impact } : {}),
+      ...(box.acoustic ? { acoustic: box.acoustic } : {}),
     ...(box.playerOnly ? { playerOnly: true } : {}),
   };
 }

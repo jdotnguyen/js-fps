@@ -71,6 +71,9 @@ const WEAK_SPOT_SLACK = 1.25;
 export const RISE_CLIPS: Readonly<Record<string, string>> = {
   corpseProne: 'infected_rise_prone',
   corpseSupine: 'infected_rise_supine',
+  corpseSupineBent: 'infected_rise_supine',
+  corpseSupineLoose: 'infected_rise_supine',
+  corpseSupineSplayed: 'infected_rise_supine',
   corpseSide: 'infected_rise_side',
 };
 export const RISE_CLIP_DEFAULT = 'infected_rise_prone';
@@ -1019,6 +1022,28 @@ export class Humanoid {
     this.tearChest(0);
     this.state = 'alive';
     this.setPose(pose, 0.01);
+  }
+
+  /** Transfer the current skeletal pose across a scripted body replacement. */
+  inheritPose(other: Humanoid): void {
+    this.heading = other.heading;
+    this.speed = other.speed;
+    this.velocity.copy(other.velocity);
+    this.backward = other.backward;
+    this.animator.inheritPose(other.animator);
+    this.group.quaternion.copy(other.group.quaternion);
+    for (const part of Object.keys(this.bones) as JointName[]) {
+      const bone = this.bones[part];
+      const source = other.bones[part];
+      if (!bone || !source) continue;
+      bone.quaternion.copy(source.quaternion);
+      if (!bone.parent || bone.parent === this.group) bone.position.copy(source.position);
+    }
+    this.group.updateMatrixWorld(true);
+  }
+
+  convulse(joint: JointName, strength: number) {
+    this.animator.kick(joint, new THREE.Vector3(0.4, 0.3, -1).normalize(), strength);
   }
 
   /** A body lying still that gets up when disturbed (ADR-0007 play-dead). */

@@ -22,19 +22,35 @@ function session(visit: Visit) {
     unfinished.delete(id);
   };
   let talking = false;
+  let speakingId = '';
+  const channels = new Map<string, string>();
   const body = new THREE.Vector3();
   let katieAt: THREE.Vector3 | null = null;
   const moves: THREE.Vector3[] = [];
   const actions: string[] = [];
+  const camera = new THREE.PerspectiveCamera(75, 16 / 9, 0.05, 120);
+  const seat = new THREE.Vector3(21.1, 0, 24.31);
+  camera.position.set(32.5, 3.65, 9.25);
+  const look = () => camera.lookAt(seat);
+  const away = () => camera.lookAt(32, 4, 2);
+  look();
+  const cues: string[] = [];
   const landing = new THREE.Vector3(32.5, 2, 9.25);
   let room = 'U10';
+  let restoredRoom: string | null = null;
+  const interactions = new Interactions();
+  const playerView = { aimBlend: 0, focusZoom: 1 };
   const scene = wireUpperDeck({
     visit,
+    camera,
+    score(cue: string) { cues.push(cue); },
     events,
     game,
-    interactions: new Interactions(),
+    interactions,
     player: {
       body,
+      get aimBlend() { return playerView.aimBlend; },
+      set focusZoom(value: number) { playerView.focusZoom = value; },
       alive: true,
       control,
       frameView() {},
@@ -49,6 +65,8 @@ function session(visit: Visit) {
           ? {
               position: katieAt ?? body,
               body: { handTargets: { R: null } },
+              turnTo() {},
+              lookAt() {},
               moveTo(to: THREE.Vector3) {
                 moves.push(to.clone());
               },
@@ -62,20 +80,24 @@ function session(visit: Visit) {
       },
     },
     level: {
+      source: { rooms: [] },
+      navGraph: () => ({ direct: () => true }),
       checkpointSpot: () => ({ position: new THREE.Vector3(36, 5.7, 0), yaw: 0 }),
-      anchor: () => ({ pos: landing, yaw: 0 }),
+      anchor: (id: string) => ({ pos: id === 'ud_window_priya' ? seat : landing, yaw: 0 }),
       roomGroup: () => new THREE.Group(),
       currentRoomId: () => room,
+      roomAt: () => ({ data: { id: restoredRoom ?? room } }),
       setLight() {},
       pryDoor() {},
       setDoor() {},
     },
     enemies: {
-      spawn(kind: string) {
-        if (kind !== 'shambler') assert.ok(!actors.has('priya'));
+      spawn(kind: string, at: THREE.Vector3, _yaw: number, { id }: { id: string }) {
+        if (kind === 'priyaArm') assert.ok(game.flags.ud_split);
         actions.push('spawn');
         return {
-          alive: true,
+          id, alive: true,
+          head: () => at,
           hunt() {
             actions.push('hunt');
           },
@@ -91,19 +113,20 @@ function session(visit: Visit) {
     },
     speech: {
       stop,
-      stopChannel() {
-        for (const id of [...unfinished.keys()]) stop(id);
+      stopChannel(channel: string) {
+        for (const id of [...unfinished.keys()]) if (channels.get(id) === channel) stop(id);
       },
       speaking() {
-        return talking ? {} : null;
+        return talking ? { id: speakingId } : null;
       },
-      say(id: string, { at }: { at: () => THREE.Vector3 | null }) {
+      say(id: string, { at, channel }: { at: () => THREE.Vector3 | null; channel: string }) {
+        channels.set(id, channel);
         lines.push(id);
         voices.set(id, at);
         return { id, done: new Promise<string>((resolve) => unfinished.set(id, resolve)) };
       },
     },
-    operator() {},
+    giveAmmo() {},
     equipRifles() {},
     fade() {},
     sound() {},
@@ -113,7 +136,8 @@ function session(visit: Visit) {
     scene.update(dt);
   };
   return {
-    scene,
+    scene, interactions, player: playerView,
+    look, away, cues, camera,
     tick,
     game,
     events,
@@ -125,8 +149,10 @@ function session(visit: Visit) {
     voices,
     stopped,
     moves,
-    talking(active: boolean) { talking = active; },
+    channels,
+    talking(active: boolean, id = '') { talking = active; speakingId = id; },
     placeKatie(at: THREE.Vector3 | null) { katieAt = at; },
+    restoreTo(id: string) { restoredRoom = id; },
     enter(id: string) {
       room = id;
     },
@@ -140,10 +166,28 @@ function session(visit: Visit) {
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+test('a stale room on a checkpoint restart cannot trigger the encounter where Jay died', () => {
+  const s = session('ud_quarters');
+  s.enter('U04');
+  s.tick(0.1);
+  s.enter('U24');
+  s.events.emit('game:restarted', { checkpoint: 'cp_ud_crew' });
+  s.restoreTo('U04');
+  s.tick(0.1);
+  assert.ok(!s.game.flags.ud_services_seen);
+  s.enter('U04');
+  s.tick(0.1);
+  s.enter('U24');
+  s.tick(0.1);
+  assert.ok(s.game.flags.ud_services_seen);
+  s.scene.dispose();
+});
+
 /** Through the window from the landing and back into the hall, with nothing said yet. */
 function backFromWindow() {
   const s = session('ud_quarters_return');
   s.tick(0.1);
+  s.away();
   s.tick(4);
   s.enter('U06');
   s.body.set(30, 4, 0);
@@ -151,31 +195,96 @@ function backFromWindow() {
   return s;
 }
 
-test('the window clears camera ownership on interruption and leaves one silent empty seat until restart', () => {
-  const s = session('ud_window');
+test('a fast Laundry crossing lets the final reply finish on the farewell channel', async () => {
+  const s = backFromWindow();
   s.tick(0.1);
-  assert.ok(s.actors.has('priya'));
-  assert.equal(s.control.state.move, 'locked');
-  s.events.emit('game:restarted', { checkpoint: null });
-  assert.equal(s.control.state.move, 'free');
-  assert.equal(s.actors.size, 0);
+  s.talking(true, 'ud_saw_is');
+  s.game.flags.ud_open = s.game.flags.ud_key = true;
+  s.placeKatie(new THREE.Vector3(20, 4, -11));
+  s.enter('U12');
+  s.body.set(20, 4, -15.8);
   s.tick(0.1);
-  s.tick(4);
+  s.scene.placeOnEntry();
+  assert.equal(s.scene.stage(), 'laundry');
+  assert.ok(!s.stopped.includes('ud_saw_is'));
+  assert.ok(s.channels.get('ud_saw_is'));
+  assert.equal(s.channels.get('ud_saw_is'), s.channels.get('ud_jay'));
   assert.equal(s.control.state.move, 'free');
-  assert.equal(s.actors.size, 0);
-  s.tick(15);
-  assert.equal(s.control.state.move, 'free');
-  assert.deepEqual(s.lines, []);
-  s.events.emit('game:restarted', { checkpoint: null });
-  s.tick(0.1);
+  assert.equal(s.game.flags.ud_farewell, false);
+  await s.finishSpeech();
+  assert.equal(s.game.flags.ud_farewell, true);
   s.scene.dispose();
-  assert.equal(s.actors.size, 0);
-  assert.equal(s.control.state.move, 'free');
 });
 
-test('an active examination defers the return encounter, which cannot rearm or emit an early voice', async () => {
+test('discarding an unfinished separation cancels the old channel and does not commit the farewell', async () => {
+  const s = backFromWindow();
+  s.game.flags.ud_open = s.game.flags.ud_key = true;
+  s.placeKatie(new THREE.Vector3(20, 4, -11));
+  s.enter('U12');
+  s.body.set(20, 4, -15.8);
+  s.tick(0.1);
+  s.scene.placeOnEntry();
+  s.scene.dispose();
+  await settle();
+  assert.ok(s.stopped.includes('ud_jay'));
+  assert.equal(s.game.flags.ud_farewell, false);
+});
+
+test('the window requires sight, keeps control free and commits the absence only after loss of sight', () => {
+  const s = session('ud_window');
+  s.away();
+  s.tick(30);
+  assert.deepEqual(s.cues, []);
+  assert.ok(s.actors.has('priya'));
+  s.look();
+  s.tick(0.1);
+  s.tick(120);
+  assert.equal(s.control.state.move, 'free');
+  assert.ok(s.actors.has('priya'));
+  assert.deepEqual(s.cues, ['seat']);
+  s.events.emit('game:restarted', { checkpoint: null });
+  assert.equal(s.actors.size, 0);
+  s.tick(0.1);
+  s.away();
+  s.tick(0.1);
+  s.look();
+  s.tick(15);
+  assert.equal(s.actors.size, 0);
+  assert.deepEqual(s.lines, []);
+  assert.deepEqual(s.cues, ['seat', 'seat', 'empty']);
+  s.scene.dispose();
+});
+
+test('aiming through the glass releases focus on leaving the landing and on restart', () => {
+  const s = session('ud_window');
+  s.player.aimBlend = 1;
+  s.tick(0.1);
+  assert.ok(s.player.focusZoom > 1);
+  s.events.emit('game:restarted', { checkpoint: null });
+  assert.equal(s.player.focusZoom, 1);
+  s.tick(0.1);
+  s.enter('U06');
+  s.tick(0.1);
+  assert.equal(s.player.focusZoom, 1);
+  s.scene.dispose();
+});
+
+test('a view through solid wall cannot consume the sighting', () => {
+  const s = session('ud_window');
+  s.camera.position.x -= 1.6;
+  s.look();
+  s.tick(2);
+  s.away();
+  s.tick(2);
+  assert.ok(s.actors.has('priya'));
+  assert.deepEqual(s.cues, []);
+  s.scene.dispose();
+});
+
+test('an active examination defers the exchange and the hall stays quiet afterwards', async () => {
   const s = session('ud_quarters_return');
   s.tick(0.1);
+  s.away();
   s.tick(4);
   assert.deepEqual([...s.actors], ['heins']);
   s.enter('U06');
@@ -187,50 +296,62 @@ test('an active examination defers the return encounter, which cannot rearm or e
   s.tick(0.1);
   await s.finishSpeech();
   const said = s.lines.length;
-  s.tick(0.1);
-  s.events.emit('enemy:attack', { id: 'ud_arm', target: 'player', kind: 'swipe', amount: 35 });
-  s.tick(0.1);
-  assert.equal(s.scene.stage(), 'release');
-  assert.deepEqual(s.actions, ['spawn', 'hunt', 'exit', 'remove']);
+  s.tick(1.5);
+  assert.equal(s.scene.stage(), 'key');
+  assert.deepEqual(s.actions, []);
   assert.equal(s.lines.length, said);
   s.scene.dispose();
   assert.equal(s.actors.size, 0);
 });
 
-test('a single hall pursuer breaks off at the lounge and resumes only after Jay leaves', () => {
+test('walking the residential hall and crossing the lounge threshold cannot start a hunt', () => {
   const s = session('ud_quarters');
   s.enter('U06');
   s.tick(0.1);
-  s.body.set(36, 4, 2); // Former doorway, now the open court.
-  s.tick(0.1);
-  s.body.set(36, 7.2, 13);
-  s.tick(0.1);
-  assert.deepEqual(s.actions, ['spawn', 'hunt']);
-  s.body.set(36, 4, 13);
-  s.tick(0.1);
-  assert.deepEqual(s.actions, ['spawn', 'hunt', 'exit']);
+  for (const x of [52, 48, 39, 36, 40, 53]) {
+    s.body.set(x, 4, 0);
+    s.tick(0.1);
+  }
   s.enter('U19');
-  s.tick(0.1);
   s.tick(1);
-  assert.deepEqual(s.actions, ['spawn', 'hunt', 'exit']);
   s.enter('U06');
-  s.body.set(36, 4, 10);
-  s.tick(0.1);
-  assert.deepEqual(s.actions, ['spawn', 'hunt', 'exit', 'cancel', 'hunt']);
+  s.tick(1);
+  assert.ok(!s.actions.includes('hunt'));
   s.scene.dispose();
 });
 
-test('the gallery above the lounge cannot end the ambush, the lower threshold can', async () => {
-  const s = backFromWindow();
+test('Katie rejoins a search after suggesting the stairs', () => {
+  const s = session('ud_quarters');
+  s.enter('U06');
+  s.tick(0.1);
+  s.body.set(47, 4, 0);
+  s.placeKatie(new THREE.Vector3(48, 4, 0));
+  s.tick(1);
+  assert.equal(s.moves.length, 0);
+  s.body.x = 32;
+  s.tick(1);
+  assert.equal(s.game.flags.ud_plan, undefined);
+  assert.ok(s.moves.at(-1)!.distanceTo(s.body) < 5);
   s.placeKatie(s.body.clone());
-  s.tick(0.1);
-  await s.finishSpeech();
-  s.body.set(36, 7.2, 13);
-  s.tick(0.1);
-  assert.equal(s.scene.stage(), 'attack');
-  s.body.set(36, 4, 13);
-  s.tick(0.1);
-  assert.equal(s.scene.stage(), 'release');
+  s.tick(1);
+  assert.ok(s.game.flags.ud_plan);
+  const post = s.moves.at(-1)!;
+  s.enter('U07');
+  s.tick(1);
+  assert.ok(!s.moves.at(-1)!.equals(post));
+  s.scene.dispose();
+});
+
+test('a single tap unlocks the passage only after the key and sighting, regardless of Katie’s position', () => {
+  const s = backFromWindow();
+  const press = () => s.interactions.update(0.1, { x: 20, y: 5.6, z: 0 }, { x: 0, y: 0, z: -1 }, true, false, true);
+  s.placeKatie(new THREE.Vector3(50, 4, 0));
+  assert.equal(press()?.id, 'ud_passage_key');
+  assert.equal(s.game.flags.ud_open, undefined);
+  s.game.flags.ud_key = true;
+  assert.equal(press()?.id, 'ud_passage_key');
+  assert.ok(s.game.flags.ud_open);
+  assert.equal(press(), null);
   s.scene.dispose();
 });
 
@@ -270,13 +391,13 @@ test('the window cuts off a keepsake exchange that Jay sprints away from', () =>
     s.enter('U10');
     s.body.set(32.5, 2, 9.25);
     s.tick(0.1);
-    assert.equal(s.control.state.move, 'locked');
+    assert.equal(s.control.state.move, 'free');
     for (const id of remarks) assert.ok(s.stopped.includes(id), id);
     s.scene.dispose();
   }
 });
 
-test('the ambush waits for one exchange started in earshot, while Jay stays free to move', async () => {
+test('one exchange starts in earshot, while Jay stays free to move', async () => {
   const s = backFromWindow();
   s.placeKatie(new THREE.Vector3(21.28, 4, -0.98));
   s.tick(0.1);
@@ -295,8 +416,10 @@ test('the ambush waits for one exchange started in earshot, while Jay stays free
   assert.ok(said.some((id) => s.voices.get(id)!() === katie), 'Katie speaks from where she is');
   await s.finishSpeech();
   s.tick(0.1);
-  assert.deepEqual(s.actions, ['spawn', 'hunt']);
+  assert.deepEqual(s.actions, []);
   assert.deepEqual(s.lines, said);
+  s.tick(1.5);
+  assert.deepEqual(s.actions, []);
   s.scene.dispose();
 });
 
@@ -318,7 +441,8 @@ test('a restart or disposal mid-exchange drops it, and only a finished one is ne
   s.tick(0.1);
   s.tick(0.1);
   assert.equal(s.lines.length, said * 2);
-  assert.deepEqual(s.actions, ['spawn', 'hunt']);
+  s.tick(1.5);
+  assert.deepEqual(s.actions, []);
   s.scene.dispose();
 
   const gone = backFromWindow();

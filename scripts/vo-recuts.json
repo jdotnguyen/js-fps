@@ -9,37 +9,26 @@
     "ud_steel": [{"wav": "ep04/retake_chief_02.wav", "from": 9.55, "to": 11.74}],
     "ud_trace": [{"wav": "ep04/retake_chief_02.wav", "from": 16.88, "to": 20.9}],
     "ud_quiet": [{"wav": "ep04/retake_chief_02.wav", "from": 26.08, "to": 28.22}],
-    "ud_stairs": [{"wav": "ep04/retake_chief_02.wav", "from": 33.04, "to": 35.75}],
-    "ud_book": [{"wav": "ep04/retake_chief_02.wav", "from": 41, "to": 43.26}],
-    "ud_ship": [{"wav": "ep04/retake_chief_02.wav", "from": 48.16, "to": 50.66}],
     "ud_braces": [{"wav": "ep04/retake_chief_02.wav", "from": 55.42, "to": 58.11}],
     "ud_lead": [{"wav": "ep04/retake_chief_02.wav", "from": 62.54, "to": 64.59}],
-    "ud_muster": [{"wav": "ep04/retake_chief_02.wav", "from": 69.38, "to": 72.69}],
-    "ud_return_jay": [{"wav": "ep04/retake_player_01.wav", "from": 0.13, "to": 2.18}],
-    "ud_rail_jay": [{"wav": "ep04/retake_player_01.wav", "from": 3.25, "to": 4.89}],
-    "ud_rail_window": [{"wav": "ep04/retake_player_01.wav", "from": 5.6, "to": 9.18}],
-    "ud_lift_request": [{"wav": "ep04/retake_player_01.wav", "from": 9.88, "to": 13.76}],
+    "ud_rail_jay": [{"wav": "ud-overhaul/lift.wav", "from": 18.72, "to": 19.9}, {"wav": "ud-overhaul/lift.wav", "from": 20.96, "to": 22.87, "gap": 0.09}],
+    "ud_lift_request": [{"wav": "ud-overhaul/lift.wav", "from": 50.7, "to": 59.37}],
     "ud_up": [{"wav": "ep04/retake_player_01.wav", "from": 14.36, "to": 16.13}],
     "ud_empty": [{"wav": "ep04/retake_player_01.wav", "from": 16.91, "to": 20.59}],
-    "ud_jay": [{"wav": "ep04/retake_player_01.wav", "from": 21.41, "to": 22.98}],
-    "ud_reply": [{"wav": "ep04/retake_player_01.wav", "from": 23.92, "to": 25.82}],
+    "ud_reply": [{"wav": "ud-overhaul/rail.wav", "from": 0, "to": 1.78}],
     "ud_lift_fault": [{"wav": "ep04/retake_engineer_01.wav", "from": 0.11, "to": 3.82}],
     "ud_lift_tool": [{"wav": "ep04/retake_engineer_01.wav", "from": 3.95, "to": 8.21}],
     "ud_lift_clear": [{"wav": "ep04/retake_engineer_01.wav", "from": 8.35, "to": 10.72}],
     "ud_lift_hold": [{"wav": "ep04/retake_medic_01.wav", "from": 0.06, "to": 2.34}],
-    "ud_lift_two": [{"wav": "ep04/retake_medic_01.wav", "from": 5.42, "to": 7.46}],
+    "ud_lift_two": [{"wav": "ud-overhaul/retake_medic_03.wav", "from": 5.85, "to": 7}, {"wav": "ud-overhaul/retake_medic_03.wav", "from": 12.65, "to": 13.67, "gap": 0.12}],
     "ud_hunt_relay": [{"wav": "ep04/retake_medic_01.wav", "from": 10.09, "to": 14.59}],
     "ud_hunt_guide": [{"wav": "ep04/retake_medic_01.wav", "from": 17.58, "to": 20.4}],
     "ud_hunt_last": [{"wav": "ep04/medic_final.wav", "from": 0.15, "to": 4.23}],
     "ud_hunt_finish": [{"wav": "ep04/medic_final.wav", "from": 5.63, "to": 8.76}],
     "ud_hunt_desk": [{"wav": "ep04/medic_final.wav", "from": 10.54, "to": 16.58}],
-    "ud_return_katie": [{"wav": "ep04/retake_chief_01.wav", "from": 0.14, "to": 3.04}],
-    "ud_return_rail": [{"wav": "ep04/retake_chief_01.wav", "from": 3.45, "to": 6.26}],
-    "ud_rail_where": [{"wav": "ep04/retake_chief_01.wav", "from": 6.73, "to": 7.48}],
-    "ud_rail_katie": [{"wav": "ep04/retake_chief_01.wav", "from": 7.67, "to": 8.34}, {"wav": "ep04/retake_chief_01.wav", "from": 8.77, "to": 10.9, "gap": 0.2}],
-    "ud_lift_both": [{"wav": "ep04/retake_chief_01.wav", "from": 11.39, "to": 12.68}],
-    "ud_lift_signal": [{"wav": "ep04/retake_chief_01.wav", "from": 13.28, "to": 13.69}, {"wav": "ep04/retake_chief_01.wav", "from": 14.46, "to": 15.49, "gap": 0.17}],
-    "ud_access": [{"wav": "ep04/retake_chief_01.wav", "from": 16.24, "to": 20.67}],
+    "ud_return_rail": [{"wav": "ud-overhaul/retake_chief_06.wav", "from": 0.1, "to": 1.12}],
+    "ud_rail_where": [{"wav": "ud-overhaul/retake_chief_06.wav", "from": 6.87, "to": 7.69}],
+    "ud_access": [{"wav": "ud-overhaul/retake_chief_01.wav", "from": 0.17, "to": 1.38}, {"wav": "ud-overhaul/retake_chief_01.wav", "from": 1.62, "to": 2.56, "gap": 0.12}, {"wav": "ud-overhaul/retake_chief_01.wav", "from": 3.18, "to": 5.32, "gap": 0.12}],
     "ud_watch": [{"wav": "ep04/retake_chief_01.wav", "from": 21.83, "to": 22.33}, {"wav": "ep04/retake_chief_01.wav", "from": 23.28, "to": 24.81, "gap": 0.14}],
     "ud_watch_clear": [{"wav": "ep04/retake_chief_01.wav", "from": 26.34, "to": 26.82}, {"wav": "ep04/retake_chief_01.wav", "from": 27.94, "to": 29.63, "gap": 0.13}],
     "ud_danny": [{"wav": "ep04/retake_chief_01.wav", "from": 31.34, "to": 31.78}, {"wav": "ep04/retake_chief_01.wav", "from": 33.41, "to": 33.95, "gap": 0.17}, {"wav": "ep04/retake_chief_01.wav", "from": 34.51, "to": 37.13, "gap": 0.23}],
@@ -59,27 +48,21 @@
     "sec_okafor_10": [{ "clip": "sec_okafor_10", "from": 0, "to": 0.62 }],
     "sec_okafor_13a": [{ "clip": "sec_okafor_13", "from": 0, "to": 1.19 }],
     "sec_okafor_13b": [{ "clip": "sec_okafor_13", "from": 1.97, "to": 99 }],
-
     "drop_heins_01": [{ "wav": "older/vo_chief_01.wav", "from": 30.43, "to": 35.54 }],
     "drop_heins_02": [{ "wav": "older/vo_chief_01.wav", "from": 36.4, "to": 37.88 }],
     "drop_heins_03": [{ "wav": "older/vo_chief_01.wav", "from": 38.73, "to": 41.79 }],
-
     "brief_hale_03": [{ "wav": "older/vo_director_engineer.wav", "from": 6.32, "to": 10.91 }],
     "brief_hale_04": [{ "wav": "older/vo_director_engineer.wav", "from": 11.37, "to": 14.3 }],
     "admin_hale_02": [{ "wav": "older/vo_director_engineer.wav", "from": 20.57, "to": 25.57 }],
     "admin_hale_03": [{ "wav": "older/vo_director_engineer.wav", "from": 26.11, "to": 29.86 }],
     "admin_hale_04": [{ "wav": "older/vo_director_engineer.wav", "from": 30.37, "to": 31.86 }],
-
     "dive_sung_02": [{ "wav": "older/vo_crew_sung_crew_botanist.wav", "from": 13.9, "to": 20.21 }],
     "dive_sung_03": [{ "wav": "older/vo_crew_sung_crew_botanist.wav", "from": 21.75, "to": 23.53 }],
     "hydro_botanist_01": [{ "wav": "older/vo_crew_sung_crew_botanist.wav", "from": 24.29, "to": 28.64 }],
-
     "intro_sung_01": [{ "clip": "intro_sung_01", "from": 0, "to": 1.08 }],
-
     "intro_jay_05": [{ "clip": "intro_jay_05", "from": 0, "to": 4.31 }],
     "dive_jay_01": [{ "clip": "intro_jay_05", "from": 5.93, "to": 6.45, "gainDb": -3 }],
     "admin_jay_01": [{ "clip": "dive_jay_01", "from": 0, "to": 99 }],
-
     "r13d_giles_02": [{ "clip": "r13d_giles_02", "from": 0, "to": 7.07 }],
     "r15a_giles_01": [
       { "clip": "r13d_giles_02", "from": 7.28, "to": 10.78 },
@@ -94,9 +77,7 @@
       { "clip": "r15a_giles_03", "from": 1.4, "to": 99, "gainDb": 4 },
       { "clip": "r15a_giles_04", "from": 0, "to": 99, "gap": 0.3 }
     ],
-
     "sec_giles_06": [{ "clip": "sec_giles_06", "from": 3.6, "to": 99 }],
-
     "sub_descent_josh_02": [
       { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 0.24, "to": 0.77 },
       { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 1.36, "to": 2.6, "gap": 0.3 },
@@ -116,7 +97,6 @@
       { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 26.62, "to": 26.97 },
       { "wav": "older/retake_josh_01.2026-12-03T03-13-08-561Z.wav", "from": 27.98, "to": 28.7, "gap": 0.45 }
     ],
-
     "wing_hale_thanks": [
       { "wav": "ep02-josh-arrival/director.wav", "from": 4.56, "to": 4.95 },
       { "wav": "ep02-josh-arrival/director.wav", "from": 5.53, "to": 6.66, "gap": 0.3 },
@@ -137,7 +117,6 @@
       { "wav": "ep02-josh-arrival/director.wav", "from": 20.91, "to": 21.66, "gap": 0.25 },
       { "wav": "ep02-josh-arrival/director.wav", "from": 22.46, "to": 23.1, "gap": 0.15 }
     ],
-
     "wing_josh_lab_b": [{ "wav": "ep02-vault-checkpoint/josh.wav", "from": 0, "to": 3.25 }],
     "wing_kerrigan_orders": [{ "wav": "ep02-vault-checkpoint/kerrigan_orders.wav", "from": 0, "to": 4.3 }],
     "wing_josh_one_sample": [
@@ -186,14 +165,12 @@
       { "wav": "ep03-stairwell-overhaul/pa_breach.wav", "from": 0.21, "to": 1.41 },
       { "wav": "ep03-stairwell-overhaul/pa_breach.wav", "from": 1.79, "to": 3.57, "gap": 0.25 }
     ],
-
     "stairwell_pa_01": [
       { "wav": "ep03-main-stairwell/pa.wav", "from": 0.26, "to": 1.03 },
       { "wav": "ep03-main-stairwell/pa.wav", "from": 1.96, "to": 4.78, "gap": 0.4 },
       { "wav": "ep03-main-stairwell/pa.wav", "from": 5.12, "to": 6.03, "gap": 0.25 },
       { "wav": "ep03-main-stairwell/pa.wav", "from": 6.99, "to": 9.34, "gap": 0.4 }
     ],
-
     "secroom_heins_05": [
       { "wav": "ep02-heins-security-dec13/secroom_heins_05.wav", "from": 0.22, "to": 7.64 },
       { "wav": "ep02-heins-security-dec13/secroom_heins_05.wav", "from": 9.4, "to": 10.22, "gap": 0.43, "gainDb": 2.5 },
@@ -280,6 +257,23 @@
     "door_mina_01": [
       { "wav": "ep03-left-outside/mina_03.wav", "from": 8.47, "to": 10.4 },
       { "wav": "ep03-left-outside/mina_03.wav", "from": 10.93, "to": 12.5, "gap": 0.4 }
-    ]
+    ],
+    "ud_check": [{"wav": "older/retake_chief_01.2026-12-14T04-09-23-601Z.wav", "from": 4.39, "to": 5.48}, {"wav": "older/retake_chief_01.2026-12-14T04-09-23-601Z.wav", "from": 6.1, "to": 7}, {"wav": "older/retake_chief_01.2026-12-14T04-09-23-601Z.wav", "from": 8.18, "to": 9.36}],
+    "ud_roll": [{"wav": "ud-overhaul/retake_chief_01.wav", "from": 5.57, "to": 6.52}, {"wav": "ud-overhaul/retake_chief_01.wav", "from": 7.1, "to": 7.96, "gap": 0.12}, {"wav": "ud-overhaul/retake_chief_01.wav", "from": 9.2, "to": 10.45, "gap": 0.12}],
+    "ud_freeze": [{"wav": "ud-overhaul/retake_chief_01.wav", "from": 10.79, "to": 11.62}, {"wav": "ud-overhaul/retake_chief_01.wav", "from": 12.53, "to": 13.21, "gap": 0.12}, {"wav": "ud-overhaul/retake_chief_01.wav", "from": 14.47, "to": 15.62, "gap": 0.12}],
+    "ud_try": [{"wav": "ud-overhaul/retake_chief_01.wav", "from": 16, "to": 16.84}, {"wav": "ud-overhaul/retake_chief_01.wav", "from": 17.44, "to": 19.45, "gap": 0.12}],
+    "ud_saw_katie": [{"wav": "ud-overhaul/retake_chief_04.wav.rejected", "from": 0.25, "to": 1.03}, {"wav": "ud-overhaul/retake_chief_04.wav.rejected", "from": 3.3, "to": 4.2, "gap": 0.12}],
+    "ud_saw_where": [{"wav": "ud-overhaul/retake_chief_04.wav.rejected", "from": 9.45, "to": 10.16}],
+    "ud_saw_dead": [{"wav": "ud-overhaul/retake_chief_04.wav.rejected", "from": 23.41, "to": 24.19}, {"wav": "ud-overhaul/retake_chief_04.wav.rejected", "from": 26.98, "to": 28.73, "gap": 0.12}],
+    "ud_saw_sure": [{"wav": "ud-overhaul/retake_chief_04.wav.rejected", "from": 45.54, "to": 47.15}],
+    "ud_anything": [{"wav": "older/retake_player_01.2026-12-19T21-01-22-883Z.wav", "from": 0, "to": 1.07}],
+    "ud_ship_time": [{"wav": "older/retake_player_01.2026-12-19T21-01-22-883Z.wav", "from": 1.2, "to": 3.34}],
+    "ud_ship_sleep": [{"wav": "older/retake_player_01.2026-12-19T21-01-22-883Z.wav", "from": 3.56, "to": 4.82}],
+    "ud_rail_late": [{"wav": "ud-overhaul/rail.wav", "from": 8, "to": 8.5}, {"wav": "ud-overhaul/rail.wav", "from": 9.55, "to": 10.98, "gap": 0.09}],
+    "ud_overload": [{"wav": "ud-overhaul/rail.wav", "from": 47.36, "to": 48.76}, {"wav": "ud-overhaul/rail.wav", "from": 49.04, "to": 51.63, "gap": 0.09}, {"wav": "ud-overhaul/rail.wav", "from": 51.8, "to": 53.55, "gap": 0.09}, {"wav": "ud-overhaul/rail.wav", "from": 53.97, "to": 56.48, "gap": 0.09}],
+    "ud_saw_priya": [{"wav": "ud-overhaul/saw.wav", "from": 0.18, "to": 1.99}],
+    "ud_saw_booth": [{"wav": "ud-overhaul/saw.wav", "from": 2.55, "to": 5.34}],
+    "ud_lift_what": [{"wav": "ud-overhaul/lift.wav", "from": 1.19, "to": 2.02}],
+    "ud_lift_doc": [{"wav": "ud-overhaul/lift.wav", "from": 2.2, "to": 3.24}, {"wav": "ud-overhaul/lift.wav", "from": 4.01, "to": 8.04, "gap": 0.09}]
   }
 }

@@ -8,6 +8,7 @@ import type { Materials } from '../../render/materials.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import { lathe, slab } from './shapes.ts';
 import { PieceBuilder, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
+import { canvasTexture } from './upperIndustryShared.ts';
 import { drapedBlanket, pillowGeometry, residentialFinish, rivets, roundOpening, snapshot } from './upperResidentialParts.ts';
 
 const PI = Math.PI;
@@ -25,22 +26,87 @@ function colour(name: string, color: number, roughness = 0.55, metalness = 0) {
   return mat;
 }
 
+// Keep the runner's knots, borders and medallions on one surface. From the
+// gallery the small repeats resolve into bands instead of overlapping planes.
+function runner() {
+  const w = 768, h = 1984;
+  const map = canvasTexture(w, h, c => {
+    const wine = '#9f422b', pine = '#27413d', wool = '#e7bd7c', rust = '#c86b3d';
+    function rosette(x: number, y: number, r: number, dark: string, light: string) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(PI / 4);
+      for (const [i, dye] of [dark, light, dark, rust, wool, pine].entries()) {
+        const a = r * [0.7, 0.64, 0.6, 0.48, 0.35, 0.18][i]!;
+        c.fillStyle = dye;
+        c.fillRect(-a, -a, 2 * a, 2 * a);
+        if (i === 2 || i === 3) c.rotate(PI / 4);
+      }
+      c.restore();
+    }
+    for (const [layer, dye] of [wine, wool, pine, rust, wool, wine, pine, wool, wine].entries()) {
+      const d = [0, 8, 13, 70, 75, 81, 86, 91, 94][layer]!;
+      c.fillStyle = dye;
+      c.fillRect(d, d, w - d * 2, h - d * 2);
+    }
+    for (const x of [42, w - 42]) for (let y = 42; y < h - 30; y += 50) rosette(x, y, 25, wool, pine);
+    for (const y of [42, h - 42]) for (let x = 96; x < w - 60; x += 48) rosette(x, y, 23, wool, pine);
+    for (let j = -7; j <= 7; j++) {
+      const y = h / 2 + j * 116;
+      for (const x of [156, w - 156]) rosette(x, y, j % 2 ? 42 : 26, pine, wool);
+      if (j % 2) {
+        for (const dx of [-116, 116]) rosette(w / 2 + dx, y, 59, wool, pine);
+      } else {
+        rosette(w / 2, y, 132, wool, pine);
+        for (const dx of [-170, 170]) rosette(w / 2 + dx, y, 34, pine, wool);
+      }
+    }
+    for (let y = 0; y < h; y += 2) {
+      c.fillStyle = y % 6 ? '#210d0c24' : '#ffdeb438';
+      c.fillRect(0, y, w, 1);
+    }
+    c.fillStyle = '#36101720';
+    for (let x = 0; x < w; x += 3) c.fillRect(x, 0, 1, h);
+  }, [149, 65, 44]);
+  return new THREE.MeshStandardMaterial({ name: 'ud-court-kilim', map, roughness: 0.98 });
+}
+
 function finish(m: Materials) {
   const red = colour('throw', 0xb93222, 0.94);
   red.normalMap = m.carpet.normalMap;
   red.side = THREE.DoubleSide;
   // The diffuser fills half the upper-gallery view. Keep its linear output below bloom even
   // directly above a fallback point light. The two pools still light the court independently.
-  const opal = new THREE.MeshBasicMaterial({ name: 'ud-court-opal', color: 0xffdfac });
-  opal.color.multiplyScalar(0.65);
+  const diffuser = canvasTexture(256, 256, c => {
+    const falloff = c.createRadialGradient(128, 128, 40, 128, 128, 175);
+    falloff.addColorStop(0, '#fff5d5');
+    falloff.addColorStop(1, '#cf9c6c');
+    c.fillStyle = falloff;
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = '#81562455';
+    for (let i = 0; i < 256; i += 8) {
+      c.fillRect(i, 0, 1, 256);
+      c.fillRect(0, i, 256, 1);
+    }
+  }, [255, 223, 172]);
+  const opal = new THREE.MeshBasicMaterial({ name: 'ud-court-opal', map: diffuser });
+  opal.color.multiplyScalar(0.83);
+  function vinyl(color: number, roughness: number) {
+    const mat = colour('waxed-vinyl', color, roughness);
+    mat.normalMap = m.vinylPanel.normalMap;
+    mat.normalScale.setScalar(0.22);
+    mat.roughnessMap = m.vinylPanel.roughnessMap;
+    return mat;
+  }
   const privacy = colour('reeded-glass', 0x614124, 0.21, 0.25);
   privacy.emissive.setHex(0xdf924d).multiplyScalar(0.36);
   return {
-    ...residentialFinish(m), opal, privacy, red,
-    green: colour('enamel', 0x24463f, 0.38, 0.18), lightGreen: colour('sage', 0x63786b, 0.29),
+    ...residentialFinish(m), opal, privacy, red, runner: runner(),
+    lightGreen: vinyl(0x63786b, 0.52), vinylLight: vinyl(0xb0a886, 0.4),
+    green: colour('enamel', 0x24463f, 0.38, 0.18),
     honey: colour('seat', 0xc17d38, 0.43),
     leaf: colour('leaf', 0x406539, 0.34), rail: colour('teak', 0x9d5627, 0.27),
-    spice: colour('spice', 0x903b27, 0.89), sand: colour('sand', 0xca9152, 0.9),
+    spice: colour('spice', 0x903b27, 0.89),
   };
 }
 type Finish = ReturnType<typeof finish>;
@@ -170,6 +236,11 @@ function canopy(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
     box(f.cream, 0, 6.81, s * 5.835, 8.12, 0.18, 0.15, 0.05);
     for (const x of [4.52, 4.75]) rod(f.creamWorn, V(s * x, 6.83, -7.6), V(s * x, 6.83, 7.6), 0.068);
     for (let i = -7; i <= 7; i += 2) box(f.brass, s * 4.635, 6.85, i, 0.42, 0.21, 0.042);
+    for (const z of [-3, 0, 3]) {
+      box(f.creamWorn, s * 4.04, 6.904, z, 0.61, 0.26, 1.06, 0.035);
+      box(f.plastic, s * 4.26, 6.737, z, 0.22, 0.13, 0.91);
+      for (let j = -5; j <= 5; j++) box(f.brass, s * 4.26, 6.666, z + j * 0.081, 0.228, 0.03, 0.016);
+    }
     pb.light([0, 6.7, s * 2.65], 'ceiling', 0, undefined, {
       embedded: true, aim: [0, -1, 0], cone: 76, fill: { share: 0.83, ahead: 0.65 },
     });
@@ -228,6 +299,13 @@ function seating(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     const run = kit(pb, at(x, 0, z, 0, yaw));
     run.box(f.walnut, 0, -0.265, -0.35, width, 0.35, 0.62, 0.018);
     run.box(f.cream, 0, 0.038, -0.057, width, 0.79, 0.1, 0.014);
+    run.box(f.brass, 0, 0.066, -0.006, width, 0.026, 0.014);
+    const studs = Math.ceil(width / 0.25);
+    const head = new THREE.SphereGeometry(0.012, 6, 3);
+    for (let i = 0; i < studs; i++) {
+      const sx = width * ((i + 0.5) / studs - 0.5);
+      for (const sy of [0.13, 0.35]) run.put(head, f.brass, sx, sy, -0.004);
+    }
     run.box(f.rail, 0, 0.443, -0.082, width + 0.012, 0.062, 0.165, 0.024);
     if (!corner) run.box(f.honey, 0, -0.045, -0.42, width, 0.166, 0.574, 0.055);
     const n = Math.ceil(width / 0.196);
@@ -258,6 +336,8 @@ function seating(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     put(new THREE.TorusGeometry(0.545, 0.007, 6, 40).rotateX(PI / 2), f.brass, 0, 0.054, z);
     pb.solid(-0.52, PIT, z - 0.52, 0.52, 0.075, z + 0.52, 'rubber');
     pb.add(pillowGeometry(0.49, 0.18, 0.49, rng), s > 0 ? f.mustard : f.sheet, at(-0.82, 0.215, s * 3.56, -s * 1.05, 0.1));
+    pb.add(pillowGeometry(0.44, 0.21, 0.44, rng), s > 0 ? f.sheet : f.quilt,
+      at(s > 0 ? -0.43 : 1.15, 0.21, s * 3.49, -s * 0.85, s * 0.26, 0.18));
   }
   chess(pb, f, at(-0.05, 0.077, -1.72, 0, 0.21));
   put(lathe([[0, 0], [0.082, 0], [0.08, 0.13], [0.042, 0.18], [0.047, 0.21]], 16), f.ceramic, 0.16, 0.077, 1.72);
@@ -272,19 +352,8 @@ function seating(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
     book.box(f.paper, 0, 0, 0, 0.242, 0.022, 0.172);
   }
   pb.add(drapedBlanket(0.78, 0.405, 0.32, rng), f.red, at(-1.68, 0.03, -1.48, 0, -PI / 2));
-  // Woven runner. Bands and repeating diamond motifs share the room's flat material buckets.
   box(f.spice, 0, PIT + 0.006, 0, 2.45, 0.012, 6.32);
-  for (const s of [-1, 1]) {
-    for (const [inset, w, mat] of [[0.02, 0.025, f.sand], [0.12, 0.12, f.green], [0.219, 0.02, f.sand]] as const) {
-      box(mat, s * (1.225 - inset), PIT + 0.014, 0, w, 0.002, 6.32 - inset * 2);
-      box(mat, 0, PIT + 0.014, s * (3.16 - inset), 2.45 - inset * 2 + w, 0.002, w);
-    }
-    for (let i = -16; i <= 16; i++) put(slab(0.068, 0.002, 0.068), f.sand, 1.105 * s, PIT + 0.017, 0.18 * i, PI / 4);
-  }
-  for (let i = -3; i <= 3; i++) for (let j = 0; j < 4; j++) {
-    const w = 0.51 - j * 0.12;
-    put(slab(w, 0.002, w), [f.sand, f.green, f.rail, f.spice][j]!, 0, PIT + 0.015 + j * 0.003, 0.78 * i, PI / 4);
-  }
+  put(new THREE.PlaneGeometry(2.45, 6.32, 4, 10).rotateX(-PI / 2), f.runner, 0, PIT + 0.016, 0);
   return pb.build();
 }
 
@@ -352,7 +421,97 @@ function upperWalls(pb: PieceBuilder, f: Finish) {
       box(f.creamWorn, s * 5.57, 5.52, z, 0.15, 3.04, 0.16, 0.025);
       box(f.creamWorn, s * 5.18, 6.85, z, 0.9, 0.21, 0.16, 0.024);
     }
+    // Finned radiators occupy the slim space between transoms. The return
+    // pipes run above the skirting, within the depth of a door handle.
+    const end = kit(pb, at(0, GAL, s * 7.58, 0, yaw));
+    for (const x of [-1.8, 1.8]) {
+      for (const y of [0.23, 0.84]) end.rod(f.brass, V(x - 0.55, y, -0.11), V(x + 0.55, y, -0.11), 0.027);
+      end.rod(f.brass, V(x - 0.54, 0, -0.11), V(x - 0.54, 0.84, -0.11), 0.018);
+      for (let j = -5; j <= 5; j++) end.box(f.green, x + j * 0.083, 0.535, -0.11, 0.056, 0.699, 0.149, 0.024);
+    }
+    // A painted cork ring, with the rope held off the rim at the lashings.
+    const ring = kit(pb, at(s * 1.82, GAL + 1.71, s * 7.4, 0, yaw));
+    ring.put(new THREE.TorusGeometry(0.333, 0.082, 10, 36), f.pin, 0, 0, 0);
+    ring.put(new THREE.TorusGeometry(0.458, 0.012, 5, 36), f.counter, 0, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = PI / 4 + i * PI / 2;
+      ring.put(new THREE.TorusGeometry(0.333, 0.088, 10, 5, 0.44).rotateZ(a - 0.22), f.sheet, 0, 0, 0);
+      ring.rod(f.counter, V(0.404 * Math.cos(a), 0.404 * Math.sin(a), 0), V(0.458 * Math.cos(a), 0.458 * Math.sin(a), 0), 0.02);
+    }
+    ring.box(f.brass, 0, 0.31, 0.09, 0.053, 0.038, 0.19);
   }
+}
+
+function libraryLamp(pb: PieceBuilder, f: Finish) {
+  const { box, put } = kit(pb);
+  const x = -2.18, z = 4.67;
+  put(lathe([[0, 0], [0.118, 0], [0.118, 0.021], [0.062, 0.048], [0.094, 0.128],
+    [0.076, 0.198], [0.024, 0.241], [0.024, 0.392]], 20), f.brass, x, 1.423, z);
+  put(new THREE.CylinderGeometry(0.122, 0.187, 0.236, 24), f.amberGlow, x, 1.852, z);
+  for (const [r, y] of [[0.122, 1.97], [0.187, 1.734]] as const)
+    put(new THREE.TorusGeometry(r, 0.009, 5, 24).rotateX(PI / 2), f.brass, x, y, z);
+  pb.light([x + 0.21, 1.795, z], 'wall', 0, undefined, {
+    embedded: true, aim: [0.23, -0.72, -0.65], cone: 80, fill: { share: 0.49, ahead: 0.12 },
+    optics: { decay: 1.35, penumbra: 0.84 },
+  });
+  box(f.walnut, -2.24, 1.695, 3.92, 0.082, 0.544, 0.731, 0.024);
+  const print = new PieceBuilder();
+  snapshot(print, f, 0, 0, 0, 0.637, 0.454, 0, 1);
+  print.object.applyMatrix4(at(-2.195, 1.695, 3.92, 0, -PI / 2));
+  pb.object.add(print.object);
+}
+
+/** The two low corridors off the court. Door faces take the court's reeded
+ * transoms but leave the latch, sliding leaves and room plates exposed. */
+function hallway(_p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
+  const pb = new PieceBuilder();
+  const f = palette(m);
+  for (const [x, side] of [[-8, -1], [0, -1], [8, -1], [8, 1]] as const) {
+    const { box } = kit(pb, at(x, 0, side * 1.75, 0, side < 0 ? PI : 0));
+    box(f.walnut, 0, 2.92, -0.034, 3.94, 0.432, 0.076);
+    box(f.privacy, 0, 2.917, -0.076, 3.71, 0.288, 0.02);
+    for (let j = -10; j <= 10; j++) {
+      box(f.green, j * 0.175, 2.917, -0.094, j % 3 ? 0.016 : 0.04, 0.31, 0.022);
+    }
+    for (const y of [2.736, 3.096]) box(f.brass, 0, y, -0.086, 3.94, 0.019, 0.027);
+    for (const s of [-1, 1]) {
+      box(f.green, s * 1.642, 0.5, -0.026, 0.7, 1, 0.061);
+      box(f.rail, s * 1.642, 1, -0.044, 0.71, 0.071, 0.084);
+      box(f.brass, s * 1.642, 0.101, -0.06, 0.71, 0.037, 0.022);
+      box(f.wood, s * 1.94, 1.36, -0.051, 0.107, 2.72, 0.095);
+      box(f.brass, s * 1.94, 1.36, -0.103, 0.021, 2.72, 0.014);
+    }
+  }
+  // Unbroken wall bays between doors, including the bench by Security.
+  for (const [x, side] of [[-16, -1], [-12, -1], [-4, -1], [4, -1], [12, -1], [12, 1]] as const) {
+    const { box } = kit(pb, at(x, 0, side * 1.75, 0, side < 0 ? PI : 0));
+    box(f.green, 0, 0.505, -0.033, 3.98, 0.992, 0.071);
+    box(f.rail, 0, 1, -0.068, 3.98, 0.075, 0.08);
+    box(f.brass, 0, 0.104, -0.074, 3.98, 0.031, 0.024);
+    for (let i = -3; i <= 3; i++) box(f.walnut, i * 0.5, 0.55, -0.071, 0.028, 0.82, 0.026);
+    box(f.wood, 0, 2.405, -0.057, 3.985, 0.123, 0.118);
+    for (const dx of [-1.91, 1.91]) lamp(pb, f, at(x + dx, 2.067, side * 1.673, 0, side < 0 ? PI : 0));
+  }
+
+  // Sorting rack over the waiting bench. Envelopes sit behind the brass lips.
+  const { box } = kit(pb, at(12, 0, 1.653));
+  box(f.walnut, 0, 1.717, 0, 1.85, 1.08, 0.152);
+  box(f.green, 0, 1.717, -0.08, 1.765, 1.006, 0.02);
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 0.35;
+    box(f.wood, x + 0.174, 1.717, -0.122, 0.022, 1, 0.088);
+    for (let j = 0; j < 4; j++) {
+      const y = 1.226 + j * 0.248;
+      box(f.wood, x, y, -0.127, 0.35, 0.035, 0.111);
+      box(f.brass, x, y + 0.045, -0.176, 0.308, 0.066, 0.016);
+      box(f.paper, x, y + 0.045, -0.186, 0.118, 0.032, 0.006);
+      if ((i * i + 3 * j + i) % 5 < 2) {
+        pb.add(slab(0.272, 0.144, 0.01), j % 2 ? f.paper : f.noteYellow,
+          at(12 + x, y + 0.112, 1.52, 0.19, 0, i * 0.044));
+      }
+    }
+  }
+  return pb.build();
 }
 
 function gallery(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
@@ -415,6 +574,8 @@ function gallery(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
       const x = len * (k / n - 0.5);
       const width = k % 8 ? 0.023 : 0.044;
       beam.box(f.green, x, GUARD / 2, 0, width, GUARD, width);
+      if (!(k % 8)) beam.box(f.brass, x, GUARD - 0.16, 0, 0.055, 0.058, 0.055);
+      if (!(k % 2)) beam.put(new THREE.SphereGeometry(0.012, 6, 3), f.brass, x + 0.04, -0.059, -0.046);
     }
     const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), z0 = Math.min(a.z, b.z), z1 = Math.max(a.z, b.z);
     pb.solid(x0 - 0.046, 3.68, z0 - 0.046, x1 + 0.046, GAL + GUARD, z1 + 0.046);
@@ -464,13 +625,17 @@ function gallery(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
       books.box(f.wood, 0, 0.1 + 0.33 * row, -0.11, 3.72, 0.04, 0.31);
       for (let i = 0; i < 45; i++) {
         const h = rng.range(0.19, 0.305);
-        books.box([f.spice, f.green, f.cream, f.woodDark, f.ticking][rng.int(0, 4)]!, i * 0.081 - 1.78, 0.12 + 0.33 * row + h / 2, -0.145, 0.075, h, 0.19);
+        const x = i * 0.081 - 1.78;
+        const y = 0.12 + 0.33 * row;
+        books.box([f.spice, f.green, f.cream, f.woodDark, f.ticking][rng.int(0, 4)]!, x, y + h / 2, -0.145, 0.075, h, 0.19);
+        if ((row + i) % 3) books.box(i % 2 ? f.brass : f.paper, x, y + h - 0.058, -0.245, 0.056, i % 2 ? 0.011 : 0.042, 0.006);
       }
     }
   }
   for (const z of [-4, 0, 4]) for (const s of [-1, 1]) pb.nav(s * 4.44, GAL, z);
   for (const z of [-6.5, 6.5]) for (const x of [-4, -2, 0, 2, 4]) pb.nav(x, GAL, z);
   upperWalls(pb, f);
+  libraryLamp(pb, f);
   pb.add(drapedBlanket(0.58, 0.1, 0.55, rng), f.sheet, at(1.12, GAL + GUARD + 0.024, END + 0.058));
   // A trailing pothos and a brass clamp on the lounge side break up the long line of balusters.
   box(f.brass, -0.76, 5.17, END, 0.07, 0.048, 0.39);
@@ -519,6 +684,7 @@ function tree(_p: PieceParams, rng: Rng, m: Materials): PieceOutput {
 }
 
 export const UPPER_COURT_PIECES: PieceDef[] = [
+  { id: 'ud_court_hallway', family: 'prop', footprint: [0, 0], generate: hallway },
   { id: 'ud_court_tree', family: 'prop', footprint: [0, 0], generate: tree },
   { id: 'ud_court_gallery', family: 'prop', footprint: [0, 0], generate: gallery },
   { id: 'ud_court_seating', family: 'prop', footprint: [0, 0], generate: seating },

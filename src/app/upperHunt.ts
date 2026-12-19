@@ -1,452 +1,471 @@
+import { REGIONS, type Region, type SeverableRegion } from '../actors/skeleton.ts';
 import * as THREE from 'three';
-import type { P3 } from '../ai/nav.ts';
-import { PLANT_DOORS } from '../world/setpieces/priyaArmFight.ts';
+import { DEFAULT_MOTOR, resolveHorizontal } from '../actors/motor.ts';
+import { STEAM_RADIUS } from '../world/kit/upperSteam.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
 import { dropAccessCard } from '../world/setpieces/upper/huntCard.ts';
 import type { UpperSession } from './upperDeck.ts';
+import { plantCrew } from './upperPlant.ts';
+import { showUpperPower, wireUpperPower } from './upperPower.ts';
+import { powerState } from '../game/upperPower.ts';
+import { restoreDrive, wireUpperAnnex } from './upperAnnex.ts';
+import { restoreServices } from './upperServices.ts';
 
-type Phase = 'laundry' | 'entry' | 'ambush' | 'arm' | 'tear' | 'chest' | 'retreat' | 'pursuit'
-  | 'quiet' | 'eye' | 'turn' | 'rage' | 'card' | 'power' | 'done';
+type Phase = 'laundry' | 'card' | 'plant' | 'annex' | 'motor' | 'lock' | 'power' | 'done';
 const channel = 'ud_hunt';
 const service = 'D_U12_U13';
-const plantNorth = 'D_U13_U14_N';
+const washroom = 'D_U09_U13';
 const lock = 'D_U13_U15';
 const operations = 'D_U15_U16';
-const point = (x: number, z: number, y = 4) => new THREE.Vector3(x, y, z);
-const vec = ({ x, y, z }: P3) => new THREE.Vector3(x, y, z);
-/** The access reader beside the Operations Lock, where Priya swipes her stolen card. */
-const lockReader = point(53.6, -13.3, 5.1);
-const laundryPriya = point(26.2, -25, 5.55);
-const reader = point(72.75, -4, 5.1);
-/** The radio call from Arrival, in order. It opens with Priya taking the shortcut. */
-const callLines = ['shortcut', 'patch', 'mina_04', 'mina_05', 'mina_06', 'mina_07', 'mina_08', 'mina_09'];
-/** Okafor answers Priya's second call on reflex, Jay speaks, then Okafor again. */
-const laundryLines = ['hear', 'doc', 'know'];
-const lureGap = 12;
-/** Priya cuts across the route this long after her swipe, so the open lock reads first. */
-const cutAcross = 2.5;
-const atEye = point(63, -8.3, 4.54);
-const distance = (a: P3, b: P3) => Math.hypot(a.x - b.x, a.z - b.z);
-const armThreshold = 165;
-const chestThreshold = 210;
-// The variant scales each individual part, including the torso, to five times base health.
-const headBaseHp = 92;
+const callLines = ['patch', 'mina_04', 'mina_05', 'mina_06', 'mina_07', 'mina_08', 'mina_09'];
 
-/** The campaign owns this encounter. The standalone arm fight stays dormant during an upper:visit. */
+function restorePassage(o: UpperSession) {
+  const { level, game: { flags } } = o;
+  o.events.emit('upper:steam', { isolated: !!flags.ud_isolated });
+  level.setDoor('D_U06_U09', 'open');
+  level.setDoor('D_U06_U11', flags.ud_open ? 'open' : 'locked');
+  level.setDoor(washroom, flags.ud_shortcut ? 'open' : 'locked');
+  if (flags.ud_shortcut) level.setLight('ud_u09_service', 'steady', '#83efcf');
+  showUpperPower(o);
+}
+
+/** Manual saves can follow the swipe back into an earlier room. Restore the
+ * physical route without restarting any fights, speeches or objectives. */
+export function restorePoweredRoute(o: UpperSession) {
+  const { level, game: { flags } } = o;
+  flags.ud_card = flags.ud_motor = flags.ud_driven = true;
+  restorePassage(o);
+  restoreServices(o);
+  restoreDrive(o);
+  for (const door of [service, 'D_U13_U14_W', 'D_U13_U14_N', 'D_U13_U14_E', lock, operations]) {
+    level.setDoor(door, 'open');
+  }
+  level.setLight('ud_u12_far_lamp', 'steady');
+  level.setLight('ud_u13_east', 'steady', '#83efcf');
+  level.setLight('ud_ops_desk_lamp', 'steady', '#ffcd86');
+}
+
+/** The campaign owns the Laundry encounter. The standalone Plant prototype stays dormant. */
 export function wireUpperHunt(o: UpperSession, advance: () => void) {
   const { level, events, speech, player, interactions } = o;
   const flags = o.game.flags;
   const p = player.body;
-  const cleanup: (() => void)[] = [];
+  const crew = plantCrew(o);
+  const jets = level.source.rooms.find(room => room.id === 'U14')?.props
+    ?.filter(prop => prop.kit === 'ud_steam_trap').map(prop => new THREE.Vector3(...prop.pos)) ?? [];
   let phase: Phase = 'laundry';
-  let elapsed = 0;
   let total = 0;
-  let lastLure = -Infinity;
-  let damage = 0;
   let pending = 0;
   let actor: SetPieceEnemy | null = null;
   let card: ReturnType<typeof dropAccessCard> | null = null;
-  let unlock: (() => void) | null = null;
-  let entered = false;
-  let coffee = false;
-  let clouded = false;
-  let lastPulse = 0;
+  let greeted = false;
+  let form = flags.ud_form === 2 ? 2 : flags.ud_form === 1 ? 1 : 0;
+  let shotDamage = 0;
+  let headLost = false;
+  let changedAt = -Infinity;
+  let awaitingModel = false;
+  let hint = -Infinity;
+  const models = ['priya_arm', 'priya_chest', 'priya_head'] as const;
+  let charging = false;
+  let nextRush = 0;
+  let nextBurn = 0;
   let nextStep = Infinity;
-  let pausedUntil = 0;
-  let disposed = false;
-  let behindLaundry = false;
-  let heard = false;
   let calling = false;
-  let returnAt = 0;
+  let disposed = false;
+  let handedOff = false;
+  let restoring = true;
 
-  function clearLaundry() {
-    if (!behindLaundry) return;
-    behindLaundry = false;
-    void o.npcs.command('despawn', { npc: 'priya' });
-  }
-
-  function enter(next: Phase, objective?: string) {
+  function enter(next: Phase) {
     phase = next;
-    elapsed = 0;
-    if (objective) o.signal(objective);
+    if (!restoring && next !== 'done') o.signal(next);
   }
-  // A single story lane. Ending a phase never stops a take, even on a fast run.
-  function say(name: string, source?: THREE.Vector3) {
+  function say(line: string) {
     pending++;
-    const id = source ? name : 'ud_hunt_' + name;
-    void speech.say(id, { channel, ...(source ? { at: () => source } : {}) }).done.then(() => pending--);
+    const local = line.startsWith('armfight_');
+    void speech.say(local ? line : 'ud_hunt_' + line, {
+      channel,
+      ...(local ? { reflection: 0.72, at: () => actor ? new THREE.Vector3().copy(actor.head()) : null } : {}),
+    }).done.then(() => pending--);
   }
-  function lure(n: number, from: THREE.Vector3) {
-    if (pending || total - lastLure < lureGap || actor?.attacking()) return;
-    lastLure = total;
-    say('armfight_priya_0' + n, from);
-  }
-  function controls() {
-    // Nobody resets the north feed in the campaign. Priya opens the lock with her card.
-    events.emit('upper:power', { breaker: false, lift: !!flags.ud_lift_power });
-  }
-  function clearActor() {
-    if (actor?.alive) actor.remove();
-    actor = null;
-    damage = 0;
-    pausedUntil = 0;
-  }
-  function spawn(model: 'arm' | 'chest' | 'head', at: P3, id: string) {
-    const next = o.enemies.spawn('priyaArm', at, Math.atan2(at.x - p.x, at.z - p.z), {
-      look: 'priya', model: 'priya_' + model, id: 'ud_hunt_' + id,
-      ...(model === 'head' ? { hp: headBaseHp } : {}),
+  const annex = wireUpperAnnex(o, () => {
+    showUpperPower(o);
+    if (!flags.ud_motor) o.checkpoint('cp_ud_sump', 'Sump running · Lower crossing open');
+  }, () => {
+    openLock();
+    o.checkpoint('cp_ud_motor', 'Motor online · Follow the green lights');
+  });
+
+  function spawn(previous?: SetPieceEnemy) {
+    const at = level.anchor('ud_laundry_priya')!;
+    const pos = previous?.feet() ?? (typeof flags.ud_px === 'number'
+      ? new THREE.Vector3(flags.ud_px, 4, Number(flags.ud_pz)) : at.pos);
+    const missingLimbs: SeverableRegion[] = [];
+    const parts: Partial<Record<Region, number>> = {};
+    for (const part of REGIONS) {
+      if (part === 'head' && form === 2) continue;
+      const hp = flags['ud_part_' + part];
+      if (hp === 0 && part !== 'torso') missingLimbs.push(part);
+      else if (typeof hp === 'number') parts[part] = hp;
+    }
+    const yaw = previous?.body?.heading ?? Number(flags.ud_heading ?? at.yaw);
+    const next = o.enemies.spawn('priyaArm', pos, yaw, {
+      look: 'priya', model: models[form]!, id: 'ud_hunt_laundry', hp: 5, missingLimbs,
+      // Shorter recovery as she changes. Leave a readable windup even at the skull.
+      attack: { windup: [0.65, 0.58, 0.48][form]!, recover: [0.8, 0.63, 0.48][form]!,
+        cooldown: [1.32, 1.05, 0.84][form]!, biteDamage: 16 },
     });
-    if (!next) return null;
-    clearActor();
+    if (!next) {
+      awaitingModel = !!previous;
+      return;
+    }
+    awaitingModel = false;
     actor = next;
-    return next;
+    if (next.body) {
+      next.body.damage.deathGate = form === 2 ? 'head' : 'protected';
+      next.body.damage.restoreParts(parts);
+      if (previous?.body) next.body.inheritPose(previous.body);
+    }
+    previous?.remove();
+    if (previous || form || flags.ud_enraged) {
+      charging = false;
+      rush();
+    } else next.errand(at.pos, 1, p);
   }
-  function charge(speed: number) {
-    actor?.errand(null);
-    actor?.hunt(speed);
-    lastPulse = total;
+
+  function resolveShot() {
+    if (!actor?.alive || !shotDamage || awaitingModel) return;
+    const feet = actor.feet();
+    const at = new THREE.Vector3(feet.x, feet.y + 1.26, feet.z);
+    const body = actor.body;
+    if (body) for (const part of REGIONS) flags['ud_part_' + part] = body.damage.hpOf(part);
+    const damage = Number(flags.ud_wounds ?? 0) + shotDamage;
+    shotDamage = 0;
+    if (form === 2) {
+      if (total - hint > 2) {
+        o.toast?.('Exposed skull', 'Aim above the jaw');
+        hint = total;
+      }
+      return;
+    }
+    if (!headLost && damage < (form ? 43 : 36)) {
+      flags.ud_wounds = damage;
+      return;
+    }
+    headLost = false;
+    flags.ud_wounds = 0;
+    // Stage armour is renewed. Limb damage and human decapitation persist.
+    delete flags.ud_part_torso;
+    flags.ud_form = ++form;
+    changedAt = total;
+    o.sound(form === 1 ? 'ribCrush' : 'skullRoar', at, 1.45);
+    o.sound('jointSnap', at, 1, 0.85);
+    if (form === 2 && !body?.damage.isSevered('head')) body?.setWhiteEyes(true);
+    spawn(actor);
   }
-  function release() {
-    if (!unlock) return;
-    unlock();
-    unlock = null;
-    player.frameView(null);
+
+  function rush() {
+    if (!actor || charging) return;
+    charging = true;
+    speech.stopChannel(channel);
+    actor.errand(null);
+    flags.ud_enraged = true;
+    actor.hunt(4.1 + form * 0.85);
+    nextRush = total + 3 - form * 0.46;
+    if (!form) o.score('reveal');
   }
-  function rupture(head: boolean) {
+
+  function laundry() {
+    if (!actor) {
+      spawn();
+      return;
+    }
+    if (awaitingModel) {
+      spawn(actor);
+      return;
+    }
+    if (!actor.alive) {
+      defeat();
+      return;
+    }
+    const root = actor.feet();
+    flags.ud_px = root.x;
+    flags.ud_pz = root.z;
+    flags.ud_heading = actor.body?.heading ?? 0;
+    if (total - changedAt >= 0.26 && Number.isFinite(changedAt)) {
+      actor.body?.convulse('spine', 1.2);
+      o.sound('tissueShift', new THREE.Vector3().copy(root), 1.2);
+      changedAt = -Infinity;
+    }
+    if (charging) {
+      if (total >= nextRush && !actor.attacking()) {
+        actor.hunt(3.9 + form * 0.9);
+        nextRush = total + 3 - form * 0.46;
+      }
+      return;
+    }
+    const feet = actor.feet();
+    const distance = Math.hypot(feet.x - p.x, feet.z - p.z);
+    // Rounding the rail right into her or firing early cuts short the remembered words.
+    if (distance < 1.45) return rush();
+    if (pending || speech.speaking() || (!greeted && speech.queuedIds().some(id => ['ud_reply', 'ud_better'].includes(id)))) return;
+    if (!greeted) {
+      greeted = true;
+      actor.errand(new THREE.Vector3(27.5, 4, -24.9), 0.62, p);
+      say('armfight_priya_03');
+      pending++;
+      void speech.say('ud_sorry', { channel, at: () => p }).done.then(() => pending--);
+    } else rush();
+  }
+
+  function defeat() {
     if (!actor) return;
-    const at = vec(actor.head());
-    if (!head) at.y -= 0.36;
-    o.burst(at);
-    o.sound(head ? 'kill_burst' : 'kill_tear', at);
-    events.emit('camera:shake', { amount: head ? 0.31 : 0.17, seconds: 0.34 });
+    // The uniforms stop Jay but not Priya. Slip the card toward him and resolve
+    // it with his collision mask so it never lands inside the hanging clothes.
+    const feet = actor.feet();
+    const toward = Math.atan2(p.x - feet.x, p.z - feet.z);
+    const spot = {
+      x: feet.x + 0.72 * Math.sin(toward), z: feet.z + 0.72 * Math.cos(toward),
+      y: 4, vy: 0, grounded: true,
+    };
+    resolveHorizontal(spot, DEFAULT_MOTOR, level.collision.forPlayer);
+    flags.ud_defeated = true;
+    flags.ud_drop_x = spot.x;
+    flags.ud_drop_z = spot.z;
+    actor = null;
+    speech.stopChannel(channel);
+    o.score('loss');
+    say('finish');
+    say('relay');
+    dropCard();
   }
+
   function dropCard() {
-    const at = point(Number(flags.ud_drop_x), Number(flags.ud_drop_z), Number(flags.ud_drop_y));
-    card = dropAccessCard(level.roomGroup('U16')!, at, interactions, () => {
+    // The room is flat. Keep the card on the deck even if the final hit knocked her up.
+    const at = new THREE.Vector3(Number(flags.ud_drop_x), 4, Number(flags.ud_drop_z));
+    card = dropAccessCard(level.roomGroup('U12')!, at, interactions, () => {
       if (phase !== 'card') return;
       flags.ud_card = true;
       card?.dispose();
       card = null;
       o.sound('relayClick', at);
-      level.setLight('ud_ops_desk_lamp', 'steady', '#ffcd86');
-      enter('power', 'power');
-      say('desk');
+      say('guide');
+      openService();
     });
-    enter('card', 'card');
+    enter('card');
   }
 
-  cleanup.push(
-    events.on('enemy:hit', ({ id, amount }) => {
-      if (actor?.id === id) damage += amount;
+  function openService() {
+    level.setDoor(service, 'open');
+    level.setDoor('D_U13_U14_W', 'open');
+    // Closed pressure doors normally open on approach. Keep these sealed until
+    // the west crossing or the card reader releases the perimeter.
+    level.setDoor('D_U13_U14_E', 'locked');
+    level.setDoor('D_U13_U14_N', 'locked');
+    level.setLight('ud_u12_far_lamp', 'steady');
+    if (!flags.ud_driven && !flags.ud_patch && !flags.ud_lock) flags.ud_plant_crew = true;
+    if (flags.ud_plant_crew && !flags.ud_lock) crew.deploy();
+    enter('plant');
+  }
+
+  function saveRoute() {
+    // Never restart someone who slipped by the infected in the middle of the pack.
+    if (flags.ud_isolated) o.checkpoint('cp_ud_isolated', 'Steam isolated');
+    else if (flags.ud_outlet) o.checkpoint('cp_ud_outlet', 'Plant outlet');
+    else o.checkpoint('cp_ud_ring', 'Plant Room');
+  }
+
+  function openAnnex() {
+    flags.ud_driven = flags.ud_breaker = true;
+    level.setDoor('D_U13_U14_N', 'open');
+    level.setDoor('D_U13_U14_E', 'open');
+    annex.restore();
+    enter('annex');
+    if (flags.ud_annex || flags.ud_motor) enter('motor');
+    if (flags.ud_motor) openLock();
+    if (!flags.ud_patch) {
+      calling = true;
+      for (const line of callLines) say(line);
+    }
+  }
+
+  function openLock() {
+    level.setDoor(lock, 'open');
+    level.setLight('ud_u13_east', 'steady', '#83efcf');
+    enter('lock');
+  }
+
+  function atOperations() {
+    flags.ud_lock = true;
+    level.setDoor(operations, 'open');
+    level.setLight('ud_ops_desk_lamp', 'steady', '#ffcd86');
+    enter('power');
+  }
+
+  function balanced(checkpoint: string) {
+    if (flags.ud_balanced) return;
+    flags.ud_balanced = true;
+    say('desk');
+    o.checkpoint(checkpoint, 'Lift transfer ready');
+  }
+
+  function restore() {
+    // Old saves inside the lock (or on the way to its already open door) have no motor flag.
+    if (flags.ud_lock || flags.ud_swiped || (flags.ud_driven && flags['obj:obj_ud_lock'] === 'active')) {
+      flags.ud_motor = flags.ud_annex = true;
+    }
+    // Earlier versions fought Priya beyond Laundry. Preserve that distance, including
+    // saves with a now-obsolete card on the floor in Station Operations.
+    if (flags.ud_guided || flags.ud_driven || flags.ud_patch || flags.ud_lock) {
+      flags.ud_defeated = flags.ud_card = true;
+    }
+    restorePassage(o);
+    level.setDoor(service, 'locked');
+    level.setDoor(lock, 'locked');
+    level.setDoor(operations, 'locked');
+    if (!flags.ud_driven && !flags.ud_patch && !flags.ud_lock) annex.restore();
+    if (!flags.ud_card) {
+      if (flags.ud_defeated) dropCard();
+      else {
+        enter('laundry');
+        if (!flags.ud_supplied) {
+          o.ensureAmmo?.('rifle', 24);
+          flags.ud_supplied = true;
+        }
+        o.score('laundry');
+        spawn();
+      }
+      return;
+    }
+    openService();
+    if (flags.ud_driven || flags.ud_patch || flags.ud_lock) openAnnex();
+    if (flags.ud_lock) atOperations();
+    if (flags.ud_swiped) enter('done');
+  }
+
+  const cleanup = [
+    interactions.add({
+      id: 'ud_isolate_steam',
+      prompt: 'Swipe card to cut steam and open bypass',
+      box: { min: [39.38, 4.91, -29.72], max: [40.62, 6.05, -29.31] },
+      enabled: () => !!flags.ud_card && !flags.ud_isolated && level.currentRoomId() === 'U13',
+      use() {
+        if (!flags.ud_card || flags.ud_isolated) return;
+        flags.ud_isolated = true;
+        events.emit('upper:steam', { isolated: true });
+        o.sound('signalsPowerUp', level.anchor('ud_steam_reader')!.pos);
+        if (phase === 'plant') {
+          openAnnex();
+          saveRoute();
+        }
+      },
     }),
-    events.on('player:died', release),
+    events.on('enemy:hit', ({ id, killed, amount, severed, by }) => {
+      if (actor?.id !== id || awaitingModel) return;
+      if (killed) return defeat();
+      if (by === 'player') {
+        shotDamage += amount;
+        if (severed === 'head') headLost = true;
+      }
+      rush();
+    }),
+    events.on('enemy:shotResolved', ({ id }) => {
+      if (actor?.id === id) resolveShot();
+    }),
     events.on('speech:started', ({ id }) => {
+      if (id === 'ud_jay') o.sound('doorPound', new THREE.Vector3(20, 5, -14), 1.6);
+      if (id === 'ud_stand') o.sound('doorPry', new THREE.Vector3(20, 5, -14), 1.2);
       if (id === 'ud_hunt_mina_04') nextStep = total + 1.5;
       if (id === 'ud_hunt_mina_07') nextStep = Infinity;
     }),
     events.on('speech:ended', ({ id, reason }) => {
-      if (id === 'ud_hunt_mina_07' && reason === 'finished') o.sound('r16MonsterRoarBlackout', vec(p));
+      if (id === 'ud_hunt_mina_07' && reason === 'finished') o.sound('r16MonsterRoarBlackout', new THREE.Vector3().copy(p));
     }),
-    interactions.add({
-      id: 'ud_lift_power',
-      prompt: 'Swipe card to power LIFT 01',
-      box: { min: [72.43, 4.6, -4.68], max: [73.1, 5.68, -3.32] },
-      hold: 0.55,
-      enabled: () => phase === 'power' && !!flags.ud_card,
-      use() {
-        flags.ud_lift_power = true;
-        o.sound('signalsPowerUp', reader);
-        level.setLight('ud_ops_board_s', 'steady', '#99ffdc');
-        controls();
-        enter('done');
-      },
-    }),
-  );
-
-  /** The way Priya opened. `ud_breaker` keeps its name so older saves and the jumps read the lock as open. */
-  function openShortcut() {
-    flags.ud_breaker = true;
-    level.setDoor(plantNorth, 'open');
-    level.setDoor(lock, 'open');
-    level.setLight('ud_u13_north', 'steady', 'none');
-    level.setLight('ud_u13_east', 'steady', '#83efcf');
-  }
-  function playCall() {
-    calling = true;
-    for (const line of callLines) say(line);
-  }
-  /** The chase runs under the call. Jay can reach the lock and Operations before the radio falls quiet. */
-  function startCall(live: boolean) {
-    enter('pursuit', 'lock');
-    openShortcut();
-    if (live) {
-      o.sound('relayClick', lockReader);
-      // A death during the pursuit replays the call, not the Plant Room fight.
-      o.checkpoint('cp_ud_ring', 'Operations shortcut');
-    }
-    returnAt = total + cutAcross;
-    playCall();
-  }
-  // Save the completed call once. A restore at the lock must never replay half a line.
-  function endCall() {
-    calling = false;
-    nextStep = Infinity;
-    flags.ud_patch = true;
-    level.setLight('ud_u13_south', 'off');
-    if (flags.ud_lock) o.checkpoint('cp_ud_lock', 'Operations Lock');
-    else o.checkpoint('cp_ud_ring', 'Operations shortcut');
-  }
-  function restore() {
-    controls();
-    if (!flags.ud_guided) {
-      behindLaundry = true;
-      void o.npcs.command('spawn', {
-        npc: 'priya', kind: 'priya', at: 'anchor:ud_laundry_priya', model: 'priya_arm', pose: 'priya_blade_stance',
-      });
-    }
-    level.setDoor(service, flags.ud_guided ? 'open' : 'locked');
-    if (flags.ud_lock || !(flags.ud_driven || flags.ud_patch)) level.setDoor(lock, 'locked');
-    level.setDoor(operations, flags.ud_lock ? 'open' : 'locked');
-    level.setDoor('D_U09_U13', 'locked');
-    if (flags.ud_lift_power) enter('done');
-    else if (flags.ud_card) enter('power', 'power');
-    else if (flags.ud_defeated) dropCard();
-    else if (flags.ud_lock) {
-      enter('quiet', 'finish');
-      // A save made past the lock before the radio fell quiet hears the call again, and the eye waits for it.
-      if (flags.ud_driven && !flags.ud_patch) playCall();
-    } else if (flags.ud_patch) {
-      // The call was heard. Older saves waiting at the north breaker find the shortcut open instead.
-      openShortcut();
-      enter('pursuit', 'lock');
-    } else if (flags.ud_driven) startCall(false);
-    else if (flags.ud_guided) {
-      level.setDoor('D_U13_U14_W', 'open');
-      enter('entry', 'plant');
-    } else {
-      enter('laundry', 'plant');
-      level.setLight('ud_u12_far_lamp', 'flicker');
-      lure(1, point(16, -22, 5.55));
-      say('relay');
-      say('guide');
-    }
-  }
+    wireUpperPower(o, balanced, () => enter('done')),
+  ];
   restore();
+  // Opening doors on a late checkpoint must not replay five completed objectives over the HUD.
+  restoring = false;
+  enter(phase);
 
-  function plant(room: string | null) {
-    if (phase === 'laundry') {
-      if (pending) return;
-      if (!heard) {
-        // Her second call always plays before the fight, after the relay and guide, and well clear of the first.
-        if (total - lastLure < lureGap) return;
-        heard = true;
-        lastLure = total;
-        say('armfight_priya_02', laundryPriya);
-        for (const line of laundryLines) say(line);
-        return;
-      }
-      flags.ud_guided = true;
-      level.setLight('ud_u12_far_lamp', 'steady');
-      level.setDoor(service, 'open');
-      level.setDoor('D_U13_U14_W', 'open');
-      enter('entry');
+  function serviceWorks(dt: number, room: string | null) {
+    crew.update(room);
+    if (phase === 'annex' && room === 'U21') {
+      flags.ud_annex = true;
+      enter('motor');
+      o.checkpoint('cp_ud_annex', 'Drive Hall');
     }
-    if (phase === 'entry') {
-      if (!entered && (room === 'U13' || room === 'U14')) {
-        entered = true;
-        clearLaundry();
-        say('watch');
+    annex.update(dt, room);
+    if (room === 'U13') {
+      if (!flags.ud_guided) {
+        flags.ud_guided = true;
         o.checkpoint('cp_ud_plant', 'Service corridors');
       }
-      if (room === 'U13' && entered && !pending && !coffee && total - lastLure >= lureGap) {
-        lure(3, point(52, -12, 5.55));
-        coffee = true;
+      // The card releases the Washroom from the service side only. Leave it open for return trips.
+      if (!flags.ud_shortcut && Math.abs(p.x - 40) < 1.6 && p.z > -13.5) {
+        flags.ud_shortcut = true;
+        level.setDoor(washroom, 'open');
+        level.setLight('ud_u09_service', 'steady', '#83efcf');
+        o.sound('relayClick', new THREE.Vector3(40, 5, -10));
       }
-      if (room !== 'U14' || pending) return;
-      // Come through a different opening, preferring the lane outside Jay's view.
-      const rank = (d: typeof PLANT_DOORS[number]) =>
-        distance(p, d.inside) + (level.seenByPlayer(d.centre, 1) ? 0 : 6);
-      const door = PLANT_DOORS.reduce((best, d) => rank(d) > rank(best) ? d : best);
-      const priya = spawn('arm', door.outside, 'plant');
-      if (!priya) return;
-      for (const d of PLANT_DOORS) level.setDoor(d.id, d === door ? 'open' : 'closed');
-      priya.errand(door.inside, 1.55, p);
-      o.sound('metalKnock', vec(door.centre));
-      enter('ambush', 'survive');
-      return;
     }
-    if (!actor) return;
-    if (phase === 'ambush' && elapsed > 2.5) {
-      say('listen');
-      actor.errand(actor.feet(), 1, p);
-      enter('arm');
-    } else if (phase === 'arm') {
-      if (damage >= armThreshold || !actor.alive) {
-        actor.errand(actor.feet(), 1, p);
-        level.setLight('ud_u14_b', 'flicker');
-        o.sound('kill_crunch', vec(actor.head()));
-        enter('tear');
-      } else if (elapsed > 1.6 && total - lastPulse > 3) charge(4);
-    } else if (phase === 'tear' && elapsed >= 0.55) {
-      if (!spawn('chest', actor.feet(), 'ribs')) return;
-      rupture(false);
-      charge(3.8);
-      enter('chest');
-    } else if (phase === 'chest') {
-      if (damage >= chestThreshold || !actor.alive) {
-        actor.errand(point(52, -12), 4.6);
-        level.setDoor('D_U13_U14_E', 'open');
-        level.setLight('ud_u14_b', 'steady');
-        enter('retreat');
-      } else if (total - lastPulse > 3) charge(4.4);
-    } else if (phase === 'retreat') {
-      if (elapsed < 1.2 || (elapsed < 6 && level.seenByPlayer(actor.head(), 0.5))) return;
-      if (!level.seenByPlayer(actor.head(), 0.5)) lure(coffee ? 4 : 3, point(36, -20, 5.55));
-      flags.ud_driven = true;
-      clearActor();
-      level.setDoor('D_U13_U14_E', 'closed');
-      startCall(true);
+    if (room === 'U14') {
+      // Reaching the far side always works, even without a single kill.
+      if (phase === 'plant' && (crew.cleared() || p.x >= 47.6)) {
+        if (!crew.cleared()) flags.ud_outlet = true;
+        openAnnex();
+        saveRoute();
+      }
+      if (!flags.ud_isolated && total >= nextBurn) {
+        const jet = jets.find(at => Math.hypot(p.x - at.x, p.z - at.z) < STEAM_RADIUS);
+        if (jet) {
+          nextBurn = total + 0.9;
+          player.damage(12, jet);
+        }
+      }
     }
-  }
-
-  function ring() {
-    if (p.x > 54.85 && p.z < -10 && p.z > -14) {
-      flags.ud_lock = true;
-      clearActor();
-      level.setDoor(lock, 'locked');
-      level.setDoor(operations, 'open');
-      o.sound('floodDoorSlam', point(54, -12));
-      enter('quiet', 'finish');
+    if (phase === 'lock' && (room === 'U15' || room === 'U16')) {
+      atOperations();
       if (!calling) o.checkpoint('cp_ud_lock', 'Operations Lock');
-      return;
     }
-    if (!actor) {
-      if (total < returnAt) return;
-      // Cut across the route to the lock from the blind end of the ring.
-      const east = point(52, -19);
-      const west = point(36, -20);
-      const at = distance(p, east) > 7 && !level.seenByPlayer(east, 1) ? east : west;
-      if (!spawn('chest', at, 'ring')) return;
-      o.sound('metalKnock', at);
-      charge(3.6);
-    } else if (damage > 135 && total >= pausedUntil) {
-      // Enough time to pass her at a junction and make for the lock.
-      actor.errand(actor.feet(), 1, p);
-      pausedUntil = total + 2.5;
-      damage = 0;
-    } else if (total >= pausedUntil && (pausedUntil || total - lastPulse > 2.8)) {
-      pausedUntil = 0;
-      charge(3.9);
+    // A return to the workshop can clear the overload remotely. Save at
+    // the theatre entrance on the way back, where the reader is in reach.
+    if (phase === 'power' && room === 'U16' && !flags.ud_balanced && flags.ud_override && powerState(flags).ready) {
+      balanced('cp_ud_relinked');
     }
   }
 
-  function finale(room: string | null) {
-    if (phase === 'quiet') {
-      if (!actor) {
-        const priya = spawn('chest', atEye, 'eye');
-        if (!priya) return;
-        priya.errand(atEye, 1, p);
-      }
-      // The eye holds Jay's view, so it waits for the call to finish rather than talk over it.
-      if (!actor || room !== 'U16' || p.x < 59.3 || pending) return;
-      level.setDoor(operations, 'locked');
-      unlock = player.control.push({ move: 'locked', look: 'clamped', weapons: false, interact: false }, 'ud_eye');
-      const focus = vec(actor.head());
-      player.frameView(focus, {
-        duration: 0.85, give: 1, hold: 6, returnTime: 0.35, zoom: 7,
-        follow(out) {
-          if (!actor) return false;
-          out.copy(actor.head());
-          return true;
-        },
-      });
-      say('last');
-      enter('eye');
-    }
-    if (!actor) return;
-    if (phase === 'eye') {
-      if (!clouded && elapsed >= 1.85) {
-        clouded = true;
-        o.cloudEye(actor.id, 1.25);
-      }
-      if (pending || elapsed < 3.65) return;
-      o.sound('fleshTear', vec(actor.head()));
-      level.setLight('ud_ops_pendant_nw', 'flicker');
-      enter('turn');
-    } else if (phase === 'turn' && elapsed > 0.45) {
-      const head = spawn('head', actor.feet(), 'head');
-      if (!head) return;
-      head.errand(head.feet(), 1, p);
-      rupture(true);
-      enter('rage');
-    } else if (phase === 'rage') {
-      if (unlock && elapsed > 0.65) {
-        release();
-        level.setLight('ud_ops_pendant_nw', 'steady');
-        say('finish');
-        pausedUntil = total + 1.25;
-      }
-      if (!actor.alive) {
-        // Save the exact drop independent of the transient enemy and its death animation.
-        const spot = vec(actor.feet());
-        flags.ud_defeated = true;
-        flags.ud_drop_x = spot.x;
-        flags.ud_drop_y = spot.y;
-        flags.ud_drop_z = spot.z;
-        actor = null;
-        dropCard();
-      } else if (!unlock && total >= pausedUntil && (pausedUntil || total - lastPulse > 2.2)) {
-        pausedUntil = 0;
-        charge(5.1);
-      }
-    }
-  }
-
-  let handedOff = false;
   return {
     stage: () => phase,
     update(dt: number) {
       if (disposed || !player.alive || handedOff) return;
-      elapsed += dt;
       total += dt;
+      if (phase === 'laundry') laundry();
+      else if (phase === 'card') card?.update(total);
+      else if (phase !== 'done') serviceWorks(dt, level.currentRoomId());
       if (calling) {
         if (total >= nextStep) {
-          o.sound('juggernautStep', vec(p));
+          o.sound('juggernautStep', new THREE.Vector3().copy(p));
           nextStep = total + 0.82;
         }
-        if (!pending) endCall();
+        if (!pending) {
+          calling = false;
+          flags.ud_patch = true;
+          if (phase === 'power') o.checkpoint('cp_ud_lock', 'Operations Lock');
+          else if (phase === 'annex') saveRoute();
+        }
       }
-      const room = level.currentRoomId();
-      switch (phase) {
-        case 'pursuit':
-          ring();
-          break;
-        case 'quiet':
-        case 'eye':
-        case 'turn':
-        case 'rage':
-          finale(room);
-          break;
-        case 'card':
-          card?.update(total);
-          break;
-        case 'power':
-          break;
-        case 'done':
-          if (pending) return;
-          handedOff = true;
-          advance();
-          break;
-        default:
-          plant(room);
+      if (phase === 'done' && !pending) {
+        flags.ud_lift_power = true;
+        handedOff = true;
+        advance();
       }
     },
     dispose() {
       disposed = true;
-      clearLaundry();
       for (const off of cleanup) off();
-      release();
-      clearActor();
+      crew.dispose();
+      annex.dispose();
+      if (actor?.alive) actor.remove();
       card?.dispose();
       speech.stopChannel(channel);
     },

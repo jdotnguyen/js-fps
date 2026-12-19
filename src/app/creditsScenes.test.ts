@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { createSurfacePackets } from '../cinematic/surfacePackets.ts';
 import { validate } from '../core/validate.ts';
 import ep01Json from '../data/episodes/ep01/credits.json' with { type: 'json' };
 import ep02Json from '../data/episodes/ep02/credits.json' with { type: 'json' };
 import ep03Json from '../data/episodes/ep03/credits.json' with { type: 'json' };
+import ep04Json from '../data/episodes/ep04/credits.json' with { type: 'json' };
 import receiver from '../data/episodes/ep04/cinematic/surface_packets.json' with { type: 'json' };
 import { validateCredits } from '../data/types/credits.ts';
 import type { CreditsScene } from './creditsRun.ts';
-import { createCreditsScene, type CreditsSceneMakers } from './creditsScenes.ts';
+import { createCreditsScene, creditsStaging, type CreditsSceneMakers } from './creditsScenes.ts';
 
 /** Makers that only note which scene was built (none is loaded). */
 function makers(built: string[]): CreditsSceneMakers {
@@ -46,13 +47,57 @@ test("Episode 3's credits build its own ambient-only relay_buoy scene (end-credi
   assert.deepEqual(built, ['relay_buoy']);
 });
 
-test('the surface receiver can play every take named by the recovered packets', () => {
-  for (const packet of receiver.packets) {
-    assert.equal(Boolean(packet.tail), Boolean(packet.second), 'each follow-up has both a recording and a transcript');
-    for (const take of [packet.audio, packet.tail]) {
-      if (take) assert.ok(existsSync(new URL(`../../public/assets/vo/${take}.mp3`, import.meta.url)), take);
-    }
+test('Nick receives all seven packets after the roll without fetching voice takes', async t => {
+  assert.equal(creditsStaging(ep04Json.postCredits).afterRoll, true);
+  assert.equal(receiver.packets.length, 7);
+  const paths: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => { paths.push(url); return { ok: false }; });
+  const scene = createSurfacePackets({ baseUrl: '' } as Parameters<typeof createSurfacePackets>[0]);
+  await scene.prepare();
+  assert.ok(paths.length && paths.every(path => !path.includes('/vo/')));
+  assert.equal(scene.midRoll, undefined);
+  await scene.afterCards!(AbortSignal.abort());
+  scene.dispose();
+});
+
+test('reduced motion shows the complete receipt immediately and skip releases the phone scene once', async t => {
+  const text: string[] = [];
+  let render!: FrameRequestCallback;
+  let removed = 0, cancelled = 0;
+  const painter = {
+    createRadialGradient: () => ({ addColorStop() {} }),
+    fillRect() {},
+    fillText(value: string) { text.push(value); },
+  };
+  const canvas = { style: {}, getContext: () => painter, remove() { removed++; } };
+  for (const [name, value] of Object.entries({
+    document: { createElement: () => canvas },
+    requestAnimationFrame(callback: FrameRequestCallback) { render = callback; return 1; },
+    cancelAnimationFrame() { cancelled++; },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+    Object.defineProperty(globalThis, name, { configurable: true, value });
   }
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: false }));
+  const scene = createSurfacePackets({
+    baseUrl: '', parent: { appendChild() {} }, reducedMotion: () => true,
+  } as unknown as Parameters<typeof createSurfacePackets>[0]);
+  const skip = new AbortController();
+  await scene.prepare();
+  const playing = scene.afterCards!(skip.signal);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  assert.ok(text.includes('07 / 07'));
+  render(performance.now() + 15000);
+  assert.ok(text.includes(receiver.delivery));
+  skip.abort();
+  await playing;
+  scene.dispose();
+  assert.equal(removed, 1);
+  assert.equal(cancelled, 1);
 });
 
 test('an id the shell does not know means no scene, and nothing is loaded', async (t) => {

@@ -8009,5 +8009,457 @@
     ],
     "at": "2026-12-13T23:17:06.113Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_stay"
+    ],
+    "at": "2026-12-14T04:09:26.619Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_wait"
+    ],
+    "at": "2026-12-14T04:09:30.028Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_roll"
+    ],
+    "at": "2026-12-14T04:09:42.007Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_stay"
+    ],
+    "at": "2026-12-14T04:09:46.977Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_back"
+    ],
+    "at": "2026-12-14T04:10:41.981Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_02",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_oneway",
+      "ud_stairs",
+      "ud_stairs_key",
+      "ud_ship"
+    ],
+    "at": "2026-12-19T20:59:25.646Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_03",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_ship_four",
+      "ud_ship_here",
+      "ud_book"
+    ],
+    "at": "2026-12-19T20:59:44.817Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_05",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_stand",
+      "ud_muster",
+      "ud_better"
+    ],
+    "at": "2026-12-19T21:00:28.712Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_07",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_lift_both",
+      "ud_lift_here",
+      "ud_lift_signal"
+    ],
+    "at": "2026-12-19T21:01:08.851Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "ud_lift_relay",
+      "ud_lift_vessel",
+      "ud_lift_answering",
+      "ud_lift_bay"
+    ],
+    "at": "2026-12-19T21:02:36.522Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "ud_lift_distress"
+    ],
+    "at": "2026-12-19T21:03:07.262Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_02",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "ud_lift_yours"
+    ],
+    "at": "2026-12-19T21:03:27.638Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_03",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "ud_lift_two"
+    ],
+    "at": "2026-12-19T21:03:51.616Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_sorry"
+    ],
+    "at": "2026-12-19T21:03:55.627Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ud-overhaul/retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_access",
+      "ud_roll",
+      "ud_freeze",
+      "ud_try"
+    ],
+    "at": "2026-12-19T20:59:02.859Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ud-overhaul/retake_chief_04",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_saw_katie",
+      "ud_saw_where",
+      "ud_saw_dead",
+      "ud_saw_sure"
+    ],
+    "at": "2026-12-19T21:00:10.973Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ud-overhaul/retake_chief_06",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_return_rail",
+      "ud_rail_where"
+    ],
+    "at": "2026-12-19T21:00:51.904Z",
+    "source": "generated"
+  },
+  {
+    "batch": "older/retake_player_01.2026-12-19T21-01-22-883Z",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_anything",
+      "ud_ship_time",
+      "ud_ship_sleep"
+    ],
+    "at": "2026-12-19T21:01:22.883Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_03",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_book_pages"
+    ],
+    "at": "2026-12-19T20:59:41.773Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_05",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_return_katie"
+    ],
+    "at": "2026-12-19T21:00:21.607Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_saw_is",
+      "ud_saw_seat"
+    ],
+    "at": "2026-12-19T21:16:19.432Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_02",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_rail_window",
+      "ud_rail_knew",
+      "ud_rail_told",
+      "ud_lift_back"
+    ],
+    "at": "2026-12-19T21:16:38.326Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_04",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_jay"
+    ],
+    "at": "2026-12-19T21:17:12.976Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_chief_01",
+    "speakers": [
+      "chief"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_rail_katie",
+      "ud_rail_know"
+    ],
+    "at": "2026-12-19T21:17:35.464Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ud-overhaul/rail",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_reply",
+      "ud_rail_late",
+      "ud_overload"
+    ],
+    "at": "2026-12-19T21:09:15.209Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ud-overhaul/saw",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_saw_priya",
+      "ud_saw_booth"
+    ],
+    "at": "2026-12-19T21:16:16.671Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ud-overhaul/lift",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_lift_what",
+      "ud_lift_doc",
+      "ud_rail_jay",
+      "ud_lift_request"
+    ],
+    "at": "2026-12-19T21:17:07.861Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_player_01",
+    "speakers": [
+      "player"
+    ],
+    "voices": [
+      "Orus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "ud_return_jay"
+    ],
+    "at": "2026-12-19T21:18:24.026Z",
+    "source": "generated"
   }
 ]

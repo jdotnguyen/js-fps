@@ -53,6 +53,12 @@ export const specs = {
 
 export const samples = {
   // Infected-kill body sounds (ElevenLabs, scripts/gore-generate.ts; infection-kills spec, data/kills.json).
+  // Recut from the existing gore and creature recordings (scripts/upper-foley.mjs).
+  jointSnap: [1, 2].map(i => `assets/audio/gore/joint-${i}.mp3`),
+  ribCrush: [1, 2].map(i => `assets/audio/gore/rib-${i}.mp3`),
+  tissueShift: 'assets/audio/gore/tissue.mp3',
+  chokedBreath: 'assets/audio/gore/breath.mp3',
+  skullRoar: 'assets/audio/gore/skull.mp3',
   kill_crunch: ['assets/audio/gore/kill-crunch-1.mp3', 'assets/audio/gore/kill-crunch-2.mp3', 'assets/audio/gore/kill-crunch-3.mp3', 'assets/audio/gore/kill-crunch-4.mp3'],
   kill_tear: 'assets/audio/gore/kill-tear.mp3',
   kill_burst: 'assets/audio/gore/kill-burst.mp3',

@@ -63,6 +63,8 @@ export interface GuidanceDeps {
   model: MapModel | null;
   mapState: MapState | null;
   objectives: ObjectiveTable;
+  /** A live target can move with a drop, or be available only to a player-requested pulse. */
+  objectivePosition?: (id: string, flags: Flags, manualPulse: boolean) => { x: number; y: number; z: number } | null;
   barkLines: readonly BarkLine[];
   speech: GuidanceSpeech | null;
   /** Says a hint that has a way of its own to be said (Giles's, from his hiding place in the Conservatory); false: as any other. */
@@ -306,7 +308,7 @@ export class Guidance {
     if (input.wasPressed('objective')) this.hud.recall();
     if (free && input.wasPressed('navPulse')) {
       const focus = this.hints.focus() ?? this.tracker.active()[0] ?? null;
-      if (focus) this.firePulse(focus);
+      if (focus) this.firePulse(focus, true);
     }
     this.hints.update(dt);
     this.barks.update(dt);
@@ -415,7 +417,9 @@ export class Guidance {
   }
 
   /** Where an objective points: its explicit target, else the nearest room of its area. */
-  targetOf(o: ObjectiveDef): { x: number; y: number; z: number } | null {
+  targetOf(o: ObjectiveDef, manualPulse = false): { x: number; y: number; z: number } | null {
+    const live = this.d.objectivePosition?.(o.id, this.d.flags(), manualPulse);
+    if (live) return live;
     const level = this.d.level;
     const ref = this.targetRefOf(o);
     if (ref && level) {
@@ -446,8 +450,8 @@ export class Guidance {
     return Math.hypot(t.x - me.x, t.z - me.z) + Math.abs(t.y - me.y);
   }
 
-  private firePulse(o: ObjectiveDef): void {
-    const t = this.targetOf(o);
+  private firePulse(o: ObjectiveDef, manual = false): void {
+    const t = this.targetOf(o, manual);
     if (t) this.pulse.fire(this.d.player.feet(), t);
   }
 

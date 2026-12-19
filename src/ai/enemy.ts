@@ -438,6 +438,11 @@ export class Enemy {
   /** Took damage from a weapon (the director calls this after Humanoid.applyHit). */
   onDamaged(amount: number, from: P3 | null, by: string | null, host: EnemyHost): void {
     if (this.state === 'dead') return;
+    if (this.state === 'windup' && this.body.damage.deathGate && !this.body.limbAttached(this.strikeSide, true)) {
+      this.body.windupSide = null;
+      this.stagger(this.tuning.stagger, host, true);
+      return;
+    }
     if (this.state === 'grab') {
       this.grabDamage += amount;
       const loc = this.body.locomotion;
@@ -624,7 +629,8 @@ export class Enemy {
           break;
         }
         if (recent && reachDist <= reach && this.sameLevel() && this.canStartAttack(toX, toZ)) {
-          this.strikeSide = this.tuning.attack.side ?? (loc.canGrabR ? (loc.canGrabL && host.rng.chance(0.5) ? 'L' : 'R') : 'L');
+          const preferred = this.tuning.attack.side;
+          this.strikeSide = !loc.canGrabL ? 'R' : !loc.canGrabR ? 'L' : preferred ?? (host.rng.chance(0.5) ? 'L' : 'R');
           this.latchWindup = false;
           this.setState('windup', this.tuning.attack.windup);
           break;

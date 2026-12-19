@@ -13,7 +13,7 @@
     "area": "upper_deck",
     "target": "room:U03",
     "startOn": { "event": "upper:stage", "match": { "stage": "muster" } },
-    "completeOn": { "event": "upper:stage", "match": { "stage": "stand" } }
+    "completeOn": { "event": "upper:stage", "match": { "stage": "check" } }
   },
   "obj_ud_stand": {
     "title": "Survive the attack in Muster Hall",
@@ -45,18 +45,24 @@
     "area": "upper_deck",
     "target": "door:D_U04_U06",
     "startOn": { "event": "upper:stage", "match": { "stage": "quarters" } },
-    "completeOn": { "event": "upper:stage", "match": { "stage": "stairs" } }
+    "completeOn": { "event": "upper:stage", "match": { "stage": "search" } }
+  },
+  "obj_ud_key": {
+    "title": "Search the crew lockers for the Laundry key",
+    "required": true,
+    "startOn": { "event": "upper:stage", "match": { "stage": "search" } },
+    "completeOn": { "event": "upper:stage", "match": { "stage": "key" } }
   },
   "obj_ud_stairs": {
-    "title": "Check the Commons stairs",
+    "title": "Look through the Commons Stair window",
     "required": true,
     "area": "upper_deck",
-    "target": "room:U10",
-    "startOn": { "event": "upper:stage", "match": { "stage": "stairs" } },
-    "completeOn": { "event": "upper:stage", "match": { "stage": "return" } }
+    "target": "anchor:ud_window_view",
+    "startOn": { "event": "upper:stage", "match": { "stage": "search" } },
+    "completeOn": { "event": "upper:stage", "match": { "stage": "window" } }
   },
   "obj_ud_return": {
-    "title": "Get back to Katie at the Laundry passage",
+    "title": "Unlock the Laundry passage with the maintenance key",
     "required": true,
     "area": "upper_deck",
     "target": "door:D_U06_U11",
@@ -71,48 +77,54 @@
     "startOn": { "event": "upper:stage", "match": { "stage": "cross" } },
     "completeOn": { "event": "upper:stage", "match": { "stage": "apart" } }
   },
-  "obj_ud_plant": {
-    "title": "Cross Laundry and enter the Plant Room",
+  "obj_ud_laundry": {
+    "title": "Investigate the voice in Laundry",
     "required": true,
-    "area": "upper_deck",
-    "target": "anchor:ud_plant_centre",
-    "startOn": { "event": "upper:stage", "match": { "stage": "plant" } },
-    "completeOn": { "event": "upper:stage", "match": { "stage": "survive" } }
-  },
-  "obj_ud_survive": {
-    "title": "Drive Priya back",
-    "required": true,
-    "area": "upper_deck",
-    "target": "room:U14",
-    "startOn": { "event": "upper:stage", "match": { "stage": "survive" } },
-    "completeOn": { "event": "upper:stage", "match": { "stage": "lock" } }
-  },
-  "obj_ud_lock": {
-    "title": "Follow Priya through the Operations Lock",
-    "required": true,
-    "area": "upper_deck",
-    "target": "door:D_U13_U15",
-    "startOn": { "event": "upper:stage", "match": { "stage": "lock" } },
-    "completeOn": { "event": "upper:stage", "match": { "stage": "finish" } }
-  },
-  "obj_ud_finish": {
-    "title": "Stop Priya in Station Operations",
-    "required": true,
-    "area": "upper_deck",
-    "target": "room:U16",
-    "startOn": { "event": "upper:stage", "match": { "stage": "finish" } },
+    "startOn": { "event": "upper:stage", "match": { "stage": "laundry" } },
     "completeOn": { "event": "upper:stage", "match": { "stage": "card" } }
   },
   "obj_ud_card": {
-    "title": "Take the access card from Priya",
+    "title": "Pick up Priya’s full-access card",
     "required": true,
     "area": "upper_deck",
-    "target": "room:U16",
+    "target": "room:U12",
     "startOn": { "event": "upper:stage", "match": { "stage": "card" } },
+    "completeOn": { "event": "upper:stage", "match": { "stage": "plant" } }
+  },
+  "obj_ud_plant": {
+    "title": "Cross Plant or cut the steam on the north loop",
+    "required": true,
+    "area": "upper_deck",
+    "target": "anchor:ud_plant_outlet",
+    "startOn": { "event": "upper:stage", "match": { "stage": "plant" } },
+    "completeOn": { "event": "upper:stage", "match": { "stage": "annex" } }
+  },
+  "obj_ud_annex": {
+    "title": "Find the machinery annex east of Plant",
+    "required": true,
+    "area": "upper_deck",
+    "target": "door:D_U13_U21",
+    "startOn": { "event": "upper:stage", "match": { "stage": "annex" } },
+    "completeOn": { "event": "upper:stage", "match": { "stage": "motor" } }
+  },
+  "obj_ud_motor": {
+    "title": "Align and start the motor across Drive Hall",
+    "required": true,
+    "area": "upper_deck",
+    "target": "anchor:ud_motor_reader",
+    "startOn": { "event": "upper:stage", "match": { "stage": "motor" } },
+    "completeOn": { "event": "upper:stage", "match": { "stage": "lock" } }
+  },
+  "obj_ud_lock": {
+    "title": "Take Cable Return to Operations Lock",
+    "required": true,
+    "area": "upper_deck",
+    "target": "room:U15",
+    "startOn": { "event": "upper:stage", "match": { "stage": "lock" } },
     "completeOn": { "event": "upper:stage", "match": { "stage": "power" } }
   },
   "obj_ud_power": {
-    "title": "Restore power to Lift 01 at the duty desk",
+    "title": "Connect Lift 01 upstairs and swipe at the duty desk",
     "required": true,
     "area": "upper_deck",
     "target": "anchor:ud_duty_reader",

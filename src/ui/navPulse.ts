@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Navigator, P3 } from '../ai/nav.ts';
+import { DEFAULT_MOTOR, floorHeight, type ColliderQuery } from '../actors/motor.ts';
 
 /** ADR-0012 nav pulse: seconds visible, cooldown after it fades. */
 export const PULSE_SECONDS = 3;
@@ -44,8 +45,9 @@ export class NavPulse {
   fire(from: P3, to: P3): boolean {
     if (!this.ready) return false;
     const nav = this.nav();
-    const path = nav?.findPath(from, to) ?? [to];
-    const pts = [from, ...path].map((p) => new THREE.Vector3(p.x, p.y + 0.05, p.z));
+    const path = nav?.findPath(from, to);
+    const pts = nav && path ? traceFloor(from, path, nav.world) :
+      [from, to].map(p => new THREE.Vector3(p.x, p.y + 0.05, p.z));
     const ribbon = buildRibbon(pts, 0.12);
     if (!ribbon) return false;
     this.line = new THREE.Mesh(ribbon, this.material);
@@ -71,7 +73,33 @@ export class NavPulse {
   }
 }
 
-/** A flat ribbon on the floor along the points, with an `along` attribute in metres. */
+/** A straight navmesh segment can cross both flights of a bridge without a
+ * turn. Follow the same step heights as the player, never the deck overhead.
+ * The probes run once on activation and stop at the pulse's visible range. */
+function traceFloor(from: P3, path: P3[], world: ColliderQuery) {
+  const points = [new THREE.Vector3(from.x, from.y + 0.05, from.z)];
+  let a = from;
+  let y = a.y;
+  let distance = 0;
+  for (const b of path) {
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const count = Math.ceil(length / 0.18);
+    for (let i = 1; i <= count; i++) {
+      distance += length / count;
+      if (distance > MAX_LENGTH) return points;
+      const t = i / count;
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      const floor = floorHeight(x, z, y + DEFAULT_MOTOR.stepHeight, DEFAULT_MOTOR, world);
+      y = floor >= y - DEFAULT_MOTOR.stepHeight ? floor : a.y + (b.y - a.y) * t;
+      points.push(new THREE.Vector3(x, y + 0.05, z));
+    }
+    a = b;
+  }
+  return points;
+}
+
+/** A ribbon on the floor along the points, with an `along` attribute in metres. */
 function buildRibbon(pts: THREE.Vector3[], halfWidth: number): THREE.BufferGeometry | null {
   const pos: number[] = [];
   const along: number[] = [];
@@ -91,7 +119,8 @@ function buildRibbon(pts: THREE.Vector3[], halfWidth: number): THREE.BufferGeome
     pos.push(p.x + nx, p.y, p.z + nz, p.x - nx, p.y, p.z - nz);
     along.push(dist, dist);
     const k = (pos.length / 3) - 2;
-    if (k >= 2) idx.push(k - 2, k - 1, k, k - 1, k + 1, k);
+    // Wind both triangles toward +Y so the player sees the top of the floor ribbon.
+    if (k >= 2) idx.push(k - 2, k, k - 1, k - 1, k, k + 1);
   }
   if (pos.length < 12) return null;
   const g = new THREE.BufferGeometry();

@@ -27,6 +27,9 @@ export interface ZombieVoiceCall {
 /** What a groan needs to know about an infected; an `Enemy` fits as is. */
 export interface VoiceSource {
   readonly hero: boolean;
+  readonly hunt?: unknown;
+  readonly id?: string;
+  readonly alive?: boolean;
   readonly state: string;
   readonly motor: { readonly x: number; readonly y: number; readonly z: number };
   /** Held still by a set piece: silent until let go. */
@@ -62,6 +65,9 @@ export class ZombieVoices {
   private lastAt = -Infinity;
   private nextIdleAt: number;
   private nextClip = 0;
+  private readonly prior = new WeakMap<VoiceSource, string>();
+  private readonly greeted = new WeakSet<VoiceSource>();
+  private readonly waiting = new Map<VoiceSource, number>();
   private readonly endings: number[] = [];
 
   constructor(o: ZombieVoiceOptions) {
@@ -69,8 +75,8 @@ export class ZombieVoices {
     this.rng = o.rng ?? Math.random;
     this.clips = o.clipSeconds ?? ZOMBIE_CLIP_SECONDS;
     this.idleRange = o.idleRange ?? 24;
-    this.idleEvery = o.idleEvery ?? [5, 11];
-    this.minGap = o.minGap ?? 1.1;
+    this.idleEvery = o.idleEvery ?? [3, 6];
+    this.minGap = o.minGap ?? 0.32;
     this.maxVoices = o.maxVoices ?? 3;
     this.nextIdleAt = this.rollIdle();
   }
@@ -86,12 +92,12 @@ export class ZombieVoices {
   }
 
   /** Start the next clip in turn, as a slice from `at`. False if too many voices are already going. */
-  private speak(at: { x: number; y: number; z: number }, hero: boolean, loud: number): boolean {
-    if (this.busy()) return false;
+  private speak(at: { x: number; y: number; z: number }, hero: boolean, loud: number, attack = false): boolean {
+    if (this.busy() && (!attack || this.endings.length >= this.maxVoices)) return false;
     const variant = this.nextClip % this.clips.length;
     this.nextClip++;
     const clip = this.clips[variant]!;
-    const duration = Math.min(clip, 2.2 + this.rng() * 1.6);
+    const duration = Math.min(clip, attack ? 0.74 : 1.2 + this.rng() * 0.8);
     const offset = this.rng() * Math.max(0, clip - duration);
     // Heroes are big: deeper and slower. Commons vary a little so repeats do not match.
     const rate = hero ? 0.72 + this.rng() * 0.06 : 0.92 + this.rng() * 0.18;
@@ -109,10 +115,39 @@ export class ZombieVoices {
   /** Advance by `dt` seconds; every so often, one of the infected near `listener` groans. */
   update(dt: number, enemies: Iterable<VoiceSource>, listener: { x: number; y: number; z: number }): void {
     this.clock += dt;
+    const active = new Set(enemies);
+    let urgent: VoiceSource | undefined;
+    let closest = this.idleRange;
+    for (const e of active) {
+      // Hunters and the scripted Laundry performance own their vocal track.
+      if (e.still || e.hunt || e.state === 'dead' || e.state === 'playDead' || e.state === 'dropping' || e.alive === false) {
+        this.waiting.delete(e);
+        this.prior.delete(e);
+        continue;
+      }
+      const previous = this.prior.get(e);
+      this.prior.set(e, e.state);
+      const attack = e.state === 'windup' && previous !== 'windup';
+      const d = Math.hypot(e.motor.x - listener.x, e.motor.z - listener.z);
+      if (attack && d <= closest) { urgent = e; closest = d; }
+      if (e.id === 'ud_hunt_laundry' || e.id === 'ud_novak') continue;
+      if (!this.greeted.has(e) && ['waking', 'alerted', 'chase', 'windup'].includes(e.state)) {
+        this.greeted.add(e);
+        if (this.waiting.size < 12) this.waiting.set(e, this.clock + 4);
+      }
+    }
+    const warn = (e: VoiceSource, strike: boolean) => {
+      const m = e.motor;
+      return this.speak({ x: m.x, y: m.y + (e.state === 'waking' ? 0.5 : 1.45), z: m.z }, e.hero, strike ? 1.2 : 1, strike);
+    };
+    if (urgent && warn(urgent, true)) this.waiting.delete(urgent);
+    for (const [e, expires] of this.waiting) {
+      if (!active.has(e) || this.clock > expires || warn(e, false)) this.waiting.delete(e);
+    }
     if (this.clock < this.nextIdleAt) return;
     const near: Array<{ e: VoiceSource; d: number }> = [];
-    for (const e of enemies) {
-      if (SILENT.has(e.state) || e.still) continue;
+    for (const e of active) {
+      if (SILENT.has(e.state) || e.still || e.hunt || e.alive === false || e.state === 'dropping' || e.id === 'ud_hunt_laundry') continue;
       const d = Math.hypot(e.motor.x - listener.x, e.motor.y - listener.y, e.motor.z - listener.z);
       if (d <= this.idleRange) near.push({ e, d });
     }

@@ -328,6 +328,35 @@ test('continuing into the next episode keeps the slot, difficulty, loadout, heal
   assert.throws(() => game.startNextEpisode({ ...end, next: null }), /no next episode/);
 });
 
+test('Upper Deck manual progress stays in its slot and only the loadout continues to the South Line', () => {
+  const { game, saves, deps, applied } = withLoadout();
+  const loadout: SaveData['loadout'] = {
+    weapons: ['pistol', 'shotgun', 'rifle'],
+    ammo: { pistol: { mag: 4, reserve: 9 }, shotgun: { mag: 2, reserve: 7 }, rifle: { mag: 13, reserve: 25 } },
+  };
+  const port = (deps as unknown as { loadout: HeldWeapons }).loadout;
+  port.capture = () => loadout;
+  game.newGame(1, 'story', 'ep04');
+  Object.assign(game.flags, { ud_split: true, ud_form: 1, ud_part_foreArm_L: 0, ud_wounds: 14 });
+  game.manualSave();
+  const manual = saves.read(1, 'manual').data!;
+  assert.equal(manual.flags.ud_form, 1);
+  assert.equal(manual.flags.ud_part_foreArm_L, 0);
+  assert.equal(manual.flags.ud_wounds, 14);
+  Object.assign(game.flags, { ud_form: 2, ud_defeated: true, ud_card: true, ud_landing: true });
+  game.writeEpisodeEnd('ep05');
+  const end = saves.read(1, 'auto').data!;
+  assert.equal(end.episode, 'ep04');
+  assert.equal(end.next, 'ep05');
+  game.startNextEpisode(end);
+  assert.equal(game.episode, 'ep05');
+  assert.equal(game.difficulty, 'story');
+  assert.equal(game.slot, 1);
+  assert.deepEqual(applied.at(-1), loadout);
+  assert.deepEqual(game.flags, { 'weapon:shotgun': true, 'weapon:rifle': true });
+  assert.equal(saves.read(1, 'manual').data!.flags.ud_form, 1);
+});
+
 test('a death prompt can release the cursor without also opening the pause menu', () => {
   const { game, deps, events } = setup();
   game.load(sample());

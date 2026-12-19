@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Materials } from '../../render/materials.ts';
 import { at, cylinderBetween, pipe, rounded } from './geom.ts';
-import { PieceBuilder, strParam, type PieceDef, type Vec3 } from './types.ts';
+import { resolvePalette } from './palettes.ts';
+import { numParam, PieceBuilder, strParam, WALL_T, type PieceDef, type Vec3 } from './types.ts';
 import { addCoverall, canvasTexture, clothMaterials, glow, mul, std } from './upperIndustryShared.ts';
 
 const PI = Math.PI;
@@ -19,17 +21,31 @@ function lit(color: number, intensity: number) {
   return mat;
 }
 
-function finishes(m: Materials) {
+const openingTrim = new WeakMap<Materials, Trim>();
+
+function makeTrim(m: Materials) {
   const oak = m.woodPanel.clone();
-  oak.color.setHex(0xb67643);
-  oak.roughness = 0.36;
+  oak.color.setHex(0xf2b37e);
+  oak.roughness = 0.43;
+  const cream = m.cleanWall.clone();
+  cream.color.setHex(0xefdcb7);
+  cream.roughness = 0.58;
+  const green = m.cleanTeal.clone();
+  green.color.setHex(0x39675e);
+  green.roughness = 0.49;
   return {
-    oak, cream: enamel(0xead9b6), green: enamel(0x294c46), bronze: enamel(0xd39a54, 0.32, 0.65),
+    oak, cream, green, bronze: enamel(0xd39a54, 0.32, 0.65),
     dark: enamel(0x202622, 0.48, 0.55), lamp: lit(0xffb952, 2.7),
   };
 }
 
-type Trim = ReturnType<typeof finishes>;
+type Trim = ReturnType<typeof makeTrim>;
+
+function finishes(m: Materials) {
+  let f = openingTrim.get(m);
+  if (!f) openingTrim.set(m, f = makeTrim(m));
+  return f;
+}
 
 function bar(b: PieceBuilder, material: THREE.Material, r: number, a: Vec3, end: Vec3, frame?: THREE.Matrix4) {
   b.add(cylinderBetween(V(...a), V(...end), r, 10), material, frame);
@@ -148,6 +164,25 @@ export const accessHatch: PieceDef = {
     hole.absarc(0, 0.55, 0.199, 0, PI * 2);
     plate.holes.push(hole);
     b.add(new THREE.ExtrudeGeometry(plate, { depth: 0.085, bevelThickness: 0.014, bevelSize: 0.013, bevelSegments: 2 }), f.cream, leaf);
+    // Raised seal and linked dogs on the parked pressure door. The wheel still sets the clearance.
+    for (const s of [-1, 1]) {
+      const x = s * 0.885;
+      bar(b, m.rubber, 0.023, [x, -0.96, 0.101], [x, 0.96, 0.101], leaf);
+      bar(b, m.rubber, 0.023, [-0.745, s * 1.1, 0.101], [0.745, s * 1.1, 0.101], leaf);
+      bar(b, f.bronze, 0.022, [x * 0.86, -0.79, 0.156], [x * 0.86, 0.79, 0.156], leaf);
+      for (const t of [-1, 1]) {
+        b.add(new THREE.TorusGeometry(0.14, 0.023, 6, 8, PI / 2), m.rubber,
+          mul(leaf, at(0.745 * s, 0.96 * t, 0.101, 0, 0, Math.atan2(t, s) - PI / 4)));
+        const dog = mul(leaf, at(x * 0.86, t * 0.768, 0.134));
+        b.add(rounded(0.265, 0.086, 0.052, 0.018, 1), f.dark, mul(dog, at(s * 0.063, 0, 0)));
+        b.add(new THREE.CylinderGeometry(0.038, 0.038, 0.053, 6), f.bronze, mul(dog, at(0, 0, 0.028, PI / 2)));
+      }
+      bar(b, f.dark, 0.023, [0, -0.19, 0.15], [x * 0.86, -0.19, 0.15], leaf);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = i * PI / 6;
+      b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.017, 6), f.dark, mul(leaf, at(0.224 * Math.cos(a), 0.55 + 0.224 * Math.sin(a), 0.127, PI / 2)));
+    }
     b.add(new THREE.TorusGeometry(0.223, 0.037, 8, 28), f.bronze, mul(leaf, at(0, 0.55, 0.09)));
     b.add(new THREE.CircleGeometry(0.201, 28), m.glass, mul(leaf, at(0, 0.55, 0.04)));
     const wheel = mul(leaf, at(0, -0.19, 0.244));
@@ -220,39 +255,215 @@ const hooks: PieceDef = {
   },
 };
 
-/** Amber patterned glass on the left of the climb. Keep the wire pitch constant between panes. */
-function wiredLight() {
+/** Translucent amber glass with a diamond of wire. Keep the wire pitch constant between panes. */
+function wiredGlass() {
   const map = canvasTexture(256, 512, (c) => {
-    const g = c.createRadialGradient(120, 104, 5, 128, 160, 392);
-    g.addColorStop(0, '#ffe199');
-    g.addColorStop(0.45, '#d28a3d');
-    g.addColorStop(1, '#582d17');
+    const g = c.createRadialGradient(128, 210, 30, 128, 256, 330);
+    g.addColorStop(0, '#ffd89430');
+    g.addColorStop(0.65, '#d8904648');
+    g.addColorStop(1, '#8a4a1e90');
     c.fillStyle = g;
     c.fillRect(0, 0, 256, 512);
     for (let i = 0; i < 6400; i++) {
-      c.fillStyle = i % 2 ? '#fffbd71b' : '#251c1015';
+      c.fillStyle = i % 2 ? '#fffbd71c' : '#251c1018';
       c.fillRect((i * 41) % 257, (i * 311) % 509, 2, 5);
     }
-    c.lineWidth = 1.45;
-    c.strokeStyle = '#3d240b9d';
+    c.lineWidth = 1.6;
+    c.strokeStyle = '#3d240bb8';
     c.beginPath();
     for (let i = -256; i < 512; i += 16) for (const s of [-1, 1]) {
       c.moveTo(i, 0);
       c.lineTo(i + s * 256, 512);
     }
     c.stroke();
-  });
-  return std(0xffedd1, 0.21, 0.13, { map, emissiveMap: map, emissive: 0xffdda2, emissiveIntensity: 1.04 });
+  }, [120, 78, 40]);
+  const mat = std(0xffffff, 0.2, 0.08, { map, emissiveMap: map, emissive: 0xffb865, emissiveIntensity: 0.34, transparent: true, depthWrite: false });
+  mat.name = 'ud-stair-wired-glass';
+  return mat;
 }
+
+/** The lamp-washed far wall of the rooms behind the stair glazing, with fainter fittings painted further off. */
+function farWall(variant: number) {
+  const map = canvasTexture(256, 512, (c) => {
+    const tone = c.createLinearGradient(0, 0, 0, 512);
+    tone.addColorStop(0, '#3f2110');
+    tone.addColorStop(0.4, '#a9672d');
+    tone.addColorStop(1, '#472611');
+    c.fillStyle = tone;
+    c.fillRect(0, 0, 256, 512);
+    const pool = c.createRadialGradient(variant ? 82 : 170, 154, 6, variant ? 82 : 170, 180, 210);
+    pool.addColorStop(0, '#ffe0a0e6');
+    pool.addColorStop(0.3, '#f2ad5590');
+    pool.addColorStop(1, '#f2ad5500');
+    c.fillStyle = pool;
+    c.fillRect(0, 0, 256, 512);
+    c.fillStyle = '#35190a80';
+    if (variant) {
+      // A doorway to the next office and a run of service pipe.
+      c.fillRect(142, 160, 84, 352);
+      c.fillRect(0, 76, 256, 9);
+      c.fillRect(0, 96, 256, 5);
+      c.fillStyle = '#e9a95470';
+      c.fillRect(160, 188, 48, 78);
+    } else {
+      // Ledger racks and a framed deck plan.
+      for (const y of [250, 318, 386]) {
+        c.fillRect(20, y, 132, 8);
+        for (let x = 24, i = 0; x < 144; x += 14, i++) c.fillRect(x, y - 28 - (i * 7) % 17, 10, 28 + (i * 7) % 17);
+      }
+      c.fillRect(166, 236, 68, 88);
+      c.fillStyle = '#e5b97085';
+      c.fillRect(172, 242, 56, 76);
+    }
+  }, [132, 76, 34]);
+  return std(0xffffff, 0.9, 0, { map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.62 });
+}
+
+const PANE_W = 0.8;
+const PANE_H = 1.78;
+
+/**
+ * The offices behind the stair's wired glass, standing in the thickness of the omitted shell tiles
+ * (`ud_stair_window_wall`): x -2 to 6, z -2 to the glass. Furniture is layered at several depths so it slides
+ * against the mullions and the far wall as Jay climbs. `sill(x)` is the foot of the pane centred on x.
+ */
+function stairOffices(b: PieceBuilder, f: Trim, m: Materials, sill: (x: number) => number, height: number) {
+  const cream = resolvePalette({ material: 'cleanWall' }, m).wallMain;
+  const walls = [farWall(0), farWall(1)];
+  const dark = enamel(0x21150d, 0.75);
+  const wood = std(0x704020, 0.68, 0, { emissive: 0x2b1507 });
+  const paper = std(0xd9bd88, 0.9, 0, { emissive: 0x4a3418 });
+  const oxblood = std(0x6b241a, 0.8, 0, { emissive: 0x240a05 });
+  const highlight = lit(0xffc06a, 0.75);
+  const box = (mat: THREE.Material, w: number, h: number, d: number, frame: THREE.Matrix4) => b.add(new THREE.BoxGeometry(w, h, d), mat, frame);
+  const disc = (mat: THREE.Material, top: number, bottom: number, h: number, frame: THREE.Matrix4) => b.add(new THREE.CylinderGeometry(top, bottom, h, 16), mat, frame);
+
+  // Each takes a frame on its pane's centre line at sill height. Depths are absolute: far wall -1.975, glass -1.61.
+  function pendant(at0: THREE.Matrix4, x: number, y: number) {
+    bar(b, f.dark, 0.008, [x, y, -1.8], [x, PANE_H, -1.8], at0);
+    disc(f.bronze, 0.035, 0.12, 0.1, mul(at0, at(x, y, -1.8)));
+    disc(f.lamp, 0.105, 0.105, 0.012, mul(at0, at(x, y - 0.056, -1.8)));
+    b.add(new THREE.SphereGeometry(0.036, 10, 8), f.lamp, mul(at0, at(x, y - 0.075, -1.8)));
+  }
+  function deskLamp(at0: THREE.Matrix4, x: number, dir: number) {
+    disc(dark, 0.055, 0.07, 0.028, mul(at0, at(x, 0.116, -1.7)));
+    bar(b, dark, 0.012, [x, 0.12, -1.7], [x - dir * 0.09, 0.37, -1.7], at0);
+    bar(b, dark, 0.012, [x - dir * 0.09, 0.37, -1.7], [x + dir * 0.07, 0.54, -1.7], at0);
+    disc(dark, 0.028, 0.076, 0.11, mul(at0, at(x + dir * 0.11, 0.515, -1.7, 0, 0, dir * 0.7)));
+    disc(f.lamp, 0.052, 0.052, 0.008, mul(at0, at(x + dir * 0.147, 0.472, -1.7, 0, 0, dir * 0.7)));
+  }
+  function chair(at0: THREE.Matrix4, x: number) {
+    for (const s of [-1, 1]) bar(b, dark, 0.016, [x + s * 0.12, -0.02, -1.685], [x + s * 0.105, 0.43, -1.685], at0);
+    for (const [y, h] of [[0.23, 0.035], [0.31, 0.035], [0.42, 0.075]] as const) box(dark, 0.25, h, 0.028, mul(at0, at(x, y, -1.685)));
+  }
+  function radio(at0: THREE.Matrix4, x: number) {
+    b.add(rounded(0.27, 0.19, 0.1, 0.05, 1), dark, mul(at0, at(x, 0.198, -1.81)));
+    box(highlight, 0.12, 0.034, 0.004, mul(at0, at(x - 0.045, 0.22, -1.757)));
+    for (const dx of [0.055, 0.095]) disc(f.bronze, 0.017, 0.017, 0.016, mul(at0, at(x + dx, 0.17, -1.754, PI / 2)));
+  }
+  function books(at0: THREE.Matrix4, x: number) {
+    [oxblood, paper, f.green].forEach((mat, i) => box(mat, 0.19 - i * 0.018, 0.038, 0.13, mul(at0, at(x + i * 0.008, 0.122 + i * 0.039, -1.79, 0, i * 0.11))));
+    disc(paper, 0.031, 0.027, 0.075, mul(at0, at(x + 0.14, 0.14, -1.71)));
+  }
+  function cabinet(at0: THREE.Matrix4, x: number) {
+    box(dark, 0.27, 0.66, 0.14, mul(at0, at(x, 0.43, -1.9)));
+    for (const y of [0.22, 0.43, 0.64]) {
+      box(wood, 0.245, 0.19, 0.012, mul(at0, at(x, y, -1.824)));
+      box(f.bronze, 0.085, 0.018, 0.012, mul(at0, at(x, y + 0.035, -1.812)));
+    }
+    box(highlight, 0.27, 0.007, 0.007, mul(at0, at(x, 0.76, -1.825)));
+  }
+  function shelves(at0: THREE.Matrix4, x: number, y: number) {
+    for (const row of [0, 1]) {
+      const yy = y + row * 0.33;
+      box(wood, 0.62, 0.025, 0.11, mul(at0, at(x, yy, -1.918)));
+      box(highlight, 0.62, 0.005, 0.005, mul(at0, at(x, yy + 0.013, -1.862)));
+      for (let i = 0; i < 7; i++) {
+        if ((i + row * 2) % 6 === 4) continue;
+        const h = 0.14 + ((i * 5 + row * 3) % 7) * 0.016;
+        box([oxblood, f.green, paper, dark][(i + row) % 4]!, 0.052, h, 0.08, mul(at0, at(x - 0.24 + i * 0.077, yy + 0.012 + h / 2, -1.915)));
+      }
+    }
+  }
+  function coat(at0: THREE.Matrix4, x: number) {
+    b.add(rounded(0.21, 0.55, 0.07, 0.07, 2), dark, mul(at0, at(x, 0.64, -1.925)));
+    b.add(rounded(0.32, 0.12, 0.072, 0.05, 1), dark, mul(at0, at(x, 0.86, -1.924)));
+    disc(dark, 0.055, 0.065, 0.1, mul(at0, at(x, 0.95, -1.925)));
+    box(f.bronze, 0.42, 0.022, 0.02, mul(at0, at(x, 1.02, -1.96)));
+  }
+
+  const rooms: Array<(at0: THREE.Matrix4) => void> = [
+    (p) => { shelves(p, -0.02, 0.6); deskLamp(p, -0.18, 1); books(p, 0.16); },
+    (p) => { pendant(p, 0.18, 1.27); chair(p, -0.13); books(p, 0.14); },
+    (p) => { cabinet(p, 0.2); radio(p, -0.16); dial(b, f, mul(p, at(-0.13, 0.98, -1.88)), 0.11, -1.2, true); },
+    (p) => { pendant(p, -0.17, 1.17); deskLamp(p, 0.2, -1); books(p, -0.18); },
+    (p) => { shelves(p, 0.02, 0.56); chair(p, 0.14); },
+    (p) => { pendant(p, 0.2, 1.26); coat(p, -0.16); books(p, 0.08); },
+    (p) => { shelves(p, 0, 0.66); radio(p, 0.15); deskLamp(p, -0.21, 1); },
+    (p) => { pendant(p, -0.19, 1.2); cabinet(p, -0.17); chair(p, 0.18); },
+    (p) => { shelves(p, 0, 0.61); chair(p, -0.11); books(p, 0.15); },
+    (p) => { pendant(p, 0.06, 1.18); deskLamp(p, 0.18, -1); radio(p, -0.19); },
+  ];
+
+  // Sealed back of the whole cavity, then the two end jambs.
+  box(f.dark, 8, height, 0.02, at(2, height / 2, -1.988));
+  let low = sill(-1.6);
+  rooms.forEach((furnish, i) => {
+    const x = -2 + (i + 0.5) * PANE_W;
+    const y = sill(x);
+    const top = y + PANE_H;
+    const p = at(x, y, 0);
+    box(f.oak, PANE_W, y, 0.295, at(x, y / 2, -1.8275));
+    box(cream, PANE_W, height - top, 0.265, at(x, (height + top) / 2, -1.8425));
+    b.add(new THREE.PlaneGeometry(PANE_W, PANE_H), walls[i % 2]!, at(x, y + PANE_H / 2, -1.975));
+    // Desk run: top, lit front edge and the shadowed apron under it.
+    box(wood, 0.76, 0.035, 0.22, mul(p, at(0, 0.085, -1.84)));
+    box(highlight, 0.76, 0.006, 0.006, mul(p, at(0, 0.105, -1.728)));
+    box(dark, 0.76, 0.07, 0.02, mul(p, at(0, 0.035, -1.75)));
+    furnish(p);
+    // Timber glazing frame.
+    box(f.oak, PANE_W, 0.07, 0.1, mul(p, at(0, 0, -1.625)));
+    box(f.bronze, PANE_W, 0.026, 0.014, mul(p, at(0, 0.018, -1.568)));
+    box(f.oak, PANE_W, 0.075, 0.09, mul(p, at(0, PANE_H, -1.61)));
+    box(f.oak, PANE_W - 0.05, 0.028, 0.035, mul(p, at(0, 1.43, -1.602)));
+    box(f.oak, 0.056, top - low + 0.07, 0.065, at(x - PANE_W / 2, (top + low) / 2, -1.603));
+    low = y;
+  });
+  box(f.oak, 0.056, PANE_H + 0.07, 0.065, at(6, low + PANE_H / 2, -1.603));
+  for (const x of [-1.975, 5.975]) box(f.oak, 0.05, sill(x) + PANE_H, 0.36, at(x, (sill(x) + PANE_H) / 2, -1.8));
+
+  const glass = wiredGlass();
+  const panes = rooms.map((_, i) => {
+    const x = -2 + (i + 0.5) * PANE_W;
+    return new THREE.PlaneGeometry(PANE_W - 0.056, PANE_H - 0.07).translate(x, sill(x) + PANE_H / 2, -1.61);
+  });
+  const mesh = new THREE.Mesh(mergeGeometries(panes)!, glass);
+  mesh.name = 'ud_stair_glazing';
+  mesh.renderOrder = 3;
+  b.dynamic(mesh);
+  for (const pane of panes) pane.dispose();
+}
+
+/**
+ * U02's north edge along the two flights: the shell tile's collider and nothing else. The stair draws the glazed
+ * offices that stand in the tile's thickness.
+ */
+const stairWindowWall: PieceDef = {
+  id: 'ud_stair_window_wall', family: 'structure', footprint: [1, 1],
+  generate(p) {
+    const b = new PieceBuilder();
+    b.solid(-2, 0, -2, 2, numParam(p, 'height', 7.6), -2 + WALL_T);
+    return b.build();
+  },
+};
 
 /** Two flights sharing one profile for treads, per-step solids, navigation nodes and balustrades.
  * Local x = -2 at the foot (54 m), x = 6 at the high landing (62 m). */
 const climb: PieceDef = {
   id: 'ud_access_stair', family: 'structure', footprint: [2, 1],
-  generate(_p, _rng, m) {
+  generate(p, _rng, m) {
     const b = new PieceBuilder();
     const f = finishes(m);
-    const wire = wiredLight();
     // Avoid 0.30 m treads exactly spanning three Recast voxels. On the full deck
     // rounding at the voxel edges erased the walkable strip above the first riser.
     const run = 3.38;
@@ -263,6 +474,7 @@ const climb: PieceDef = {
     const dx = run / n;
     const dy = rise / n;
     const half = 1.68;
+    const treadMarker = lit(0xffc77c, 0.52);
     b.nav(-2.4, 0, 0);
     function step(x: number, y: number, depth: number, landing: boolean) {
       const centre = x + depth / 2;
@@ -276,6 +488,12 @@ const climb: PieceDef = {
         const top = y + 1.01 - (landing ? 0 : dy / 2);
         bar(b, f.cream, 0.023, [centre, y, z], [centre, top, z]);
         bar(b, f.bronze, 0.046, [centre, y, z], [centre, y + 0.063, z]);
+        if (!landing) {
+          // Recessed amber markers leave a dark lane up the centre of each flight.
+          b.add(new THREE.BoxGeometry(0.016, 0.071, 0.264), f.dark, at(x, y - 0.094, s * 1.325));
+          b.add(new THREE.BoxGeometry(0.008, 0.023, 0.193), treadMarker, at(x - 0.011, y - 0.094, s * 1.325));
+          bar(b, f.bronze, 0.032, [centre, top - 0.15, z], [centre, top - 0.105, z]);
+        }
         b.solid(x, y, z - 0.055, x + depth, y + 1.04, z + 0.055);
       }
     }
@@ -290,6 +508,7 @@ const climb: PieceDef = {
       for (const s of [-1, 1]) {
         const z = s * (half - 0.06);
         bar(b, f.oak, 0.055, [x, y + 1.01, z], [x + run, y + 3.01, z]);
+        bar(b, f.bronze, 0.014, [x, y + 0.89, z], [x + run, y + 2.89, z]);
         for (const edge of [0, 1]) {
           const xx = x + edge * run;
           const yy = y + edge * rise;
@@ -315,14 +534,8 @@ const climb: PieceDef = {
       b.add(new THREE.BoxGeometry(landingEnd - landingStart, 0.055, 0.065), f.oak, at(2, 3.16, s * 1.657));
       for (const x of [1.68, 2.32]) bar(b, f.cream, 0.022, [x, 2, s * 1.62], [x, 3, s * 1.62]);
     }
-    for (let i = 0; i < 11; i++) {
-      const x = -2.65 + i * 0.81;
-      const bottom = 1.29 + Math.min(2, Math.max(0, x + 2) * rise / run) + Math.max(0, x - landingEnd) * rise / run;
-      b.add(new THREE.BoxGeometry(0.807, 1.91, 0.105), f.oak, at(x, bottom + 0.94, -1.667));
-      b.add(new THREE.PlaneGeometry(0.744, 1.785), wire, at(x, bottom + 0.94, -1.61));
-      b.add(new THREE.BoxGeometry(0.045, 1.84, 0.05), f.oak, at(x - 0.375, bottom + 0.94, -1.597));
-      b.add(new THREE.BoxGeometry(0.796, 0.035, 0.074), f.bronze, at(x, bottom + 0.053, -1.57));
-    }
+    const sill = (x: number) => 1.38 + Math.min(2, Math.max(0, x + 2) * rise / run) + Math.max(0, x - landingEnd) * rise / run;
+    stairOffices(b, f, m, sill, numParam(p, 'height', 7.6));
     tiles(b, f, 6, 4, 3.75);
     for (const z of [0.82, 1.06, 1.29]) bar(b, m.steelBrushed, 0.067, [-5.72, 7.19, z], [9.75, 7.19, z]);
     for (const x of [-1.86, 1.98, 5.92]) {
@@ -411,16 +624,52 @@ function watchGallery(b: PieceBuilder, f: Trim, m: Materials) {
   b.add(new THREE.BoxGeometry(15.24, 0.36, 1.82), f.green, at(0, 3.99, -6.8));
   b.add(new THREE.BoxGeometry(15.24, 0.23, 1.82), f.dark, at(0, 6.87, -6.8));
   b.add(new THREE.BoxGeometry(15.19, 0.37, 0.14), f.cream, at(0, 4.33, -6.01));
-  b.add(new THREE.PlaneGeometry(15.16, 2.25), m.glass, at(0, 5.63, -6.02));
+  b.add(new THREE.PlaneGeometry(15.16, 2.25), m.antiGlareGlass, at(0, 5.63, -6.02));
   b.solid(-7.62, 3.81, -7.72, 7.62, 6.99, -5.88, 'metal');
   for (const y of [4.53, 6.16, 6.73]) b.add(new THREE.BoxGeometry(15.22, 0.067, 0.115), f.dark, at(0, y, -6.02));
   for (let i = -8; i <= 8; i++) b.add(new THREE.BoxGeometry(i % 4 ? 0.046 : 0.11, 2.36, 0.111), f.dark, at(i * 0.945, 5.59, -6.02));
-  const back = std(0x976444, 0.82, 0, { emissive: 0x3c2515 });
+  // Bake the four pendant pools onto the rear partition. The desks, files and shutters in
+  // front still move in parallax and don't compete for the lights needed on the hall floor.
+  const panel = canvasTexture(512, 352, (c) => {
+    const wash = c.createRadialGradient(256, 176, 5, 256, 176, 264);
+    wash.addColorStop(0, '#ffc078');
+    wash.addColorStop(0.47, '#ab5f2c');
+    wash.addColorStop(1, '#2d1911');
+    c.fillStyle = wash;
+    c.fillRect(0, 0, 512, 352);
+    c.fillStyle = '#22100399';
+    for (let i = 0; i < 5; i++) c.fillRect(64 + i * 96, 0, 2, 352);
+    c.fillRect(0, 0, 512, 49);
+    c.fillRect(0, 214, 512, 138);
+  });
+  const back = std(0x6a4f3a, 0.82, 0, { map: panel, emissive: 0xffffff, emissiveMap: panel, emissiveIntensity: 0.69 });
+  const file = enamel(0x792719, 0.8);
+  const labels = lit(0xe7b282, 0.36);
+  const phosphor = lit(0x72cfba, 0.31);
   for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * 3.78;
     b.add(new THREE.BoxGeometry(3.745, 2.55, 0.078), back, at(x, 5.45, -7.52));
     b.add(new THREE.BoxGeometry(2.42, 0.08, 0.56), f.oak, at(x, 4.92, -7.15));
     b.add(new THREE.BoxGeometry(2.37, 0.71, 0.44), f.green, at(x, 4.53, -7.18));
+    const side = i % 2 ? -1 : 1;
+    const rack = x + side * 0.88;
+    for (let row = 0; row < 2; row++) {
+      const shelf = 5.49 + row * 0.4;
+      b.add(new THREE.BoxGeometry(1.22, 0.044, 0.26), f.oak, at(rack, shelf, -7.35));
+      for (let j = 0; j < 11; j++) {
+        if ((i + j + row * 3) % 7 < 2) continue;
+        const h = 0.25 + (j * 7 + i) % 3 * 0.041;
+        const bx = rack - 0.5 + j * 0.1;
+        b.add(new THREE.BoxGeometry(0.087, h, 0.211), j % 3 ? f.green : file, at(bx, shelf + 0.022 + h / 2, -7.34));
+        b.add(new THREE.BoxGeometry(0.06, 0.052, 0.009), labels, at(bx, shelf + 0.16, -7.23));
+      }
+    }
+    const terminal = x - side * 0.68;
+    b.add(rounded(0.54, 0.439, 0.38, 0.04, 1), f.dark, at(terminal, 5.18, -7.19));
+    b.add(rounded(0.421, 0.273, 0.04, 0.02, 1), i === 1 ? phosphor : f.green, at(terminal, 5.213, -7));
+    for (let j = 0; j < 3; j++) {
+      b.add(new THREE.BoxGeometry(0.24, 0.047, 0.27), j === 1 ? f.cream : file, at(rack + j * 0.014, 4.984 + j * 0.048, -7.141, 0, j * 0.13));
+    }
     for (const s of [-1, 1]) {
       const xx = x + s * 0.72;
       b.add(rounded(0.52, 0.61, 0.12, 0.052, 1), f.dark, at(xx, 5.01, -6.43, 0.13, i * 0.17));
@@ -431,6 +680,9 @@ function watchGallery(b: PieceBuilder, f: Trim, m: Materials) {
     b.add(new THREE.CylinderGeometry(0.09, 0.27, 0.18, 16), f.bronze, at(x, 5.94, -6.86));
     b.add(new THREE.CylinderGeometry(0.23, 0.22, 0.04, 16), f.lamp, at(x, 5.83, -6.86));
     b.add(new THREE.BoxGeometry(0.02, 2.58, 1.39), f.dark, at(x + 1.89, 5.46, -6.77));
+    for (let j = 0; j < [5, 2, 9, 4][i]!; j++) {
+      b.add(new THREE.BoxGeometry(3.71, 0.054, 0.105), f.dark, at(x, 6.703 - j * 0.098, -6.141, 0.38));
+    }
   }
   for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.16, 2.66, 1.81), f.dark, at(s * 7.55, 5.46, -6.8));
 }
@@ -445,29 +697,78 @@ function hallFrame(b: PieceBuilder, f: Trim) {
     b.add(new THREE.BoxGeometry(width, 0.066, 0.105), f.oak, at(x, 1.465, z, 0, yaw));
     b.add(new THREE.BoxGeometry(width, 0.138, 0.106), f.dark, at(x, 0.073, z, 0, yaw));
   }
+  // One swept steel web with a rolled inner flange. Keep the feet within the existing column solids.
+  const web = new THREE.Shape();
+  web.moveTo(-7.575, 0);
+  web.lineTo(-7.575, 7.96);
+  web.lineTo(7.575, 7.96);
+  web.lineTo(7.575, 0);
+  web.lineTo(7.36, 0);
+  web.absarc(5.8, 5.66, 1.56, 0, PI / 2);
+  web.absarc(-5.8, 5.66, 1.56, PI / 2, PI);
+  web.lineTo(-7.36, 0);
+  web.closePath();
+  function punch(x: number, y: number, r: number) {
+    const hole = new THREE.Path();
+    hole.absarc(x, y, r, 0, PI * 2);
+    web.holes.push(hole);
+  }
+  for (let i = -7; i <= 7; i++) punch(i * 0.98, 7.56, 0.17);
+  for (const s of [-1, 1]) {
+    punch(7.11 * s, 6.975, 0.159);
+    for (let i = 0; i < 9; i++) punch(s * 7.463, 1.76 + i * 0.54, 0.073);
+  }
+  const rib = new THREE.ExtrudeGeometry(web, { depth: 0.16, bevelEnabled: false, curveSegments: 7 });
+  const rim = new THREE.Shape();
+  rim.absarc(0, 0, 1.525, 0, PI / 2);
+  rim.absarc(0, 0, 1.592, PI / 2, 0, true);
+  rim.closePath();
+  const elbow = new THREE.ExtrudeGeometry(rim, { depth: 0.32, bevelEnabled: false, curveSegments: 14 });
   for (const z of [-5.67, 0, 5.67]) {
-    const shape = new THREE.Shape();
-    shape.moveTo(-7.56, 7.22);
-    shape.lineTo(7.56, 7.22);
-    shape.lineTo(7.56, 7.96);
-    shape.lineTo(-7.56, 7.96);
-    shape.closePath();
-    for (let i = -6; i <= 6; i++) {
-      const hole = new THREE.Path();
-      hole.absarc(i, 7.56, 0.17, 0, PI * 2);
-      shape.holes.push(hole);
-    }
-    b.add(new THREE.ExtrudeGeometry(shape, { depth: 0.19, bevelEnabled: false, curveSegments: 7 }), f.cream, at(0, 0, z - 0.095));
-    for (const y of [7.22, 7.92]) b.add(new THREE.BoxGeometry(15.15, 0.058, 0.346), f.cream, at(0, y, z));
+    b.add(rib.clone(), f.cream, at(0, 0, z - 0.08));
+    b.add(new THREE.BoxGeometry(11.6, 0.067, 0.32), f.cream, at(0, 7.219, z));
+    b.add(new THREE.BoxGeometry(15.15, 0.058, 0.346), f.cream, at(0, 7.92, z));
     for (const s of [-1, 1]) {
       const x = s * 7.45;
-      b.add(new THREE.BoxGeometry(0.25, 7.25, 0.32), f.cream, at(x, 3.6, z));
-      b.add(new THREE.BoxGeometry(0.24, 1.68, 0.32), f.cream, at(x - s * 0.59, 6.69, z, 0, 0, s * PI / 4));
+      b.add(elbow.clone(), f.cream, at(s * 5.8, 5.66, z - 0.16, 0, 0, s > 0 ? 0 : PI / 2));
+      b.add(new THREE.BoxGeometry(0.067, 5.66, 0.32), f.cream, at(s * 7.359, 2.83, z));
+      b.add(new THREE.BoxGeometry(0.25, 0.26, 0.32), f.dark, at(x, 0.13, z));
       b.solidC(x, 3.6, z, 0.25, 7.2, 0.32, 'metal');
-      for (let y = 0.46; y < 6; y += 0.42) b.add(new THREE.CylinderGeometry(0.027, 0.027, 0.034, 6), f.bronze, at(x, y, z + 0.16, PI / 2));
+      for (let y = 0.41; y < 6; y += 0.54) b.add(new THREE.CylinderGeometry(0.024, 0.024, 0.2, 6), f.bronze, at(x, y, z, PI / 2));
+    }
+  }
+  rib.dispose();
+  elbow.dispose();
+  // From Security the blank end wall is the largest thing in view. A
+  // vitreous-enamel lifebelt and stepped wings face the records gallery.
+  const centre = at(0.82, 5.09, 7.625, 0, PI);
+  const white = lit(0xffdfa9, 0.62);
+  const red = lit(0xc64720, 0.47);
+  b.add(new THREE.CircleGeometry(1.398, 48), f.green, centre);
+  b.add(new THREE.TorusGeometry(1.377, 0.035, 6, 48), f.bronze, mul(centre, at(0, 0, 0.031)));
+  for (let i = 0; i < 8; i++) {
+    b.add(new THREE.TorusGeometry(0.876, 0.184, 8, 8, PI / 4), i % 2 ? white : red,
+      mul(centre, at(0, 0, 0.099, 0, 0, (i - 0.5) * PI / 4)));
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const w = 3.22 - 0.59 * i;
+      b.add(new THREE.BoxGeometry(w, 0.152, 0.104), f.bronze, mul(centre, at(s * (1.56 + w / 2), 0.29 - i * 0.29, 0.026)));
+      b.add(new THREE.BoxGeometry(w - 0.113, 0.047, 0.03), white, mul(centre, at(s * (1.56 + w / 2), 0.29 - i * 0.29, 0.082)));
     }
   }
   for (const s of [-1, 1]) {
+    // Clerestory vents in the otherwise blind bays above the lifejackets.
+    for (const z of [-2.83, 2.83]) {
+      b.add(new THREE.BoxGeometry(0.18, 1.68, 4.98), f.dark, at(s * 7.591, 5.517, z));
+      for (let j = -4; j <= 4; j++) {
+        b.add(new THREE.BoxGeometry(0.214, 0.045, 4.92), f.green, at(s * 7.441, 5.53 + j * 0.177, z, 0, 0, s * 0.42));
+      }
+      for (const dz of [-2.42, -0.814, 0.814, 2.42]) {
+        b.add(new THREE.BoxGeometry(0.227, 1.75, 0.066), f.cream, at(s * 7.435, 5.517, z + dz));
+      }
+      b.add(new THREE.BoxGeometry(0.104, 0.042, 4.83), white, at(s * 7.421, 4.721, z));
+    }
     for (const z of [-4.5, 1.3, 6.82]) sconce(b, f, at(7.57 * s, 2.62, z, 0, -s * PI / 2));
     for (const y of [4.06, 4.23]) bar(b, f.bronze, 0.03, [s * 7.45, y, -5.84], [s * 7.45, y, 7.6]);
     for (const x of [-6.3, -1.6, 5.85]) {
@@ -662,12 +963,53 @@ const waiting: PieceDef = {
 };
 
 /** Open vault. A lit, empty recess and bloody palm reader opposite the bank of monitors. */
+/** Open issue locker. The session mounts two copies of the weapon on the back plate. */
+const rifleLocker: PieceDef = {
+  id: 'ud_rifle_locker', family: 'prop', footprint: [0, 0],
+  generate(_p, _rng, m) {
+    const b = new PieceBuilder();
+    const f = finishes(m);
+    const lining = std(0x758783, 0.67, 0, { emissive: 0x475a56, emissiveIntensity: 0.43 });
+    b.add(rounded(1.23, 2.01, 0.17, 0.026), f.green, at(0, 1.005, -0.182));
+    b.add(rounded(1.12, 1.23, 0.04, 0.018), lining, at(0, 1.056, -0.086));
+    for (const s of [-1, 1]) {
+      b.add(rounded(0.076, 2, 0.55, 0.014), f.green, at(s * 0.58, 1, 0));
+      b.add(rounded(0.022, 1.17, 0.023, 0.006), f.lamp, at(s * 0.536, 1.07, 0.053));
+      for (const y of [0.14, 1.8]) {
+        b.add(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 6), f.bronze, at(s * 0.58, y, 0.277, PI / 2));
+      }
+      // Rubber heel cups, felt-lined barrel rests and a spare magazine bin.
+      const x = s * 0.263;
+      b.add(rounded(0.37, 0.09, 0.28, 0.016), m.black, at(x, 0.625, 0.087));
+      for (const k of [-1, 1]) {
+        b.add(rounded(0.042, 0.066, 0.212, 0.007), m.steelDark, at(x + k * 0.055, 1.32, 0.029));
+        b.add(rounded(0.036, 0.074, 0.05, 0.006), f.bronze, at(x + k * 0.055, 1.32, 0.13));
+      }
+      b.add(rounded(0.49, 0.272, 0.058, 0.008), m.steelDark, at(s * 0.269, 0.246, 0.233));
+      for (let i = -1; i <= 1; i++) b.add(rounded(0.346, 0.014, 0.013, 0.006), m.black, at(s * 0.269, 0.221 + i * 0.045, 0.262));
+    }
+    b.add(rounded(1.1, 0.46, 0.506, 0.014), f.green, at(0, 0.23, -0.047));
+    b.add(rounded(1.12, 0.313, 0.543, 0.014), m.paintDark, at(0, 1.842, 0));
+    header(b, 'SEC–07', 'WATCH   /   RIFLE ISSUE', 1.03, 0.26, at(0, 1.84, 0.274));
+    b.add(rounded(1, 0.018, 0.055, 0.008), f.lamp, at(0, 1.68, 0.196));
+    const mount = b.dynamic(new THREE.Group());
+    mount.name = 'ud_rifle_mount';
+    mount.position.set(0, 0.67, 0.083);
+    const latch = b.dynamic(new THREE.Mesh(rounded(1.11, 0.075, 0.054, 0.012), f.bronze));
+    latch.name = 'ud_rifle_latch';
+    latch.position.set(0, 1.035, 0.225);
+    b.solidC(0, 1, 0, 1.24, 2, 0.55, 'metal');
+    return b.build();
+  },
+};
+
 const safe: PieceDef = {
   id: 'ud_vault', family: 'prop', footprint: [0, 0],
   generate(_p, rng, m) {
     const b = new PieceBuilder();
     const cyan = glow(0x7cfff6, 2.1);
     const stain = std(0x641b17, 0.28);
+    const brass = finishes(m).bronze;
     b.add(rounded(1.24, 0.83, 0.52, 0.04), m.paintDark, at(0, 0.415, 0));
     b.add(rounded(1.24, 1.08, 0.11, 0.026), m.black, at(0, 1.35, -0.207));
     for (const s of [-1, 1]) {
@@ -678,13 +1020,33 @@ const safe: PieceDef = {
     }
     b.add(rounded(0.42, 0.34, 0.03, 0.02), m.steelBrushed, at(0, 1.29, -0.125));
     b.add(rounded(0.196, 0.125, 0.018, 0.009), m.black, at(0, 1.29, -0.104));
-    for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.024, 0.07, 0.04), m.steel, at(s * 0.092, 1.29, -0.082));
+    for (const s of [-1, 1]) {
+      b.add(new THREE.BoxGeometry(0.024, 0.07, 0.04), brass, at(s * 0.092, 1.29, -0.082));
+      for (const t of [-1, 1]) {
+        b.add(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6), m.steelDark, at(s * 0.178, 1.29 + t * 0.139, -0.106, PI / 2));
+      }
+    }
     b.add(rounded(1.21, 0.34, 0.17, 0.03), m.paintDark, at(0, 2.11, -0.12));
     header(b, 'FULL ACCESS', '01   /   EMERGENCY ISSUE', 1.14, 0.29, at(0, 2.11, -0.028));
     const hinge = at(-0.57, 1.35, 0.29, 0, -1.93, 0);
     b.add(rounded(1.04, 1.03, 0.112, 0.024), m.paintDark, hinge.clone().multiply(at(0.52, 0, 0)));
-    b.add(rounded(0.88, 0.88, 0.05, 0.018), m.steel, hinge.clone().multiply(at(0.52, 0, -0.07)));
-    for (let i = -2; i <= 2; i++) b.add(new THREE.CylinderGeometry(0.036, 0.036, 0.21, 10), m.steelBrushed, hinge.clone().multiply(at(1.037, i * 0.17, 0, 0, 0, Math.PI / 2)));
+    // Looking from the locker, the inside of the open door shows the boltwork at eye level.
+    b.add(rounded(0.88, 0.88, 0.05, 0.018), m.steelScratched, mul(hinge, at(0.52, 0, -0.07)));
+    for (let i = -2; i <= 2; i++) {
+      const y = i * 0.17;
+      bar(b, m.steelBrushed, 0.036, [0.7, y, -0.111], [1.142, y, -0.111], hinge);
+      bar(b, brass, 0.051, [0.912, y, -0.111], [0.965, y, -0.111], hinge);
+    }
+    b.add(rounded(0.115, 0.778, 0.065, 0.012, 1), m.steelDark, mul(hinge, at(0.711, 0, -0.133)));
+    for (const s of [-1, 1]) {
+      bar(b, brass, 0.022, [0.45, 0, -0.14], [0.7, s * 0.243, -0.14], hinge);
+      for (const x of [0.138, 0.71]) {
+        b.add(new THREE.CylinderGeometry(0.021, 0.021, 0.019, 6), brass, mul(hinge, at(x, s * 0.374, x < 0.5 ? -0.102 : -0.166, PI / 2)));
+      }
+    }
+    bar(b, m.steelDark, 0.173, [0.45, 0, -0.09], [0.45, 0, -0.16], hinge);
+    b.add(new THREE.TorusGeometry(0.146, 0.01, 6, 24), brass, mul(hinge, at(0.45, 0, -0.16)));
+    bar(b, m.steelBrushed, 0.069, [0.45, 0, -0.16], [0.45, 0, -0.184], hinge);
     b.add(rounded(0.31, 0.47, 0.28, 0.03), m.steelBrushed, at(0.83, 1.35, -0.074));
     b.add(rounded(0.25, 0.37, 0.03, 0.016), m.black, at(0.83, 1.35, 0.075));
     b.add(new THREE.BoxGeometry(0.204, 0.015, 0.02), cyan, at(0.83, 1.497, 0.09));
@@ -713,4 +1075,4 @@ const soffit: PieceDef = {
   },
 };
 
-export const UPPER_OPENING_PIECES = [hooks, climb, atrium, issue, waiting, safe, soffit];
+export const UPPER_OPENING_PIECES = [hooks, climb, stairWindowWall, atrium, issue, waiting, rifleLocker, safe, soffit];

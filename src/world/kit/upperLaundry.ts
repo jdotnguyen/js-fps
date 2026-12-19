@@ -5,7 +5,8 @@ import { layoutWord } from '../../render/logo.ts';
 import { SIGN_GLYPHS } from '../../render/signLetters.ts';
 import { at, cylinderBetween, pipe, rounded } from './geom.ts';
 import { PieceBuilder, boolParam, numParam, strParam, type PieceDef } from './types.ts';
-import { COVERALL_HOOK, addCageLamp, addCoverall, canvasTexture, clothMaterials, glow, mul, std, type ClothSink } from './upperIndustryShared.ts';
+import { COVERALL_HOOK, addCageLamp, addCoverall, canvasTexture, clothMaterials, glow, lcg, mul, std, type ClothSink } from './upperIndustryShared.ts';
+import { steam } from './upperSteam.ts';
 
 /**
  * The Laundry, U12 (openspec ep04-upper-deck-art D4, `docs/ep04-map.md`): the painting `laundry.png` built at body
@@ -182,6 +183,34 @@ const coverallRailPiece: PieceDef = {
       b.add(new THREE.BoxGeometry(0.12, 0.012, 0.12), dark, at(x, ceiling - 0.006, 0));
     }
 
+    // A hooded inspection strip edges the shoulders of the transverse row.
+    // The lower legs stay in silhouette against the light from the far cage.
+    if (along) {
+      // Suspended batch numbers break up the long rank of identical coats.
+      // Leave the reveal at the far lamp and the moving hems unobstructed.
+      for (const [i, x] of [-L * 0.31, 0, L * 0.31].entries()) {
+        const y = railY + 0.852;
+        for (const dx of [-0.311, 0.311]) {
+          const span = trackY - y - 0.066;
+          b.add(new THREE.CylinderGeometry(0.012, 0.012, span, 6), galv, at(x + dx, y + span / 2, 0.019));
+        }
+        plate(b, '0' + (i + 1), x, y, 0.04, 0.477);
+        b.add(new THREE.BoxGeometry(0.816, 0.059, 0.132), bronze, at(x, y + 0.276, 0.033));
+      }
+      const lens = glow(0xd0f1ef, 0.96);
+      lens.userData.glow = true;
+      const pitch = (L - 0.3) / (drops - 1);
+      for (let i = 0; i < drops - 1; i += 2) {
+        const x = -L / 2 + 0.15 + pitch * (i + 0.5);
+        const y = railY + 0.32;
+        b.add(new THREE.BoxGeometry(pitch + 0.09, 0.087, 0.22), dark, at(x, y, 0.058));
+        b.add(new THREE.BoxGeometry(pitch - 0.19, 0.042, 0.071), lens, at(x, y - 0.056, 0.129));
+        for (const end of [-1, 1]) {
+          b.add(new THREE.BoxGeometry(0.075, 0.156, 0.26), galv, at(x + end * pitch / 2, y, 0.059));
+        }
+      }
+    }
+
     // The near rail turns west into the transverse row. Its return drops 10 cm to the shoe reveal.
     if (crossing) {
       const end = L / 2;
@@ -225,7 +254,9 @@ const coverallRailPiece: PieceDef = {
         continue;
       }
       const base = along ? (facing > 0 ? 0 : Math.PI) : facing > 0 ? Math.PI / 2 : -Math.PI / 2;
-      const yaw = base + (crossing ? 0.42 : 0) + rng.range(-0.22, 0.22);
+      // The end garment has turned on its hook. Leave the route to the shoes intact.
+      const turn = crossing && i === 0 ? -0.32 : crossing ? 0.63 : 0;
+      const yaw = base + turn + rng.range(-0.22, 0.22);
       if (crossing) {
         b.add(new THREE.CylinderGeometry(0.047, 0.047, 0.1, 14), dark, at(x, railY + 0.11, 0, Math.PI / 2));
         b.add(new THREE.CylinderGeometry(0.023, 0.023, 0.115, 10), bronze, at(x, railY + 0.11, 0, Math.PI / 2));
@@ -248,7 +279,7 @@ const coverallRailPiece: PieceDef = {
       batch.into(swing);
       b.dynamic(hook);
       const period = rng.range(3.4, 5.2);
-      const amp = rng.range(0.022, 0.036);
+      const amp = rng.range(0.038, 0.055);
       const off = rng.range(0, Math.PI * 2);
       const w = (Math.PI * 2) / period;
       b.tick((t) => {
@@ -286,6 +317,63 @@ const DRYER_W = 1.7;
 const DRYER_D = 1.15;
 const DRYER_H = 2.35;
 
+// A towel caught by a rib rides up the shell, falls back and rolls into the next rib.
+// Keep the door, reflections, glass grime and hinges stationary.
+function tumblingLoad(b: PieceBuilder, x: number, y: number, z: number, phase: number) {
+  const rotor = b.dynamic(new THREE.Group());
+  rotor.position.set(x, y, z - 0.27);
+  const fins = new MergedBatch();
+  const nickel = std(0xa0a8a9, 0.38, 0.6, { emissive: 0x594c36 });
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3;
+    fins.add(rounded(0.059, 0.063, 0.49, 0.017, 1), nickel, at(0.39 * Math.sin(a), -0.39 * Math.cos(a), 0, 0, 0, a));
+  }
+  fins.into(rotor);
+  const towel = new THREE.SphereGeometry(1, 36, 22);
+  const v = towel.getAttribute('position');
+  for (let i = 0; i < v.count; i++) {
+    const u = v.getX(i), h = v.getY(i), d = v.getZ(i);
+    const fold = Math.sin(u * 12 + 3 * d) * 0.017 + Math.cos(d * 17 + 5 * h) * 0.014;
+    v.setXYZ(i, u * (0.208 + fold), h * (0.112 + fold) + 0.03 * u * u, d * (0.193 + fold));
+  }
+  towel.computeVertexNormals();
+  const load = b.dynamic(new THREE.Mesh(towel, std(0xcfbea3, 0.94, 0, {
+    map: clothMaterials().cloth[0]!.map, emissive: 0x79563c, emissiveIntensity: 0.65,
+  })));
+  load.userData.noShadow = rotor.userData.noShadow = true;
+  const period = 1.08;
+  const speed = 2 * Math.PI / (3 * period);
+  b.tick(t => {
+    rotor.rotation.z = (t + phase) * speed;
+    const age = (t + phase) % period;
+    const angle = Math.min(age, 0.76) * speed;
+    const drop = Math.max(0, (age - 0.76) / (period - 0.76));
+    load.position.set(x + 0.23 * Math.sin(angle) * (1 - drop),
+      y - 0.23 * (Math.cos(angle) * (1 - drop * drop) + drop * drop), z - 0.237);
+    load.rotation.z = angle * (1 - drop);
+  });
+  b.soundLoop({ sound: 'ventFan', pos: [x, y, z], gain: 0.36, rate: 0.75 + phase * 0.14, maxDist: 10, reverb: 0.27 });
+  steam(b, [x, DRYER_H + 0.2, 0.94], false);
+}
+
+let lintMap: THREE.Texture | undefined;
+function dryerStreaks() {
+  return lintMap ??= canvasTexture(256, 256, ctx => {
+    const r = lcg(0x44b6);
+    for (let i = 0; i < 150; i++) {
+      const x = 25 + r() * 206;
+      const start = r() * 42;
+      const end = 62 + r() * 192;
+      const streak = ctx.createLinearGradient(0, start, 0, end);
+      streak.addColorStop(0, 'rgba(255,255,255,0)');
+      streak.addColorStop(0.18, 'rgba(255,255,255,0.35)');
+      streak.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = streak;
+      ctx.fillRect(x, start, 1 + r() * 7, end - start);
+    }
+  });
+}
+
 const dryerBankPiece: PieceDef = {
   id: 'laundry_dryer_bank',
   family: 'prop',
@@ -293,15 +381,15 @@ const dryerBankPiece: PieceDef = {
   generate(p, rng) {
     const b = new PieceBuilder();
     const count = Math.max(1, Math.round(numParam(p, 'count', 2)));
-    const steel = std(0x858e93, 0.34, 0.88);
+    const steel = std(0x9ca8aa, 0.39, 0.58);
     const steelDark = std(0x4b5357, 0.42, 0.82);
     const chrome = std(0xc9d0d4, 0.12, 1);
     const seam = std(0x14181b, 0.8, 0.3);
-    const glass = std(0x0b161c, 0.04, 0.4, { transparent: true, opacity: 0.42, depthWrite: false });
+    const glass = std(0x193138, 0.095, 0.22, { transparent: true, opacity: 0.29, depthWrite: false });
     const drum = std(0x6f777c, 0.3, 0.9, { side: THREE.BackSide });
     const drumBack = std(0x23292c, 0.5, 0.8);
     const panel = std(0x202629, 0.5, 0.5);
-    const grime = std(0x2a2a24, 0.95, 0.1, { transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const grime = std(0x30231a, 0.95, 0.1, { map: dryerStreaks(), transparent: true, opacity: 0.72, depthWrite: false });
     const bronze = finish(0xb29568, 0.28, 0.65);
     const ledGreen = glow(0x88be9d, 1.1, 0x0a1a10);
     const ledAmber = glow(0xffa53a, 1.8, 0x1a1006);
@@ -344,12 +432,15 @@ const dryerBankPiece: PieceDef = {
       b.add(new THREE.TorusGeometry(0.43, 0.02, 8, 40), chrome, at(cx, dy, dz + 0.07));
       b.add(new THREE.CylinderGeometry(0.42, 0.42, 0.55, 28, 1, true), drum, at(cx, dy, dz - 0.27, Math.PI / 2, 0, 0));
       b.add(new THREE.CircleGeometry(0.42, 28), drumBack, at(cx, dy, dz - 0.54));
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * Math.PI * 2 + rng.range(0, 1);
-        b.add(new THREE.BoxGeometry(0.06, 0.06, 0.5), steelDark, at(cx + Math.cos(a) * 0.39, dy + Math.sin(a) * 0.39, dz - 0.27, 0, 0, a));
+      if (u === 0) {
+        tumblingLoad(b, cx, dy, dz, rng.next());
+      } else {
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2 + rng.range(0, 1);
+          b.add(new THREE.BoxGeometry(0.06, 0.06, 0.5), steelDark, at(cx + Math.cos(a) * 0.39, dy + Math.sin(a) * 0.39, dz - 0.27, 0, 0, a));
+        }
+        if (rng.chance(0.6)) b.add(rounded(0.5, 0.16, 0.36, 0.07, 2), std(0xb4b1a8, 0.95), at(cx + rng.range(-0.08, 0.08), dy - 0.3, dz - 0.3, 0, 0, rng.range(-0.15, 0.15)));
       }
-      // Some laundry left in the drum, slumped at the bottom.
-      if (rng.chance(0.6)) b.add(rounded(0.5, 0.16, 0.36, 0.07, 2), std(0xb4b1a8, 0.95), at(cx + rng.range(-0.08, 0.08), dy - 0.3, dz - 0.3, 0, 0, rng.range(-0.15, 0.15)));
       const dome = new THREE.SphereGeometry(1.25, 32, 4, 0, Math.PI * 2, 0, Math.asin(0.43 / 1.25));
       const glassMesh = new THREE.Mesh(dome, glass);
       glassMesh.applyMatrix4(at(cx, dy, dz + 0.07 - 1.25 * Math.cos(Math.asin(0.43 / 1.25)), Math.PI / 2, 0, 0));
@@ -487,6 +578,22 @@ const linenTrolleyPiece: PieceDef = {
       b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14), rubber, at(x, 0.05, z, 0, 0, Math.PI / 2));
     }
     if (loaded) {
+      // Spring clips at the ends of each cage hold a linen dispatch slip.
+      // Keep both the facing and back turned carts readable from the aisle.
+      const stock = finish(0xe8d6a6, 0.93);
+      const ink = finish(0x2b4345, 0.85);
+      const stamp = finish(jacket ? 0x304864 : 0xa3492f, 0.79);
+      for (const side of [-1, 1]) {
+        const tag = at(side * W / 2, H - 0.24, 0.07, 0, side * Math.PI / 2);
+        b.add(rounded(0.292, 0.348, 0.021, 0.009, 1), ink, mul(tag, at(0, 0, 0.006)));
+        b.add(new THREE.BoxGeometry(0.26, 0.309, 0.004), stock, mul(tag, at(0, 0, 0.019)));
+        b.add(new THREE.BoxGeometry(0.092, 0.05, 0.013), frame, mul(tag, at(0, 0.148, 0.023)));
+        b.add(new THREE.BoxGeometry(0.223, 0.039, 0.003), stamp, mul(tag, at(0, 0.087, 0.022)));
+        for (let j = 0; j < 5; j++) {
+          b.add(new THREE.BoxGeometry(0.217, 0.005, 0.002), ink, mul(tag, at(0, 0.044 - j * 0.031, 0.022)));
+        }
+        b.add(new THREE.TorusGeometry(0.031, 0.004, 4, 12), stamp, mul(tag, at(0.068, -0.089, 0.026)));
+      }
       for (const y of [base, shelf]) b.add(rounded(W, 0.045, D, 0.009, 1), frame, at(0, y, 0));
       for (const side of [-1, 1]) {
         const x = side * 0.295;
@@ -558,7 +665,7 @@ const wetFloorPiece: PieceDef = {
     const r = (): number => rng.next();
     // Standing water: a black mirror for the blue lamp and the torch. A damp margin round each pool, darker and
     // glossier than the dry paint, so the edge fades instead of cutting out like ink.
-    const water = std(0x243646, 0.105, 0.38, { envMapIntensity: 1.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const water = std(0x395468, 0.145, 0.28, { envMapIntensity: 1.25, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
     const damp = std(0x0d1318, 0.2, 0.3, { transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 1.2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const flake = std(0x3f494e, 0.9, 0.05, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const stain = std(0x15191a, 0.75, 0.1, { transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -604,12 +711,27 @@ const wetFloorPiece: PieceDef = {
       inner.scale.setScalar(0.55);
       const drop = new THREE.Group();
       drop.add(ring, inner);
-      drop.position.set(rng.range(-L / 2 + 0.6, L / 2 - 0.6), 0.006, (rng.chance(0.5) ? -1 : 1) * rng.range(0.3, Math.min(0.6, spread / 2)));
+      drop.position.set(rng.range(-L / 2 + 0.6, L / 2 - 0.6), 0.011, (rng.chance(0.5) ? -1 : 1) * rng.range(0.3, Math.min(0.6, spread / 2)));
+      pool(0.42, 0.24, drop.position.x, 0.008, drop.position.z, 0);
+      const bead = glowMesh(new THREE.SphereGeometry(0.007, 6, 4), new THREE.MeshBasicMaterial({ color: 0xbdd5de }));
+      bead.position.copy(drop.position);
+      b.dynamic(bead);
       b.dynamic(drop);
       const period = rng.range(2.6, 4.4);
       const off = rng.range(0, period);
+      let falling = false;
       b.tick((t) => {
-        const u = ((t + off) % period) / 1.5;
+        const elapsed = (t + off) % period;
+        const fall = elapsed - period + 0.8;
+        bead.visible = fall > 0;
+        if (bead.visible) {
+          bead.position.y = 3.15 - 4.905 * fall * fall;
+          bead.scale.y = 1 + 4 * fall;
+        } else if (falling && i === 0 && elapsed < 0.15) {
+          b.soundAt('drip', [drop.position.x, drop.position.y, drop.position.z], { gain: 0.37 });
+        }
+        falling = bead.visible;
+        const u = elapsed / 1.5;
         drop.visible = u < 1;
         if (!drop.visible) return;
         const s = 0.03 + u * 0.26;

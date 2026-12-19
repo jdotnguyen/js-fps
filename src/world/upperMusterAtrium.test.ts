@@ -15,7 +15,8 @@ import { CollisionWorld } from './collision.ts';
 import { at } from './kit/geom.ts';
 import { STRUCTURE_PIECES } from './kit/structure.ts';
 import { CELL, DECK_H, type PieceParams } from './kit/types.ts';
-import { UPPER_OPENING_PIECES } from './kit/upperOpening.ts';
+import { accessHatch, UPPER_OPENING_PIECES } from './kit/upperOpening.ts';
+import { UPPER_OFFICE_PIECES } from './kit/upperOffice.ts';
 
 // Only the opening's static collision. The campaign test covers live door states.
 function opening() {
@@ -23,7 +24,7 @@ function opening() {
   const mats = createMaterials(8, 1);
   const level = readLevel('upper_deck') as LevelData;
   const nodes: P3[] = [];
-  const defs = [...STRUCTURE_PIECES, ...UPPER_OPENING_PIECES];
+  const defs = [accessHatch, ...STRUCTURE_PIECES, ...UPPER_OPENING_PIECES, ...UPPER_OFFICE_PIECES];
   const rng = new Rng('muster');
   function place(kit: string, params: PieceParams, matrix: THREE.Matrix4) {
     const def = defs.find(d => d.id === kit);
