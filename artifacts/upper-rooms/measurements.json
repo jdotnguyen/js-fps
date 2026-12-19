@@ -1,0 +1,7175 @@
+{
+  "views": [
+    {
+      "id": "U07",
+      "room": "U07",
+      "jump": "ud_bunks",
+      "angle": [
+        44.6,
+        4,
+        -2.9,
+        -23,
+        -9
+      ],
+      "before": {
+        "file": "before/U07",
+        "pos": [
+          44.6,
+          5.7,
+          -2.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 3228,
+        "triangles": 8862708,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 3228,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 8862708,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 179,
+        "colorEntropyBits": 4.35,
+        "edgeDensity": 0.289,
+        "luminance": {
+          "mean": 39.2,
+          "p5": 1,
+          "p95": 86.7,
+          "contrast": 85.7
+        },
+        "dominantColorShare": 0.227,
+        "nonBackgroundShare": 0.773
+      },
+      "after": {
+        "file": "after/U07",
+        "pos": [
+          44.6,
+          5.7,
+          -2.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 187,
+        "triangles": 497804,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 187,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 497804,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 161,
+        "colorEntropyBits": 4.25,
+        "edgeDensity": 0.287,
+        "luminance": {
+          "mean": 37.1,
+          "p5": 1,
+          "p95": 81.2,
+          "contrast": 80.2
+        },
+        "dominantColorShare": 0.235,
+        "nonBackgroundShare": 0.765
+      }
+    },
+    {
+      "id": "U07b",
+      "room": "U07",
+      "jump": "ud_bunks",
+      "angle": [
+        48.45,
+        4,
+        -7.8,
+        122,
+        -5
+      ],
+      "before": {
+        "file": "before/U07b",
+        "pos": [
+          48.279900000000005,
+          5.7,
+          -7.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 428,
+        "triangles": 642530,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 428,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 642530,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 148,
+        "colorEntropyBits": 3.68,
+        "edgeDensity": 0.29,
+        "luminance": {
+          "mean": 27.3,
+          "p5": 0.9,
+          "p95": 74.3,
+          "contrast": 73.4
+        },
+        "dominantColorShare": 0.387,
+        "nonBackgroundShare": 0.613
+      },
+      "after": {
+        "file": "after/U07b",
+        "pos": [
+          48.279900000000005,
+          5.7,
+          -7.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 439,
+        "triangles": 690158,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 439,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 690158,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 168,
+        "colorEntropyBits": 3.79,
+        "edgeDensity": 0.304,
+        "luminance": {
+          "mean": 28.1,
+          "p5": 1.9,
+          "p95": 74.4,
+          "contrast": 72.5
+        },
+        "dominantColorShare": 0.375,
+        "nonBackgroundShare": 0.625
+      }
+    },
+    {
+      "id": "U08",
+      "room": "U08",
+      "jump": "ud_bunks",
+      "angle": [
+        35.8,
+        4,
+        -2.9,
+        22,
+        -5
+      ],
+      "before": {
+        "file": "before/U08",
+        "pos": [
+          35.8,
+          5.7,
+          -2.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 121,
+        "triangles": 183842,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 121,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 183842,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 229,
+        "colorEntropyBits": 4.3,
+        "edgeDensity": 0.301,
+        "luminance": {
+          "mean": 36.9,
+          "p5": 0.1,
+          "p95": 104,
+          "contrast": 103.9
+        },
+        "dominantColorShare": 0.358,
+        "nonBackgroundShare": 0.642
+      },
+      "after": {
+        "file": "after/U08",
+        "pos": [
+          35.8,
+          5.7,
+          -2.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 124,
+        "triangles": 188590,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 124,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 188590,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 222,
+        "colorEntropyBits": 4.32,
+        "edgeDensity": 0.317,
+        "luminance": {
+          "mean": 36.1,
+          "p5": 0.1,
+          "p95": 100.7,
+          "contrast": 100.6
+        },
+        "dominantColorShare": 0.363,
+        "nonBackgroundShare": 0.637
+      }
+    },
+    {
+      "id": "U08b",
+      "room": "U08",
+      "jump": "ud_bunks",
+      "angle": [
+        31.4,
+        4,
+        -7.9,
+        -127,
+        -6
+      ],
+      "before": {
+        "file": "before/U08b",
+        "pos": [
+          31.4,
+          5.7,
+          -7.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 127,
+        "triangles": 190752,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 127,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 190752,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 228,
+        "colorEntropyBits": 4.5,
+        "edgeDensity": 0.283,
+        "luminance": {
+          "mean": 34.7,
+          "p5": 0.1,
+          "p95": 95.3,
+          "contrast": 95.2
+        },
+        "dominantColorShare": 0.31,
+        "nonBackgroundShare": 0.69
+      },
+      "after": {
+        "file": "after/U08b",
+        "pos": [
+          31.4,
+          5.7,
+          -7.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 132,
+        "triangles": 197732,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 132,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 197732,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 238,
+        "colorEntropyBits": 4.54,
+        "edgeDensity": 0.298,
+        "luminance": {
+          "mean": 35.1,
+          "p5": 0.1,
+          "p95": 98,
+          "contrast": 97.8
+        },
+        "dominantColorShare": 0.315,
+        "nonBackgroundShare": 0.685
+      }
+    },
+    {
+      "id": "U09",
+      "room": "U09",
+      "jump": "ud_bunks",
+      "angle": [
+        40,
+        4,
+        -2.7,
+        3,
+        -10
+      ],
+      "before": {
+        "file": "before/U09",
+        "pos": [
+          40,
+          5.7,
+          -2.7
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 165,
+        "triangles": 97626,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 165,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 97626,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 300,
+        "colorEntropyBits": 5.88,
+        "edgeDensity": 0.32,
+        "luminance": {
+          "mean": 58.7,
+          "p5": 10.7,
+          "p95": 145.6,
+          "contrast": 134.8
+        },
+        "dominantColorShare": 0.078,
+        "nonBackgroundShare": 0.922
+      },
+      "after": {
+        "file": "after/U09",
+        "pos": [
+          40,
+          5.7,
+          -2.7
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 165,
+        "triangles": 99130,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 165,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 99130,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 293,
+        "colorEntropyBits": 5.88,
+        "edgeDensity": 0.317,
+        "luminance": {
+          "mean": 58.6,
+          "p5": 10.2,
+          "p95": 145.6,
+          "contrast": 135.4
+        },
+        "dominantColorShare": 0.081,
+        "nonBackgroundShare": 0.919
+      }
+    },
+    {
+      "id": "U09b",
+      "room": "U09",
+      "jump": "ud_bunks",
+      "angle": [
+        40,
+        4,
+        -8.2,
+        164,
+        1
+      ],
+      "before": {
+        "file": "before/U09b",
+        "pos": [
+          40,
+          5.7,
+          -8.2
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 270,
+        "triangles": 418992,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 270,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 418992,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 200,
+        "colorEntropyBits": 4.21,
+        "edgeDensity": 0.266,
+        "luminance": {
+          "mean": 27.9,
+          "p5": 1,
+          "p95": 79.2,
+          "contrast": 78.2
+        },
+        "dominantColorShare": 0.33,
+        "nonBackgroundShare": 0.67
+      },
+      "after": {
+        "file": "after/U09b",
+        "pos": [
+          40,
+          5.7,
+          -8.2
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 277,
+        "triangles": 443592,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 277,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 443592,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 206,
+        "colorEntropyBits": 4.13,
+        "edgeDensity": 0.284,
+        "luminance": {
+          "mean": 27.1,
+          "p5": 1,
+          "p95": 80.1,
+          "contrast": 79.1
+        },
+        "dominantColorShare": 0.349,
+        "nonBackgroundShare": 0.651
+      }
+    },
+    {
+      "id": "U19",
+      "room": "U19",
+      "jump": "ud_bunks",
+      "angle": [
+        36.25,
+        4,
+        15,
+        -122,
+        -5
+      ],
+      "before": {
+        "file": "before/U19",
+        "pos": [
+          36.25,
+          5.7,
+          15
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 128,
+        "triangles": 374298,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 128,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 374298,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 221,
+        "colorEntropyBits": 3.01,
+        "edgeDensity": 0.159,
+        "luminance": {
+          "mean": 20.8,
+          "p5": 1,
+          "p95": 57.4,
+          "contrast": 56.4
+        },
+        "dominantColorShare": 0.537,
+        "nonBackgroundShare": 0.463
+      },
+      "after": {
+        "file": "after/U19",
+        "pos": [
+          36.25,
+          5.7,
+          15
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 131,
+        "triangles": 398356,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 131,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 398356,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 244,
+        "colorEntropyBits": 3.13,
+        "edgeDensity": 0.177,
+        "luminance": {
+          "mean": 21.7,
+          "p5": 1,
+          "p95": 61.8,
+          "contrast": 60.8
+        },
+        "dominantColorShare": 0.528,
+        "nonBackgroundShare": 0.472
+      }
+    },
+    {
+      "id": "U19b",
+      "room": "U19",
+      "jump": "ud_bunks",
+      "angle": [
+        44.36,
+        4,
+        20.89,
+        66,
+        -5
+      ],
+      "before": {
+        "file": "before/U19b",
+        "pos": [
+          44.36,
+          5.7,
+          20.5399
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 320,
+        "triangles": 503970,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 320,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 503970,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 259,
+        "colorEntropyBits": 4.13,
+        "edgeDensity": 0.185,
+        "luminance": {
+          "mean": 37.9,
+          "p5": 2,
+          "p95": 156.9,
+          "contrast": 154.9
+        },
+        "dominantColorShare": 0.341,
+        "nonBackgroundShare": 0.659
+      },
+      "after": {
+        "file": "after/U19b",
+        "pos": [
+          44.36,
+          5.7,
+          20.5399
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 333,
+        "triangles": 548286,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 333,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 548286,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 283,
+        "colorEntropyBits": 4.18,
+        "edgeDensity": 0.198,
+        "luminance": {
+          "mean": 38.1,
+          "p5": 2,
+          "p95": 156.6,
+          "contrast": 154.6
+        },
+        "dominantColorShare": 0.339,
+        "nonBackgroundShare": 0.661
+      }
+    },
+    {
+      "id": "U20",
+      "room": "U20",
+      "jump": "ud_bunks",
+      "angle": [
+        48,
+        4,
+        2.75,
+        -165,
+        -16
+      ],
+      "before": {
+        "file": "before/U20",
+        "pos": [
+          48,
+          5.7,
+          2.75
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 162,
+        "triangles": 364096,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 162,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 364096,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 214,
+        "colorEntropyBits": 5.29,
+        "edgeDensity": 0.251,
+        "luminance": {
+          "mean": 51.1,
+          "p5": 2.9,
+          "p95": 121.7,
+          "contrast": 118.8
+        },
+        "dominantColorShare": 0.159,
+        "nonBackgroundShare": 0.841
+      },
+      "after": {
+        "file": "after/U20",
+        "pos": [
+          48,
+          5.7,
+          2.75
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 164,
+        "triangles": 383496,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 164,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 383496,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 221,
+        "colorEntropyBits": 5.29,
+        "edgeDensity": 0.263,
+        "luminance": {
+          "mean": 50.6,
+          "p5": 2.5,
+          "p95": 119.8,
+          "contrast": 117.3
+        },
+        "dominantColorShare": 0.162,
+        "nonBackgroundShare": 0.838
+      }
+    },
+    {
+      "id": "U06",
+      "room": "U06",
+      "jump": "ud_bunks",
+      "angle": [
+        44,
+        4,
+        1.2,
+        142,
+        -5
+      ],
+      "before": {
+        "file": "before/U06",
+        "pos": [
+          44,
+          5.7,
+          1.2
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 296,
+        "triangles": 507198,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 296,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 507198,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 432,
+        "colorEntropyBits": 5.97,
+        "edgeDensity": 0.489,
+        "luminance": {
+          "mean": 59.4,
+          "p5": 3.6,
+          "p95": 167.5,
+          "contrast": 163.9
+        },
+        "dominantColorShare": 0.165,
+        "nonBackgroundShare": 0.835
+      },
+      "after": {
+        "file": "after/U06",
+        "pos": [
+          44,
+          5.7,
+          1.2
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 310,
+        "triangles": 551516,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 310,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 551516,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 408,
+        "colorEntropyBits": 5.96,
+        "edgeDensity": 0.488,
+        "luminance": {
+          "mean": 59.4,
+          "p5": 3.5,
+          "p95": 167.4,
+          "contrast": 163.8
+        },
+        "dominantColorShare": 0.165,
+        "nonBackgroundShare": 0.835
+      }
+    },
+    {
+      "id": "U06b",
+      "room": "U06",
+      "jump": "ud_bunks",
+      "angle": [
+        51.8,
+        4,
+        0,
+        90,
+        2
+      ],
+      "before": {
+        "file": "before/U06b",
+        "pos": [
+          51.8,
+          5.7,
+          0
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1840,
+        "triangles": 4350786,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1840,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 4350786,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 125,
+        "colorEntropyBits": 4.28,
+        "edgeDensity": 0.153,
+        "luminance": {
+          "mean": 43.4,
+          "p5": 16.4,
+          "p95": 87.8,
+          "contrast": 71.4
+        },
+        "dominantColorShare": 0.172,
+        "nonBackgroundShare": 0.828
+      },
+      "after": {
+        "file": "after/U06b",
+        "pos": [
+          51.8,
+          5.7,
+          0
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1977,
+        "triangles": 5110132,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1977,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 5110132,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 211,
+        "colorEntropyBits": 4.53,
+        "edgeDensity": 0.196,
+        "luminance": {
+          "mean": 42.4,
+          "p5": 9.7,
+          "p95": 99,
+          "contrast": 89.3
+        },
+        "dominantColorShare": 0.169,
+        "nonBackgroundShare": 0.831
+      }
+    },
+    {
+      "id": "U06c",
+      "room": "U06",
+      "jump": "ud_bunks",
+      "angle": [
+        33.8,
+        4,
+        0,
+        90,
+        2
+      ],
+      "before": {
+        "file": "before/U06c",
+        "pos": [
+          33.8,
+          5.7,
+          0
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 215,
+        "triangles": 399254,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 215,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 399254,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 226,
+        "colorEntropyBits": 2.38,
+        "edgeDensity": 0.153,
+        "luminance": {
+          "mean": 21.1,
+          "p5": 0,
+          "p95": 103.1,
+          "contrast": 103.1
+        },
+        "dominantColorShare": 0.725,
+        "nonBackgroundShare": 0.275
+      },
+      "after": {
+        "file": "after/U06c",
+        "pos": [
+          33.8,
+          5.7,
+          0
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 224,
+        "triangles": 441696,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 224,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 441696,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 252,
+        "colorEntropyBits": 2.34,
+        "edgeDensity": 0.159,
+        "luminance": {
+          "mean": 20.5,
+          "p5": 0,
+          "p95": 104.2,
+          "contrast": 104.2
+        },
+        "dominantColorShare": 0.741,
+        "nonBackgroundShare": 0.259
+      }
+    },
+    {
+      "id": "U10",
+      "room": "U10",
+      "jump": "ud_bunks",
+      "angle": [
+        32,
+        4,
+        2.85,
+        180,
+        -17
+      ],
+      "before": {
+        "file": "before/U10",
+        "pos": [
+          32,
+          5.7,
+          2.85
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1071,
+        "triangles": 2554090,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1071,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 2554090,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 116,
+        "colorEntropyBits": 3.34,
+        "edgeDensity": 0.24,
+        "luminance": {
+          "mean": 29.1,
+          "p5": 0.9,
+          "p95": 82.8,
+          "contrast": 81.8
+        },
+        "dominantColorShare": 0.451,
+        "nonBackgroundShare": 0.549
+      },
+      "after": {
+        "file": "after/U10",
+        "pos": [
+          32,
+          5.7,
+          2.85
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1083,
+        "triangles": 2642558,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1083,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 2642558,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 241,
+        "colorEntropyBits": 3.72,
+        "edgeDensity": 0.284,
+        "luminance": {
+          "mean": 30.2,
+          "p5": 1,
+          "p95": 94.6,
+          "contrast": 93.6
+        },
+        "dominantColorShare": 0.45,
+        "nonBackgroundShare": 0.55
+      }
+    },
+    {
+      "id": "U10b",
+      "room": "U10",
+      "jump": "ud_bunks",
+      "angle": [
+        32,
+        2,
+        8,
+        0,
+        14
+      ],
+      "before": {
+        "file": "before/U10b",
+        "pos": [
+          32,
+          3.7,
+          8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 221,
+        "triangles": 409134,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 221,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 409134,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 88,
+        "colorEntropyBits": 3.36,
+        "edgeDensity": 0.178,
+        "luminance": {
+          "mean": 31.7,
+          "p5": 0.1,
+          "p95": 77.6,
+          "contrast": 77.5
+        },
+        "dominantColorShare": 0.394,
+        "nonBackgroundShare": 0.606
+      },
+      "after": {
+        "file": "after/U10b",
+        "pos": [
+          32,
+          3.7,
+          8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 224,
+        "triangles": 427064,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 224,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 427064,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 328,
+        "colorEntropyBits": 4.58,
+        "edgeDensity": 0.271,
+        "luminance": {
+          "mean": 44.4,
+          "p5": 1.9,
+          "p95": 138.9,
+          "contrast": 137
+        },
+        "dominantColorShare": 0.271,
+        "nonBackgroundShare": 0.729
+      }
+    },
+    {
+      "id": "U10C",
+      "room": "U10",
+      "jump": "ud_bunks",
+      "angle": [
+        32,
+        2,
+        8.6,
+        180,
+        -12
+      ],
+      "before": {
+        "file": "before/U10C",
+        "pos": [
+          32,
+          3.7,
+          8.6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 183,
+        "triangles": 475828,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 183,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 475828,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 195,
+        "colorEntropyBits": 4.22,
+        "edgeDensity": 0.275,
+        "luminance": {
+          "mean": 40,
+          "p5": 0.7,
+          "p95": 114.6,
+          "contrast": 113.8
+        },
+        "dominantColorShare": 0.393,
+        "nonBackgroundShare": 0.607
+      },
+      "after": {
+        "file": "after/U10C",
+        "pos": [
+          32,
+          3.7,
+          8.6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 184,
+        "triangles": 503212,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 184,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 503212,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 196,
+        "colorEntropyBits": 4.23,
+        "edgeDensity": 0.272,
+        "luminance": {
+          "mean": 40.1,
+          "p5": 0.7,
+          "p95": 114.6,
+          "contrast": 113.9
+        },
+        "dominantColorShare": 0.392,
+        "nonBackgroundShare": 0.608
+      }
+    },
+    {
+      "id": "U11",
+      "room": "U11",
+      "jump": "ud_laundry",
+      "angle": [
+        20,
+        4,
+        -2.6,
+        0,
+        3
+      ],
+      "before": {
+        "file": "before/U11",
+        "pos": [
+          20,
+          5.7,
+          -2.6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1195,
+        "triangles": 3354030,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1195,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3354030,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 147,
+        "colorEntropyBits": 2.64,
+        "edgeDensity": 0.13,
+        "luminance": {
+          "mean": 16.5,
+          "p5": 0.9,
+          "p95": 53.6,
+          "contrast": 52.6
+        },
+        "dominantColorShare": 0.617,
+        "nonBackgroundShare": 0.383
+      },
+      "after": {
+        "file": "final/U11",
+        "pos": [
+          20,
+          5.7,
+          -2.6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1221,
+        "triangles": 3534118,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1221,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3534118,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 235,
+        "colorEntropyBits": 3.25,
+        "edgeDensity": 0.196,
+        "luminance": {
+          "mean": 25.2,
+          "p5": 0.9,
+          "p95": 94.5,
+          "contrast": 93.6
+        },
+        "dominantColorShare": 0.569,
+        "nonBackgroundShare": 0.431
+      }
+    },
+    {
+      "id": "U11b",
+      "room": "U11",
+      "jump": "ud_laundry",
+      "angle": [
+        20,
+        4,
+        -12.9,
+        180,
+        3
+      ],
+      "before": {
+        "file": "before/U11b",
+        "pos": [
+          20,
+          5.7,
+          -12.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 218,
+        "triangles": 426461,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 218,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 426461,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 191,
+        "colorEntropyBits": 2.5,
+        "edgeDensity": 0.123,
+        "luminance": {
+          "mean": 17.3,
+          "p5": 0.1,
+          "p95": 78.9,
+          "contrast": 78.7
+        },
+        "dominantColorShare": 0.645,
+        "nonBackgroundShare": 0.355
+      },
+      "after": {
+        "file": "final/U11b",
+        "pos": [
+          20,
+          5.7,
+          -12.9
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 221,
+        "triangles": 445561,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 221,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 445561,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 259,
+        "colorEntropyBits": 2.98,
+        "edgeDensity": 0.203,
+        "luminance": {
+          "mean": 23,
+          "p5": 0.1,
+          "p95": 95.5,
+          "contrast": 95.4
+        },
+        "dominantColorShare": 0.615,
+        "nonBackgroundShare": 0.385
+      }
+    },
+    {
+      "id": "U12",
+      "room": "U12",
+      "jump": "ud_laundry",
+      "angle": [
+        20,
+        4,
+        -15.5,
+        0
+      ],
+      "before": {
+        "file": "before/U12",
+        "pos": [
+          20,
+          5.7,
+          -15.5
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 682,
+        "triangles": 3027407,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 682,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3027407,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 129,
+        "colorEntropyBits": 3.31,
+        "edgeDensity": 0.252,
+        "luminance": {
+          "mean": 22.4,
+          "p5": 0.9,
+          "p95": 70.2,
+          "contrast": 69.3
+        },
+        "dominantColorShare": 0.479,
+        "nonBackgroundShare": 0.521
+      },
+      "after": {
+        "file": "final/U12",
+        "pos": [
+          20,
+          5.7,
+          -15.5
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 689,
+        "triangles": 3004827,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 689,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3004827,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 150,
+        "colorEntropyBits": 3.39,
+        "edgeDensity": 0.267,
+        "luminance": {
+          "mean": 22.6,
+          "p5": 0.9,
+          "p95": 73.8,
+          "contrast": 72.9
+        },
+        "dominantColorShare": 0.471,
+        "nonBackgroundShare": 0.529
+      }
+    },
+    {
+      "id": "U12b",
+      "room": "U12",
+      "jump": "ud_laundry",
+      "angle": [
+        27.54,
+        4,
+        -24.6,
+        126,
+        0
+      ],
+      "before": {
+        "file": "before/U12b",
+        "pos": [
+          27.54,
+          5.7,
+          -24.6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 714,
+        "triangles": 3042303,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 714,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3042303,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 185,
+        "colorEntropyBits": 3.57,
+        "edgeDensity": 0.178,
+        "luminance": {
+          "mean": 24.3,
+          "p5": 0.9,
+          "p95": 93,
+          "contrast": 92.1
+        },
+        "dominantColorShare": 0.377,
+        "nonBackgroundShare": 0.623
+      },
+      "after": {
+        "file": "final/U12b",
+        "pos": [
+          27.54,
+          5.7,
+          -24.6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 725,
+        "triangles": 3019947,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 725,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3019947,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 191,
+        "colorEntropyBits": 3.59,
+        "edgeDensity": 0.184,
+        "luminance": {
+          "mean": 24.4,
+          "p5": 0.9,
+          "p95": 92.8,
+          "contrast": 91.8
+        },
+        "dominantColorShare": 0.38,
+        "nonBackgroundShare": 0.62
+      }
+    },
+    {
+      "id": "U13",
+      "room": "U13",
+      "jump": "ud_laundry",
+      "angle": [
+        32,
+        4,
+        -20,
+        -90
+      ],
+      "before": {
+        "file": "before/U13",
+        "pos": [
+          32,
+          5.7,
+          -20
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 358,
+        "triangles": 579191,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 358,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 579191,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 116,
+        "colorEntropyBits": 3.73,
+        "edgeDensity": 0.115,
+        "luminance": {
+          "mean": 32.7,
+          "p5": 6.9,
+          "p95": 68,
+          "contrast": 61.1
+        },
+        "dominantColorShare": 0.197,
+        "nonBackgroundShare": 0.803
+      },
+      "after": {
+        "file": "final/U13",
+        "pos": [
+          32,
+          5.7,
+          -20
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 365,
+        "triangles": 619711,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 365,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 619711,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 130,
+        "colorEntropyBits": 3.65,
+        "edgeDensity": 0.13,
+        "luminance": {
+          "mean": 30.3,
+          "p5": 6.2,
+          "p95": 61.6,
+          "contrast": 55.4
+        },
+        "dominantColorShare": 0.209,
+        "nonBackgroundShare": 0.791
+      }
+    },
+    {
+      "id": "U13b",
+      "room": "U13",
+      "jump": "ud_laundry",
+      "angle": [
+        36,
+        4,
+        -28,
+        -90
+      ],
+      "before": {
+        "file": "before/U13b",
+        "pos": [
+          36,
+          5.7,
+          -28
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 316,
+        "triangles": 568769,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 316,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 568769,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 124,
+        "colorEntropyBits": 2.47,
+        "edgeDensity": 0.114,
+        "luminance": {
+          "mean": 13.8,
+          "p5": 0.1,
+          "p95": 44.8,
+          "contrast": 44.7
+        },
+        "dominantColorShare": 0.597,
+        "nonBackgroundShare": 0.403
+      },
+      "after": {
+        "file": "final/U13b",
+        "pos": [
+          36,
+          5.7,
+          -28
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 324,
+        "triangles": 609497,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 324,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 609497,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 121,
+        "colorEntropyBits": 2.37,
+        "edgeDensity": 0.117,
+        "luminance": {
+          "mean": 12.5,
+          "p5": 0.1,
+          "p95": 43,
+          "contrast": 42.8
+        },
+        "dominantColorShare": 0.633,
+        "nonBackgroundShare": 0.367
+      }
+    },
+    {
+      "id": "U13c",
+      "room": "U13",
+      "jump": "ud_laundry",
+      "angle": [
+        36,
+        4,
+        -12,
+        -90,
+        3
+      ],
+      "before": {
+        "file": "before/U13c",
+        "pos": [
+          36,
+          5.7,
+          -12
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 323,
+        "triangles": 570605,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 323,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 570605,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 143,
+        "colorEntropyBits": 3.08,
+        "edgeDensity": 0.12,
+        "luminance": {
+          "mean": 23.5,
+          "p5": 1.5,
+          "p95": 88.2,
+          "contrast": 86.7
+        },
+        "dominantColorShare": 0.482,
+        "nonBackgroundShare": 0.518
+      },
+      "after": {
+        "file": "final/U13c",
+        "pos": [
+          36,
+          5.7,
+          -12
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 330,
+        "triangles": 611125,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 330,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 611125,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 145,
+        "colorEntropyBits": 3.01,
+        "edgeDensity": 0.125,
+        "luminance": {
+          "mean": 22.2,
+          "p5": 0.9,
+          "p95": 83.5,
+          "contrast": 82.6
+        },
+        "dominantColorShare": 0.513,
+        "nonBackgroundShare": 0.487
+      }
+    },
+    {
+      "id": "U14",
+      "room": "U14",
+      "jump": "ud_laundry",
+      "angle": [
+        44,
+        4,
+        -24.5,
+        180,
+        8
+      ],
+      "before": {
+        "file": "before/U14",
+        "pos": [
+          44,
+          5.7,
+          -24.5
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 528,
+        "triangles": 1091382,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 528,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1091382,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 250,
+        "colorEntropyBits": 3.25,
+        "edgeDensity": 0.181,
+        "luminance": {
+          "mean": 22.2,
+          "p5": 1.9,
+          "p95": 93,
+          "contrast": 91
+        },
+        "dominantColorShare": 0.574,
+        "nonBackgroundShare": 0.426
+      },
+      "after": {
+        "file": "final/U14",
+        "pos": [
+          44,
+          5.7,
+          -24.5
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 540,
+        "triangles": 1146230,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 540,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1146230,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 255,
+        "colorEntropyBits": 3.12,
+        "edgeDensity": 0.18,
+        "luminance": {
+          "mean": 21,
+          "p5": 1.2,
+          "p95": 87,
+          "contrast": 85.8
+        },
+        "dominantColorShare": 0.599,
+        "nonBackgroundShare": 0.401
+      }
+    },
+    {
+      "id": "U14b",
+      "room": "U14",
+      "jump": "ud_laundry",
+      "angle": [
+        39.6,
+        4,
+        -16,
+        -70,
+        5
+      ],
+      "before": {
+        "file": "before/U14b",
+        "pos": [
+          39.6,
+          5.7,
+          -16
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 529,
+        "triangles": 1090154,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 529,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1090154,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 406,
+        "colorEntropyBits": 4.99,
+        "edgeDensity": 0.264,
+        "luminance": {
+          "mean": 36.3,
+          "p5": 2.1,
+          "p95": 138.1,
+          "contrast": 136
+        },
+        "dominantColorShare": 0.289,
+        "nonBackgroundShare": 0.711
+      },
+      "after": {
+        "file": "final/U14b",
+        "pos": [
+          39.6,
+          5.7,
+          -16
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 541,
+        "triangles": 1145002,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 541,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1145002,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 412,
+        "colorEntropyBits": 4.91,
+        "edgeDensity": 0.263,
+        "luminance": {
+          "mean": 35.2,
+          "p5": 2,
+          "p95": 132.6,
+          "contrast": 130.6
+        },
+        "dominantColorShare": 0.297,
+        "nonBackgroundShare": 0.703
+      }
+    },
+    {
+      "id": "U15",
+      "room": "U15",
+      "jump": "ud_laundry",
+      "angle": [
+        55,
+        4,
+        -12,
+        -92
+      ],
+      "before": {
+        "file": "before/U15",
+        "pos": [
+          55,
+          5.7,
+          -12
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 92,
+        "triangles": 99923,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 92,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 99923,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 145,
+        "colorEntropyBits": 3.3,
+        "edgeDensity": 0.223,
+        "luminance": {
+          "mean": 23.6,
+          "p5": 0.5,
+          "p95": 87.6,
+          "contrast": 87.1
+        },
+        "dominantColorShare": 0.517,
+        "nonBackgroundShare": 0.483
+      },
+      "after": {
+        "file": "final/U15",
+        "pos": [
+          55,
+          5.7,
+          -12
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 92,
+        "triangles": 100163,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 92,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 100163,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 158,
+        "colorEntropyBits": 3.23,
+        "edgeDensity": 0.233,
+        "luminance": {
+          "mean": 22.5,
+          "p5": 0.1,
+          "p95": 83.4,
+          "contrast": 83.3
+        },
+        "dominantColorShare": 0.531,
+        "nonBackgroundShare": 0.469
+      }
+    },
+    {
+      "id": "U23",
+      "room": "U23",
+      "jump": "ud_laundry",
+      "angle": [
+        64,
+        4,
+        -16,
+        90,
+        1
+      ],
+      "before": {
+        "file": "before/U23",
+        "pos": [
+          64,
+          5.7,
+          -16
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 132,
+        "triangles": 179152,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 132,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 179152,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 248,
+        "colorEntropyBits": 4.35,
+        "edgeDensity": 0.196,
+        "luminance": {
+          "mean": 35,
+          "p5": 8.1,
+          "p95": 92,
+          "contrast": 83.9
+        },
+        "dominantColorShare": 0.225,
+        "nonBackgroundShare": 0.775
+      },
+      "after": {
+        "file": "final/U23",
+        "pos": [
+          64,
+          5.7,
+          -16
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 133,
+        "triangles": 186632,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 133,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 186632,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 259,
+        "colorEntropyBits": 4.3,
+        "edgeDensity": 0.201,
+        "luminance": {
+          "mean": 34.2,
+          "p5": 7.8,
+          "p95": 90.6,
+          "contrast": 82.8
+        },
+        "dominantColorShare": 0.247,
+        "nonBackgroundShare": 0.753
+      }
+    },
+    {
+      "id": "U23b",
+      "room": "U23",
+      "jump": "ud_laundry",
+      "angle": [
+        56,
+        4,
+        -16,
+        -90
+      ],
+      "before": {
+        "file": "before/U23b",
+        "pos": [
+          56,
+          5.7,
+          -16
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 88,
+        "triangles": 104645,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 88,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 104645,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 188,
+        "colorEntropyBits": 4.53,
+        "edgeDensity": 0.185,
+        "luminance": {
+          "mean": 38.9,
+          "p5": 7.4,
+          "p95": 94.7,
+          "contrast": 87.4
+        },
+        "dominantColorShare": 0.142,
+        "nonBackgroundShare": 0.858
+      },
+      "after": {
+        "file": "final/U23b",
+        "pos": [
+          56,
+          5.7,
+          -16
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 92,
+        "triangles": 112201,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 92,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 112201,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 201,
+        "colorEntropyBits": 4.46,
+        "edgeDensity": 0.19,
+        "luminance": {
+          "mean": 37.4,
+          "p5": 6.9,
+          "p95": 89.5,
+          "contrast": 82.6
+        },
+        "dominantColorShare": 0.151,
+        "nonBackgroundShare": 0.849
+      }
+    },
+    {
+      "id": "U22",
+      "room": "U22",
+      "jump": "ud_laundry",
+      "angle": [
+        56,
+        4,
+        -35.2,
+        -38
+      ],
+      "before": {
+        "file": "before/U22",
+        "pos": [
+          56,
+          5.7,
+          -35.2
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 143,
+        "triangles": 307751,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 143,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 307751,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 320,
+        "colorEntropyBits": 4.48,
+        "edgeDensity": 0.266,
+        "luminance": {
+          "mean": 34.4,
+          "p5": 1.9,
+          "p95": 133.8,
+          "contrast": 131.9
+        },
+        "dominantColorShare": 0.356,
+        "nonBackgroundShare": 0.644
+      },
+      "after": {
+        "file": "final/U22",
+        "pos": [
+          56,
+          5.7,
+          -35.2
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 145,
+        "triangles": 307919,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 145,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 307919,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 313,
+        "colorEntropyBits": 4.46,
+        "edgeDensity": 0.273,
+        "luminance": {
+          "mean": 33.5,
+          "p5": 1.9,
+          "p95": 127.1,
+          "contrast": 125.2
+        },
+        "dominantColorShare": 0.363,
+        "nonBackgroundShare": 0.637
+      }
+    },
+    {
+      "id": "U21",
+      "room": "U21",
+      "jump": "ud_laundry",
+      "angle": [
+        56,
+        4,
+        -24,
+        -90,
+        5
+      ],
+      "before": {
+        "file": "before/U21",
+        "pos": [
+          56,
+          5.7,
+          -24
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 198,
+        "triangles": 557435,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 198,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 557435,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 352,
+        "colorEntropyBits": 3.83,
+        "edgeDensity": 0.262,
+        "luminance": {
+          "mean": 25.3,
+          "p5": 1.7,
+          "p95": 84.9,
+          "contrast": 83.2
+        },
+        "dominantColorShare": 0.473,
+        "nonBackgroundShare": 0.527
+      },
+      "after": {
+        "file": "final/U21",
+        "pos": [
+          56,
+          5.7,
+          -24
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 201,
+        "triangles": 560447,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 201,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 560447,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 354,
+        "colorEntropyBits": 3.81,
+        "edgeDensity": 0.266,
+        "luminance": {
+          "mean": 25.2,
+          "p5": 1.7,
+          "p95": 84.8,
+          "contrast": 83.1
+        },
+        "dominantColorShare": 0.478,
+        "nonBackgroundShare": 0.522
+      }
+    },
+    {
+      "id": "U24",
+      "room": "U24",
+      "jump": "ud_services",
+      "angle": [
+        16,
+        4,
+        0,
+        70
+      ],
+      "before": {
+        "file": "before/U24",
+        "pos": [
+          16,
+          5.7,
+          0
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 3567,
+        "triangles": 12866824,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 3567,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 12866824,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 242,
+        "colorEntropyBits": 3.69,
+        "edgeDensity": 0.23,
+        "luminance": {
+          "mean": 22.6,
+          "p5": 1.5,
+          "p95": 62.6,
+          "contrast": 61.1
+        },
+        "dominantColorShare": 0.375,
+        "nonBackgroundShare": 0.625
+      },
+      "after": {
+        "file": "final/U24",
+        "pos": [
+          16,
+          5.7,
+          0
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 3438,
+        "triangles": 13310332,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 3438,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 13310332,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 239,
+        "colorEntropyBits": 3.53,
+        "edgeDensity": 0.223,
+        "luminance": {
+          "mean": 22,
+          "p5": 1.5,
+          "p95": 67.2,
+          "contrast": 65.7
+        },
+        "dominantColorShare": 0.432,
+        "nonBackgroundShare": 0.568
+      }
+    },
+    {
+      "id": "U24b",
+      "room": "U24",
+      "jump": "ud_services",
+      "angle": [
+        6.4,
+        4,
+        -1,
+        -41
+      ],
+      "before": {
+        "file": "before/U24b",
+        "pos": [
+          6.4,
+          5.7,
+          -1
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1217,
+        "triangles": 5090823,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1217,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 5090823,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 174,
+        "colorEntropyBits": 3.77,
+        "edgeDensity": 0.249,
+        "luminance": {
+          "mean": 22.7,
+          "p5": 1,
+          "p95": 66.2,
+          "contrast": 65.2
+        },
+        "dominantColorShare": 0.323,
+        "nonBackgroundShare": 0.677
+      },
+      "after": {
+        "file": "final/U24b",
+        "pos": [
+          6.4,
+          5.7,
+          -1
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1230,
+        "triangles": 5342114,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1230,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 5342114,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 190,
+        "colorEntropyBits": 3.64,
+        "edgeDensity": 0.241,
+        "luminance": {
+          "mean": 22.8,
+          "p5": 1,
+          "p95": 71.8,
+          "contrast": 70.8
+        },
+        "dominantColorShare": 0.409,
+        "nonBackgroundShare": 0.591
+      }
+    },
+    {
+      "id": "U25",
+      "room": "U25",
+      "jump": "ud_services",
+      "angle": [
+        8,
+        4,
+        3,
+        131
+      ],
+      "before": {
+        "file": "before/U25",
+        "pos": [
+          8,
+          5.7,
+          3
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1499,
+        "triangles": 4824942,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1499,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 4824942,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 227,
+        "colorEntropyBits": 5.02,
+        "edgeDensity": 0.338,
+        "luminance": {
+          "mean": 38.3,
+          "p5": 3.9,
+          "p95": 101.6,
+          "contrast": 97.7
+        },
+        "dominantColorShare": 0.148,
+        "nonBackgroundShare": 0.852
+      },
+      "after": {
+        "file": "final/U25",
+        "pos": [
+          8,
+          5.7,
+          3
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1578,
+        "triangles": 5069343,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1578,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 5069343,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 234,
+        "colorEntropyBits": 5.04,
+        "edgeDensity": 0.34,
+        "luminance": {
+          "mean": 39.2,
+          "p5": 3.7,
+          "p95": 110.5,
+          "contrast": 106.8
+        },
+        "dominantColorShare": 0.162,
+        "nonBackgroundShare": 0.838
+      }
+    },
+    {
+      "id": "U25b",
+      "room": "U25",
+      "jump": "ud_services",
+      "angle": [
+        4.25,
+        4,
+        11.8,
+        -32
+      ],
+      "before": {
+        "file": "before/U25b",
+        "pos": [
+          4.25,
+          5.7,
+          11.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1650,
+        "triangles": 5542097,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1650,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 5542097,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 186,
+        "colorEntropyBits": 3.41,
+        "edgeDensity": 0.259,
+        "luminance": {
+          "mean": 21.3,
+          "p5": 0.9,
+          "p95": 74.8,
+          "contrast": 73.8
+        },
+        "dominantColorShare": 0.484,
+        "nonBackgroundShare": 0.516
+      },
+      "after": {
+        "file": "final/U25b",
+        "pos": [
+          4.25,
+          5.7,
+          11.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1728,
+        "triangles": 5764693,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1728,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 5764693,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 229,
+        "colorEntropyBits": 3.69,
+        "edgeDensity": 0.278,
+        "luminance": {
+          "mean": 23.6,
+          "p5": 0.9,
+          "p95": 83.8,
+          "contrast": 82.9
+        },
+        "dominantColorShare": 0.453,
+        "nonBackgroundShare": 0.547
+      }
+    },
+    {
+      "id": "U26",
+      "room": "U26",
+      "jump": "ud_services",
+      "angle": [
+        11,
+        4,
+        7.92,
+        -78
+      ],
+      "before": {
+        "file": "before/U26",
+        "pos": [
+          11,
+          5.7,
+          7.92
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1129,
+        "triangles": 4024258,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1129,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 4024258,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 136,
+        "colorEntropyBits": 2.98,
+        "edgeDensity": 0.131,
+        "luminance": {
+          "mean": 21.1,
+          "p5": 0.9,
+          "p95": 61.6,
+          "contrast": 60.7
+        },
+        "dominantColorShare": 0.489,
+        "nonBackgroundShare": 0.511
+      },
+      "after": {
+        "file": "final/U26",
+        "pos": [
+          11,
+          5.7,
+          7.92
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 1288,
+        "triangles": 4940715,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 1288,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 4940715,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 262,
+        "colorEntropyBits": 3.86,
+        "edgeDensity": 0.191,
+        "luminance": {
+          "mean": 26.4,
+          "p5": 1,
+          "p95": 79.6,
+          "contrast": 78.6
+        },
+        "dominantColorShare": 0.381,
+        "nonBackgroundShare": 0.619
+      }
+    },
+    {
+      "id": "U26b",
+      "room": "U26",
+      "jump": "ud_services",
+      "angle": [
+        27.7,
+        4,
+        4.75,
+        118
+      ],
+      "before": {
+        "file": "before/U26b",
+        "pos": [
+          27.7,
+          5.7,
+          4.75
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 402,
+        "triangles": 1945166,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 402,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1945166,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 177,
+        "colorEntropyBits": 2.79,
+        "edgeDensity": 0.14,
+        "luminance": {
+          "mean": 19,
+          "p5": 1.9,
+          "p95": 70.3,
+          "contrast": 68.4
+        },
+        "dominantColorShare": 0.596,
+        "nonBackgroundShare": 0.404
+      },
+      "after": {
+        "file": "final/U26b",
+        "pos": [
+          27.7,
+          5.7,
+          4.75
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 418,
+        "triangles": 2120778,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 418,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 2120778,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 225,
+        "colorEntropyBits": 3.8,
+        "edgeDensity": 0.193,
+        "luminance": {
+          "mean": 27.7,
+          "p5": 3.9,
+          "p95": 81.3,
+          "contrast": 77.3
+        },
+        "dominantColorShare": 0.311,
+        "nonBackgroundShare": 0.689
+      }
+    },
+    {
+      "id": "U26c",
+      "room": "U26",
+      "jump": "ud_services",
+      "angle": [
+        22.75,
+        4,
+        7.31,
+        173,
+        -9
+      ],
+      "before": {
+        "file": "before/U26c",
+        "pos": [
+          22.75,
+          5.7,
+          7.31
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 334,
+        "triangles": 1694729,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 334,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1694729,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 331,
+        "colorEntropyBits": 2.41,
+        "edgeDensity": 0.16,
+        "luminance": {
+          "mean": 15.2,
+          "p5": 0,
+          "p95": 51.2,
+          "contrast": 51.2
+        },
+        "dominantColorShare": 0.693,
+        "nonBackgroundShare": 0.307
+      },
+      "after": {
+        "file": "final/U26c",
+        "pos": [
+          22.75,
+          5.7,
+          7.31
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 347,
+        "triangles": 1897846,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 347,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1897846,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 402,
+        "colorEntropyBits": 3.02,
+        "edgeDensity": 0.209,
+        "luminance": {
+          "mean": 18.5,
+          "p5": 0,
+          "p95": 70,
+          "contrast": 70
+        },
+        "dominantColorShare": 0.631,
+        "nonBackgroundShare": 0.369
+      }
+    },
+    {
+      "id": "UR15a",
+      "room": "UR15a",
+      "jump": "ud_security",
+      "angle": [
+        51.2,
+        0,
+        37.5,
+        -8,
+        3
+      ],
+      "before": {
+        "file": "before/UR15a",
+        "pos": [
+          51.2,
+          1.7,
+          37.5
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 218,
+        "triangles": 441144,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 218,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 441144,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 273,
+        "colorEntropyBits": 3.91,
+        "edgeDensity": 0.208,
+        "luminance": {
+          "mean": 27.2,
+          "p5": 1,
+          "p95": 114.8,
+          "contrast": 113.8
+        },
+        "dominantColorShare": 0.416,
+        "nonBackgroundShare": 0.584
+      },
+      "after": {
+        "file": "after/UR15a",
+        "pos": [
+          51.2,
+          1.7,
+          37.5
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 218,
+        "triangles": 441144,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 218,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 441144,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 273,
+        "colorEntropyBits": 3.9,
+        "edgeDensity": 0.208,
+        "luminance": {
+          "mean": 27.2,
+          "p5": 1,
+          "p95": 114.7,
+          "contrast": 113.7
+        },
+        "dominantColorShare": 0.415,
+        "nonBackgroundShare": 0.585
+      }
+    },
+    {
+      "id": "U01",
+      "room": "U01",
+      "jump": "ud_security",
+      "angle": [
+        52,
+        0,
+        29,
+        0
+      ],
+      "before": {
+        "file": "before/U01",
+        "pos": [
+          52,
+          1.7,
+          29
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 157,
+        "triangles": 291764,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 157,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 291764,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 273,
+        "colorEntropyBits": 4.49,
+        "edgeDensity": 0.225,
+        "luminance": {
+          "mean": 34.2,
+          "p5": 1.9,
+          "p95": 120.7,
+          "contrast": 118.8
+        },
+        "dominantColorShare": 0.333,
+        "nonBackgroundShare": 0.667
+      },
+      "after": {
+        "file": "after/U01",
+        "pos": [
+          52,
+          1.7,
+          29
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 157,
+        "triangles": 291764,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 157,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 291764,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 285,
+        "colorEntropyBits": 4.5,
+        "edgeDensity": 0.226,
+        "luminance": {
+          "mean": 34.2,
+          "p5": 2,
+          "p95": 120.1,
+          "contrast": 118.1
+        },
+        "dominantColorShare": 0.331,
+        "nonBackgroundShare": 0.669
+      }
+    },
+    {
+      "id": "U02",
+      "room": "U02",
+      "jump": "ud_security",
+      "angle": [
+        53,
+        0,
+        24,
+        -90,
+        13
+      ],
+      "before": {
+        "file": "before/U02",
+        "pos": [
+          53,
+          1.7,
+          24
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 90,
+        "triangles": 112353,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 90,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 112353,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 261,
+        "colorEntropyBits": 4.73,
+        "edgeDensity": 0.342,
+        "luminance": {
+          "mean": 35.3,
+          "p5": 1.1,
+          "p95": 120.1,
+          "contrast": 118.9
+        },
+        "dominantColorShare": 0.302,
+        "nonBackgroundShare": 0.698
+      },
+      "after": {
+        "file": "after/U02",
+        "pos": [
+          53,
+          1.7,
+          24
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 90,
+        "triangles": 112353,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 90,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 112353,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 256,
+        "colorEntropyBits": 4.73,
+        "edgeDensity": 0.334,
+        "luminance": {
+          "mean": 35.3,
+          "p5": 1.3,
+          "p95": 119.7,
+          "contrast": 118.4
+        },
+        "dominantColorShare": 0.304,
+        "nonBackgroundShare": 0.696
+      }
+    },
+    {
+      "id": "U03",
+      "room": "U03",
+      "jump": "ud_security",
+      "angle": [
+        64,
+        4,
+        21,
+        -17,
+        8
+      ],
+      "before": {
+        "file": "before/U03",
+        "pos": [
+          64,
+          5.7,
+          21
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 817,
+        "triangles": 3429826,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 817,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3429826,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 331,
+        "colorEntropyBits": 4.77,
+        "edgeDensity": 0.255,
+        "luminance": {
+          "mean": 40,
+          "p5": 5.1,
+          "p95": 134.7,
+          "contrast": 129.6
+        },
+        "dominantColorShare": 0.209,
+        "nonBackgroundShare": 0.791
+      },
+      "after": {
+        "file": "final/U03",
+        "pos": [
+          64,
+          5.7,
+          21
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 834,
+        "triangles": 3462224,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 834,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3462224,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 325,
+        "colorEntropyBits": 4.8,
+        "edgeDensity": 0.266,
+        "luminance": {
+          "mean": 39.6,
+          "p5": 4.4,
+          "p95": 136.6,
+          "contrast": 132.3
+        },
+        "dominantColorShare": 0.22,
+        "nonBackgroundShare": 0.78
+      }
+    },
+    {
+      "id": "U03b",
+      "room": "U03",
+      "jump": "ud_security",
+      "angle": [
+        60.1,
+        4,
+        11.8,
+        -115,
+        3
+      ],
+      "before": {
+        "file": "before/U03b",
+        "pos": [
+          60.1,
+          5.7,
+          11.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 451,
+        "triangles": 1845885,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 451,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1845885,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 232,
+        "colorEntropyBits": 4.36,
+        "edgeDensity": 0.185,
+        "luminance": {
+          "mean": 36.4,
+          "p5": 4.9,
+          "p95": 115,
+          "contrast": 110.1
+        },
+        "dominantColorShare": 0.216,
+        "nonBackgroundShare": 0.784
+      },
+      "after": {
+        "file": "final/U03b",
+        "pos": [
+          60.1,
+          5.7,
+          11.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 461,
+        "triangles": 1863131,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 461,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1863131,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 263,
+        "colorEntropyBits": 4.43,
+        "edgeDensity": 0.203,
+        "luminance": {
+          "mean": 37.1,
+          "p5": 4.9,
+          "p95": 125,
+          "contrast": 120.1
+        },
+        "dominantColorShare": 0.217,
+        "nonBackgroundShare": 0.783
+      }
+    },
+    {
+      "id": "U04",
+      "room": "U04",
+      "jump": "ud_security",
+      "angle": [
+        56,
+        4,
+        11.8,
+        0
+      ],
+      "before": {
+        "file": "before/U04",
+        "pos": [
+          56,
+          5.7,
+          11.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 711,
+        "triangles": 3128365,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 711,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3128365,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 265,
+        "colorEntropyBits": 4.16,
+        "edgeDensity": 0.135,
+        "luminance": {
+          "mean": 35.1,
+          "p5": 6.9,
+          "p95": 143.4,
+          "contrast": 136.5
+        },
+        "dominantColorShare": 0.202,
+        "nonBackgroundShare": 0.798
+      },
+      "after": {
+        "file": "after/U04",
+        "pos": [
+          56,
+          5.7,
+          11.8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 725,
+        "triangles": 3155395,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 725,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3155395,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 294,
+        "colorEntropyBits": 3.79,
+        "edgeDensity": 0.151,
+        "luminance": {
+          "mean": 27.9,
+          "p5": 3.1,
+          "p95": 117.4,
+          "contrast": 114.3
+        },
+        "dominantColorShare": 0.284,
+        "nonBackgroundShare": 0.716
+      }
+    },
+    {
+      "id": "U04b",
+      "room": "U04",
+      "jump": "ud_security",
+      "angle": [
+        56,
+        4,
+        3.3,
+        180,
+        1
+      ],
+      "before": {
+        "file": "before/U04b",
+        "pos": [
+          56,
+          5.7,
+          3.3
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 689,
+        "triangles": 3131145,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 689,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3131145,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 236,
+        "colorEntropyBits": 4.07,
+        "edgeDensity": 0.118,
+        "luminance": {
+          "mean": 34.3,
+          "p5": 5.7,
+          "p95": 106.5,
+          "contrast": 100.8
+        },
+        "dominantColorShare": 0.194,
+        "nonBackgroundShare": 0.806
+      },
+      "after": {
+        "file": "after/U04b",
+        "pos": [
+          56,
+          5.7,
+          3.3
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 704,
+        "triangles": 3158687,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 704,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3158687,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 237,
+        "colorEntropyBits": 3.93,
+        "edgeDensity": 0.129,
+        "luminance": {
+          "mean": 31.6,
+          "p5": 4.4,
+          "p95": 113.2,
+          "contrast": 108.9
+        },
+        "dominantColorShare": 0.25,
+        "nonBackgroundShare": 0.75
+      }
+    },
+    {
+      "id": "U05",
+      "room": "U05",
+      "jump": "ud_security",
+      "angle": [
+        53.3,
+        4,
+        8,
+        87,
+        -4
+      ],
+      "before": {
+        "file": "before/U05",
+        "pos": [
+          53.3,
+          5.7,
+          8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 462,
+        "triangles": 1568631,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 462,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1568631,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 270,
+        "colorEntropyBits": 3.29,
+        "edgeDensity": 0.156,
+        "luminance": {
+          "mean": 19.3,
+          "p5": 0.9,
+          "p95": 90.4,
+          "contrast": 89.4
+        },
+        "dominantColorShare": 0.482,
+        "nonBackgroundShare": 0.518
+      },
+      "after": {
+        "file": "after/U05",
+        "pos": [
+          53.3,
+          5.7,
+          8
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 469,
+        "triangles": 1578125,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 469,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1578125,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 268,
+        "colorEntropyBits": 2.97,
+        "edgeDensity": 0.168,
+        "luminance": {
+          "mean": 18.2,
+          "p5": 0.9,
+          "p95": 91,
+          "contrast": 90.2
+        },
+        "dominantColorShare": 0.55,
+        "nonBackgroundShare": 0.45
+      }
+    },
+    {
+      "id": "U05b",
+      "room": "U05",
+      "jump": "ud_security",
+      "angle": [
+        47.52,
+        4,
+        8.46,
+        -95,
+        -6
+      ],
+      "before": {
+        "file": "before/U05b",
+        "pos": [
+          47.52,
+          5.7,
+          8.46
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 488,
+        "triangles": 1581789,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 488,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1581789,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 260,
+        "colorEntropyBits": 3.22,
+        "edgeDensity": 0.135,
+        "luminance": {
+          "mean": 25.8,
+          "p5": 0.1,
+          "p95": 82.5,
+          "contrast": 82.3
+        },
+        "dominantColorShare": 0.533,
+        "nonBackgroundShare": 0.467
+      },
+      "after": {
+        "file": "after/U05b",
+        "pos": [
+          47.52,
+          5.7,
+          8.46
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 496,
+        "triangles": 1591201,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 496,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 1591201,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 271,
+        "colorEntropyBits": 3.23,
+        "edgeDensity": 0.141,
+        "luminance": {
+          "mean": 26,
+          "p5": 0.1,
+          "p95": 83.8,
+          "contrast": 83.7
+        },
+        "dominantColorShare": 0.533,
+        "nonBackgroundShare": 0.467
+      }
+    },
+    {
+      "id": "U16",
+      "room": "U16",
+      "jump": "ud_operations",
+      "angle": [
+        64.4,
+        4.5,
+        -4,
+        -90,
+        3
+      ],
+      "before": {
+        "file": "before/U16",
+        "pos": [
+          64.4,
+          6.24,
+          -4
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 291,
+        "triangles": 720635,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 291,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 720635,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 419,
+        "colorEntropyBits": 5.29,
+        "edgeDensity": 0.474,
+        "luminance": {
+          "mean": 35,
+          "p5": 1.1,
+          "p95": 109.5,
+          "contrast": 108.4
+        },
+        "dominantColorShare": 0.216,
+        "nonBackgroundShare": 0.784
+      },
+      "after": {
+        "file": "final/U16",
+        "pos": [
+          64.4,
+          6.24,
+          -4
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 292,
+        "triangles": 732273,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 292,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 732273,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 415,
+        "colorEntropyBits": 5.28,
+        "edgeDensity": 0.472,
+        "luminance": {
+          "mean": 35,
+          "p5": 1,
+          "p95": 109.9,
+          "contrast": 108.9
+        },
+        "dominantColorShare": 0.219,
+        "nonBackgroundShare": 0.781
+      }
+    },
+    {
+      "id": "U16b",
+      "room": "U16",
+      "jump": "ud_operations",
+      "angle": [
+        62,
+        7.25,
+        -10,
+        0,
+        -8
+      ],
+      "before": {
+        "file": "before/U16b",
+        "pos": [
+          62,
+          8.94,
+          -10.290099999999999
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 119,
+        "triangles": 304439,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 119,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 304439,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 178,
+        "colorEntropyBits": 4.15,
+        "edgeDensity": 0.147,
+        "luminance": {
+          "mean": 32.7,
+          "p5": 5.4,
+          "p95": 61.9,
+          "contrast": 56.6
+        },
+        "dominantColorShare": 0.163,
+        "nonBackgroundShare": 0.837
+      },
+      "after": {
+        "file": "final/U16b",
+        "pos": [
+          62,
+          8.94,
+          -10.290099999999999
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 122,
+        "triangles": 311891,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 122,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 311891,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 204,
+        "colorEntropyBits": 4.26,
+        "edgeDensity": 0.169,
+        "luminance": {
+          "mean": 33.2,
+          "p5": 5.4,
+          "p95": 64,
+          "contrast": 58.7
+        },
+        "dominantColorShare": 0.165,
+        "nonBackgroundShare": 0.835
+      }
+    },
+    {
+      "id": "U16c",
+      "room": "U16",
+      "jump": "ud_operations",
+      "angle": [
+        68,
+        7.25,
+        2.65,
+        -90,
+        0
+      ],
+      "before": {
+        "file": "before/U16c",
+        "pos": [
+          68,
+          8.94,
+          2.65
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 157,
+        "triangles": 328625,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 157,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 328625,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 387,
+        "colorEntropyBits": 4.82,
+        "edgeDensity": 0.283,
+        "luminance": {
+          "mean": 32.3,
+          "p5": 4.9,
+          "p95": 75.7,
+          "contrast": 70.8
+        },
+        "dominantColorShare": 0.14,
+        "nonBackgroundShare": 0.86
+      },
+      "after": {
+        "file": "final/U16c",
+        "pos": [
+          68,
+          8.94,
+          2.65
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 158,
+        "triangles": 332439,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 158,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 332439,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 386,
+        "colorEntropyBits": 4.9,
+        "edgeDensity": 0.298,
+        "luminance": {
+          "mean": 32.6,
+          "p5": 4.9,
+          "p95": 84,
+          "contrast": 79.1
+        },
+        "dominantColorShare": 0.141,
+        "nonBackgroundShare": 0.859
+      }
+    },
+    {
+      "id": "U17",
+      "room": "U17",
+      "jump": "ud_rail",
+      "angle": [
+        80,
+        4,
+        6,
+        180
+      ],
+      "before": {
+        "file": "before/U17",
+        "pos": [
+          80,
+          5.7,
+          6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 506,
+        "triangles": 2208490,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 506,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 2208490,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 309,
+        "colorEntropyBits": 4.33,
+        "edgeDensity": 0.303,
+        "luminance": {
+          "mean": 28.7,
+          "p5": 1.5,
+          "p95": 83.3,
+          "contrast": 81.8
+        },
+        "dominantColorShare": 0.329,
+        "nonBackgroundShare": 0.671
+      },
+      "after": {
+        "file": "after/U17",
+        "pos": [
+          80,
+          5.7,
+          6
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 508,
+        "triangles": 2226646,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 508,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 2226646,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 318,
+        "colorEntropyBits": 4.3,
+        "edgeDensity": 0.302,
+        "luminance": {
+          "mean": 28.4,
+          "p5": 1.5,
+          "p95": 83.8,
+          "contrast": 82.3
+        },
+        "dominantColorShare": 0.331,
+        "nonBackgroundShare": 0.669
+      }
+    },
+    {
+      "id": "U17b",
+      "room": "U17",
+      "jump": "ud_rail",
+      "angle": [
+        80,
+        4,
+        36.56,
+        5
+      ],
+      "before": {
+        "file": "before/U17b",
+        "pos": [
+          80.26,
+          5.7,
+          9.4
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 880,
+        "triangles": 3285400,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 880,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3285400,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 251,
+        "colorEntropyBits": 3.81,
+        "edgeDensity": 0.179,
+        "luminance": {
+          "mean": 30.8,
+          "p5": 0.9,
+          "p95": 122.2,
+          "contrast": 121.2
+        },
+        "dominantColorShare": 0.463,
+        "nonBackgroundShare": 0.537
+      },
+      "after": {
+        "file": "after/U17b",
+        "pos": [
+          80.26,
+          5.7,
+          9.4
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 887,
+        "triangles": 3331546,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 887,
+              "limit": 300,
+              "ok": false
+            },
+            {
+              "metric": "triangles",
+              "actual": 3331546,
+              "limit": 750000,
+              "ok": false
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": false
+        },
+        "colorBuckets": 253,
+        "colorEntropyBits": 3.8,
+        "edgeDensity": 0.183,
+        "luminance": {
+          "mean": 30.9,
+          "p5": 0.9,
+          "p95": 147.1,
+          "contrast": 146.2
+        },
+        "dominantColorShare": 0.468,
+        "nonBackgroundShare": 0.532
+      }
+    },
+    {
+      "id": "U18",
+      "room": "U18",
+      "jump": "ud_rail",
+      "angle": [
+        80.2,
+        4,
+        43,
+        -166,
+        1
+      ],
+      "before": {
+        "file": "before/U18",
+        "pos": [
+          80.2,
+          5.7,
+          43
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 161,
+        "triangles": 488718,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 161,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 488718,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 208,
+        "colorEntropyBits": 2.3,
+        "edgeDensity": 0.132,
+        "luminance": {
+          "mean": 14.1,
+          "p5": 0.3,
+          "p95": 50.9,
+          "contrast": 50.6
+        },
+        "dominantColorShare": 0.712,
+        "nonBackgroundShare": 0.288
+      },
+      "after": {
+        "file": "after/U18",
+        "pos": [
+          80.2,
+          5.7,
+          43
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 162,
+        "triangles": 489224,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 162,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 489224,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 201,
+        "colorEntropyBits": 2.3,
+        "edgeDensity": 0.132,
+        "luminance": {
+          "mean": 14.1,
+          "p5": 0.3,
+          "p95": 51,
+          "contrast": 50.8
+        },
+        "dominantColorShare": 0.712,
+        "nonBackgroundShare": 0.288
+      }
+    },
+    {
+      "id": "U18b",
+      "room": "U18",
+      "jump": "ud_rail",
+      "angle": [
+        83.62,
+        4,
+        47.48,
+        57,
+        -4
+      ],
+      "before": {
+        "file": "before/U18b",
+        "pos": [
+          83.62,
+          5.7,
+          47.48
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 185,
+        "triangles": 492712,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 185,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 492712,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 248,
+        "colorEntropyBits": 3.43,
+        "edgeDensity": 0.205,
+        "luminance": {
+          "mean": 21.8,
+          "p5": 0.2,
+          "p95": 76.3,
+          "contrast": 76.1
+        },
+        "dominantColorShare": 0.558,
+        "nonBackgroundShare": 0.442
+      },
+      "after": {
+        "file": "after/U18b",
+        "pos": [
+          83.62,
+          5.7,
+          47.48
+        ],
+        "mode": "playing",
+        "errors": [],
+        "calls": 186,
+        "triangles": 493218,
+        "budget": {
+          "tier": "desktop",
+          "note": "starting-point budget; adjust per game and document overrides",
+          "rows": [
+            {
+              "metric": "calls",
+              "actual": 186,
+              "limit": 300,
+              "ok": true
+            },
+            {
+              "metric": "triangles",
+              "actual": 493218,
+              "limit": 750000,
+              "ok": true
+            },
+            {
+              "metric": "geometries",
+              "actual": null,
+              "limit": 300,
+              "ok": null
+            },
+            {
+              "metric": "textures",
+              "actual": null,
+              "limit": 60,
+              "ok": null
+            }
+          ],
+          "withinBudget": true
+        },
+        "colorBuckets": 249,
+        "colorEntropyBits": 3.42,
+        "edgeDensity": 0.201,
+        "luminance": {
+          "mean": 21.9,
+          "p5": 0.3,
+          "p95": 76.9,
+          "contrast": 76.6
+        },
+        "dominantColorShare": 0.559,
+        "nonBackgroundShare": 0.441
+      }
+    }
+  ],
+  "extra": [
+    {
+      "id": "U06d",
+      "jump": "ud_bunks",
+      "angle": [
+        49.98,
+        4,
+        0,
+        -125,
+        -5
+      ],
+      "file": "after/U06d",
+      "pos": [
+        49.98,
+        5.7,
+        0
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 82,
+      "triangles": 290904,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 82,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 290904,
+            "limit": 750000,
+            "ok": true
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": true
+      },
+      "colorBuckets": 177,
+      "colorEntropyBits": 4.26,
+      "edgeDensity": 0.186,
+      "luminance": {
+        "mean": 33.6,
+        "p5": 1,
+        "p95": 95.3,
+        "contrast": 94.3
+      },
+      "dominantColorShare": 0.354,
+      "nonBackgroundShare": 0.646
+    },
+    {
+      "id": "U06e",
+      "jump": "ud_bunks",
+      "angle": [
+        50.45,
+        4,
+        0,
+        97,
+        2
+      ],
+      "file": "after/U06e",
+      "pos": [
+        50.45,
+        5.7,
+        0
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 2081,
+      "triangles": 5718334,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 2081,
+            "limit": 300,
+            "ok": false
+          },
+          {
+            "metric": "triangles",
+            "actual": 5718334,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 200,
+      "colorEntropyBits": 2.69,
+      "edgeDensity": 0.176,
+      "luminance": {
+        "mean": 20.3,
+        "p5": 0,
+        "p95": 99.1,
+        "contrast": 99.1
+      },
+      "dominantColorShare": 0.672,
+      "nonBackgroundShare": 0.328
+    },
+    {
+      "id": "U10d",
+      "jump": "ud_bunks",
+      "angle": [
+        31.32,
+        4,
+        2.94,
+        176,
+        -15
+      ],
+      "file": "after/U10d",
+      "pos": [
+        31.32,
+        5.7,
+        2.94
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 217,
+      "triangles": 511290,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 217,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 511290,
+            "limit": 750000,
+            "ok": true
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": true
+      },
+      "colorBuckets": 339,
+      "colorEntropyBits": 4.68,
+      "edgeDensity": 0.304,
+      "luminance": {
+        "mean": 44,
+        "p5": 2.6,
+        "p95": 136.1,
+        "contrast": 133.5
+      },
+      "dominantColorShare": 0.247,
+      "nonBackgroundShare": 0.753
+    },
+    {
+      "id": "U10e",
+      "jump": "ud_bunks",
+      "angle": [
+        31.4,
+        2,
+        6.41,
+        30,
+        14
+      ],
+      "file": "after/U10e",
+      "pos": [
+        31.4,
+        3.7,
+        6.41
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 193,
+      "triangles": 463268,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 193,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 463268,
+            "limit": 750000,
+            "ok": true
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": true
+      },
+      "colorBuckets": 175,
+      "colorEntropyBits": 3.31,
+      "edgeDensity": 0.184,
+      "luminance": {
+        "mean": 33.9,
+        "p5": 0.1,
+        "p95": 91.1,
+        "contrast": 91
+      },
+      "dominantColorShare": 0.495,
+      "nonBackgroundShare": 0.505
+    },
+    {
+      "id": "U13d",
+      "jump": "ud_laundry",
+      "angle": [
+        43.2,
+        4,
+        -28,
+        -80,
+        0
+      ],
+      "file": "final/U13d",
+      "pos": [
+        43.2,
+        5.7,
+        -28
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 465,
+      "triangles": 1124492,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 465,
+            "limit": 300,
+            "ok": false
+          },
+          {
+            "metric": "triangles",
+            "actual": 1124492,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 162,
+      "colorEntropyBits": 3.76,
+      "edgeDensity": 0.175,
+      "luminance": {
+        "mean": 25.3,
+        "p5": 2.7,
+        "p95": 67,
+        "contrast": 64.3
+      },
+      "dominantColorShare": 0.218,
+      "nonBackgroundShare": 0.782
+    },
+    {
+      "id": "U13e",
+      "jump": "ud_laundry",
+      "angle": [
+        36,
+        4,
+        -16,
+        180,
+        0
+      ],
+      "file": "final/U13e",
+      "pos": [
+        36,
+        5.7,
+        -16
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 437,
+      "triangles": 1108454,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 437,
+            "limit": 300,
+            "ok": false
+          },
+          {
+            "metric": "triangles",
+            "actual": 1108454,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 86,
+      "colorEntropyBits": 1.59,
+      "edgeDensity": 0.082,
+      "luminance": {
+        "mean": 9.1,
+        "p5": 0.1,
+        "p95": 29.6,
+        "contrast": 29.5
+      },
+      "dominantColorShare": 0.753,
+      "nonBackgroundShare": 0.247
+    },
+    {
+      "id": "U23c",
+      "jump": "ud_laundry",
+      "angle": [
+        60,
+        4,
+        -16,
+        -87,
+        20
+      ],
+      "file": "final/U23c",
+      "pos": [
+        60,
+        5.7,
+        -16
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 82,
+      "triangles": 108451,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 82,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 108451,
+            "limit": 750000,
+            "ok": true
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": true
+      },
+      "colorBuckets": 205,
+      "colorEntropyBits": 3.23,
+      "edgeDensity": 0.159,
+      "luminance": {
+        "mean": 19.4,
+        "p5": 0.9,
+        "p95": 56.4,
+        "contrast": 55.5
+      },
+      "dominantColorShare": 0.494,
+      "nonBackgroundShare": 0.506
+    },
+    {
+      "id": "U15b",
+      "jump": "ud_laundry",
+      "angle": [
+        56,
+        4,
+        -12,
+        164,
+        -6
+      ],
+      "file": "final/U15b",
+      "pos": [
+        56,
+        5.7,
+        -12
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 85,
+      "triangles": 94583,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 85,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 94583,
+            "limit": 750000,
+            "ok": true
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": true
+      },
+      "colorBuckets": 164,
+      "colorEntropyBits": 3.65,
+      "edgeDensity": 0.182,
+      "luminance": {
+        "mean": 27.7,
+        "p5": 1,
+        "p95": 84.8,
+        "contrast": 83.8
+      },
+      "dominantColorShare": 0.394,
+      "nonBackgroundShare": 0.606
+    },
+    {
+      "id": "U03c",
+      "jump": "ud_security",
+      "angle": [
+        66,
+        4,
+        9,
+        184,
+        14
+      ],
+      "file": "final/U03c",
+      "pos": [
+        66,
+        5.7,
+        9
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 458,
+      "triangles": 1831783,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 458,
+            "limit": 300,
+            "ok": false
+          },
+          {
+            "metric": "triangles",
+            "actual": 1831783,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 259,
+      "colorEntropyBits": 3.87,
+      "edgeDensity": 0.2,
+      "luminance": {
+        "mean": 27.7,
+        "p5": 1.5,
+        "p95": 102.1,
+        "contrast": 100.6
+      },
+      "dominantColorShare": 0.412,
+      "nonBackgroundShare": 0.588
+    },
+    {
+      "id": "U04c",
+      "jump": "ud_security",
+      "angle": [
+        55,
+        4,
+        8,
+        -90,
+        0
+      ],
+      "file": "after/U04c",
+      "pos": [
+        55,
+        5.7,
+        8
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 661,
+      "triangles": 3095494,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 661,
+            "limit": 300,
+            "ok": false
+          },
+          {
+            "metric": "triangles",
+            "actual": 3095494,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 166,
+      "colorEntropyBits": 2.19,
+      "edgeDensity": 0.143,
+      "luminance": {
+        "mean": 16.1,
+        "p5": 0.1,
+        "p95": 86.3,
+        "contrast": 86.1
+      },
+      "dominantColorShare": 0.739,
+      "nonBackgroundShare": 0.261
+    },
+    {
+      "id": "U05c",
+      "jump": "ud_security",
+      "angle": [
+        50,
+        4,
+        7.9,
+        -139,
+        -3
+      ],
+      "file": "after/U05c",
+      "pos": [
+        50,
+        5.7,
+        7.9
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 453,
+      "triangles": 1584723,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 453,
+            "limit": 300,
+            "ok": false
+          },
+          {
+            "metric": "triangles",
+            "actual": 1584723,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 314,
+      "colorEntropyBits": 4.08,
+      "edgeDensity": 0.19,
+      "luminance": {
+        "mean": 26.2,
+        "p5": 1,
+        "p95": 104.6,
+        "contrast": 103.6
+      },
+      "dominantColorShare": 0.425,
+      "nonBackgroundShare": 0.575
+    },
+    {
+      "id": "U16d",
+      "jump": "ud_operations",
+      "angle": [
+        64.33,
+        7.25,
+        -12.38,
+        22,
+        -14
+      ],
+      "file": "final/U16d",
+      "pos": [
+        64.33,
+        8.952,
+        -12.38
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 119,
+      "triangles": 280733,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 119,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 280733,
+            "limit": 750000,
+            "ok": true
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": true
+      },
+      "colorBuckets": 415,
+      "colorEntropyBits": 5.22,
+      "edgeDensity": 0.287,
+      "luminance": {
+        "mean": 51.3,
+        "p5": 8.8,
+        "p95": 163.7,
+        "contrast": 155
+      },
+      "dominantColorShare": 0.148,
+      "nonBackgroundShare": 0.852
+    },
+    {
+      "id": "U16e",
+      "jump": "ud_operations",
+      "angle": [
+        71.11,
+        7.25,
+        4.2,
+        -162,
+        -10
+      ],
+      "file": "final/U16e",
+      "pos": [
+        71.11,
+        8.952,
+        4.2
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 118,
+      "triangles": 313527,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 118,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 313527,
+            "limit": 750000,
+            "ok": true
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": true
+      },
+      "colorBuckets": 341,
+      "colorEntropyBits": 4.47,
+      "edgeDensity": 0.215,
+      "luminance": {
+        "mean": 41.1,
+        "p5": 7.4,
+        "p95": 149.2,
+        "contrast": 141.7
+      },
+      "dominantColorShare": 0.209,
+      "nonBackgroundShare": 0.791
+    },
+    {
+      "id": "U17c",
+      "jump": "ud_rail",
+      "angle": [
+        80,
+        4,
+        7,
+        0,
+        -4
+      ],
+      "file": "after/U17c",
+      "pos": [
+        80,
+        5.7,
+        7
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 224,
+      "triangles": 1169439,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 224,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 1169439,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 333,
+      "colorEntropyBits": 3.68,
+      "edgeDensity": 0.226,
+      "luminance": {
+        "mean": 24.6,
+        "p5": 0.9,
+        "p95": 78.8,
+        "contrast": 77.8
+      },
+      "dominantColorShare": 0.501,
+      "nonBackgroundShare": 0.499
+    },
+    {
+      "id": "U18c",
+      "jump": "ud_rail",
+      "angle": [
+        81.3,
+        4,
+        44.6,
+        180,
+        2
+      ],
+      "file": "after/U18c",
+      "pos": [
+        81.3,
+        5.7,
+        44.6
+      ],
+      "mode": "playing",
+      "errors": [],
+      "calls": 213,
+      "triangles": 1239725,
+      "budget": {
+        "tier": "desktop",
+        "note": "starting-point budget; adjust per game and document overrides",
+        "rows": [
+          {
+            "metric": "calls",
+            "actual": 213,
+            "limit": 300,
+            "ok": true
+          },
+          {
+            "metric": "triangles",
+            "actual": 1239725,
+            "limit": 750000,
+            "ok": false
+          },
+          {
+            "metric": "geometries",
+            "actual": null,
+            "limit": 300,
+            "ok": null
+          },
+          {
+            "metric": "textures",
+            "actual": null,
+            "limit": 60,
+            "ok": null
+          }
+        ],
+        "withinBudget": false
+      },
+      "colorBuckets": 402,
+      "colorEntropyBits": 4.57,
+      "edgeDensity": 0.293,
+      "luminance": {
+        "mean": 31.8,
+        "p5": 1.9,
+        "p95": 117.8,
+        "contrast": 115.9
+      },
+      "dominantColorShare": 0.391,
+      "nonBackgroundShare": 0.609
+    }
+  ]
+}

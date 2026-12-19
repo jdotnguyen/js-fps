@@ -153,3 +153,7 @@ A narrow bay running east–west can omit the fascia and use these two independe
   { "kit": "corridor_trim", "pos": [2, 0, 1.75], "params": { "length": 3, "finish": "#496f79" } }
 ]
 ```
+
+## Bullet impacts
+
+Set the optional final `impact` argument of `PieceBuilder.solid` on the actual blocking face. Choose `glass`, `metal`, `wood` or `concrete` independently of footsteps and acoustic obstruction. Split a glazed wall into pane, rail and frame solids so the nearest face wins. Check from both directions at the landing and verify the older Medbay glass trigger with a shotgun. Keep purely decorative details out of the shot path.

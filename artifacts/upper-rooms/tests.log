@@ -1,0 +1,95 @@
+
+> js-fps@0.2.0 test
+> node --experimental-strip-types --no-warnings scripts/run-tests.ts ep04 src/app/upperServices.test.ts src/app/upperAnnex.test.ts src/app/upperDeparture.test.ts src/world/upperCabins.test.ts src/world/upperAnnex.test.ts src/world/upperWorks.test.ts src/world/upperCommonsReturn.test.ts src/world/upperDeck.test.ts src/world/upperOperationsTheatre.test.ts src/world/upperLaundryStores.test.ts src/world/upperDeparture.test.ts src/world/upperMusterAtrium.test.ts src/world/kit/upperOffice.test.ts src/app/upperOpening.test.ts src/world/upperCourt.test.ts src/world/upperServices.test.ts src/app/upperEnding.test.ts src/app/upperHunt.test.ts src/app/upperDeck.test.ts
+
+✔ the drive panel follows the service card and releases its interaction on disposal (1.3891ms)
+✔ a drained run can evade the bridge pack, with radio protection unless Jay attacks (1.1933ms)
+✔ looking for supplies against the gallery wall does not wake the crew on the other side (0.2252ms)
+✔ a legacy lock visit does not add a fight on the way back (0.1725ms)
+✔ a stale room on a checkpoint restart cannot trigger the encounter where Jay died (4.3754ms)
+✔ a fast Laundry crossing lets the final reply finish on the farewell channel (3.2256ms)
+✔ the window requires sight, keeps control free and commits the absence only after loss of sight (0.4918ms)
+✔ a view through solid wall cannot consume the sighting (0.2485ms)
+✔ an active examination defers the exchange and the hall stays quiet afterwards (3.2398ms)
+✔ walking the residential hall and crossing the lounge threshold cannot start a hunt (0.4186ms)
+✔ Katie rejoins a search after suggesting the stairs (0.3153ms)
+✔ a single tap unlocks the passage only after the key and sighting, regardless of Katie’s position (0.6033ms)
+✔ comments cannot queue behind speech, leak into the hall or repeat on reinspection (0.3512ms)
+✔ the window cuts off a keepsake exchange that Jay sprints away from (0.8139ms)
+✔ one exchange starts in earshot, while Jay stays free to move (1.7513ms)
+✔ a restart or disposal mid-exchange drops it, and only a finished one is never repeated (1.0299ms)
+✔ the coach opens without waiting for streaming, but the walk waits for the physical gap and actor (2.6678ms)
+✔ an interrupted walk cannot unlock the slide, and the crossing commits only when Jay enters Access (3.3524ms)
+✔ a restart during authorization releases the hand and cannot leave a pending door command (0.2702ms)
+✔ restoring the landing keeps the call live and waits for the actual transmission before a single handoff (12.784ms)
+✔ discarding an in-flight call clears the speaker and the panel without completing (6.6113ms)
+✔ both rooms independently own a view of the same track at the same world transform (0.2043ms)
+✔ the tunnel roof clears the lift indicator and the space over the landing (14.8637ms)
+✔ an early call waits unlocked through clearance and commits once when Jay returns (7.3385ms)
+✔ loading after doubling back from the desk keeps a completed reunion and still plays the rail exchange (11.6886ms)
+✔ restoring a pending call resumes only the unfinished exchange and returns the button (13.2423ms)
+✔ abandoning the travel fade frees movement and a rail restore can still cross (12.0144ms)
+✔ a restart during the final fade cannot hand off to credits from the discarded run (11.1665ms)
+✔ a manual load after the swipe can leave the workshop and return via the running motor (1.7482ms)
+✔ a workshop link that clears an overload confirms the transfer once Jay returns to Operations (25.0886ms)
+✔ a first headshot before or during speech is immediately fatal, severs the head and drops exactly one card (490.811ms)
+✔ a wound during the parting exchange brings a rush, and the body can still die without a headshot (48.5996ms)
+✔ hesitating lets the approach turn into an attack, but the player need not wait for a voice to finish (50.846ms)
+✔ card holder can release the Washroom only from service and return without relocking it (296.6887ms)
+✔ north isolation requires the card and restores a quiet bypass without replaying the call (301.6881ms)
+✔ cleared posts stay empty on reload and the last kill releases the route before the outlet (145.6775ms)
+✔ service restores migrate past Priya, the Plant hazard is avoidable and Mina’s call follows the live traversal (358.463ms)
+✔ a fast swipe while the Arrival call is pending does not truncate it or start a second handoff (6.4232ms)
+✔ a drained crossing survives an overload and the desk cannot commit until the load is shed (194.1831ms)
+✔ the stair and Muster are one walk, but the watch waits for Jay (3.7036ms)
+✔ an unloaded model is no kill, every attacker must fall, and a Security restore skips Muster (1.646ms)
+✔ Katie calls ahead, kneels by Ellis and counts before the dip, and recovers before leaving (1.3789ms)
+✔ the safe leads to Novak, the locker grants once and the handoff waits for the last local line (1.0153ms)
+✔ disposing during the office attack clears live enemies, interactions and pending speech (0.3451ms)
+✔ the inspection pane shows one persistent guard without drawing fire through the glass (2.0009ms)
+✔ the extractor trades illumination for access and the workshop checkpoint preserves the return loop independently of the key and sighting (0.4628ms)
+✔ the manual release draws reinforcements into Katie’s target list once, including across reloads (0.384ms)
+✔ a solo return refreshes an overloaded Operations board without moving the checkpoint back to quarters (0.3515ms)
+✔ watch office fittings leave the pressure slide opening and controls unobstructed on both faces (9.0199ms)
+✔ watch furniture preserves the shared collision proxies and addressable feed surfaces (40.3304ms)
+[nav] navmesh: 294 polygons in 106 ms
+[nav] navmesh: 294 polygons in 54 ms
+✔ drive hall crossings, control approaches and motor return survive sump shedding and reset (3181.1268ms)
+✔ a saved open sump applied before async nav preparation still closes and reopens (2976.6472ms)
+✔ residential furniture clears both jambs and the first stride inside every cabin and washroom door (384.5598ms)
+✔ the safe stair is climbable and the full width of the lower flight stays gated (58.8112ms)
+✔ the seated figure and opposite place are visible through both window frames from the scripted eye (50.5571ms)
+✔ passage fittings preserve the minimum corridor width and both door openings (26.9448ms)
+✔ the north lane stays level and the inset has a walkable way out (12.0712ms)
+✔ the cabin walk forms a guarded circuit reached and left on foot (5.5095ms)
+✔ the gallery stair leaves a clear approach to the lounge and Katie can move off the threshold (1.388ms)
+✔ restoring lounge fixtures switches TV light and sound together and keeps the lamp independent (6.2194ms)
+[nav] navmesh: 1334 polygons in 355 ms
+✔ Upper Deck visits have independent entrances, connected walk marks and isolated service and Commons rooms (16032.5426ms)
+[nav] navmesh: 73 polygons in 37 ms
+✔ Departure is walkable from both starts to the scanner, and only the authorised crossing reaches Access (819.6942ms)
+✔ Laundry wall lights can reach a light pool when their fixtures have a cone (0.5998ms)
+✔ Laundry checkpoint connects to both aisles and the service threshold through a 1.2 m clear path (17.3252ms)
+✔ the Recast mesh links both stair flights and the exit from Muster (87.2706ms)
+✔ Jay can walk the arrival threshold and climb the full stair in both directions, with a route for Katie (3.2845ms)
+✔ the opening controller can place the watch and walk Katie to each mark without crossing furniture (3.9091ms)
+✔ Muster leaves 1.2 m of aisle between the stair, Security and Operations approaches (0.2508ms)
+✔ restarting on a raised Operations floor leaves the player at the saved spot (2.4298ms)
+✔ gallery use targets line up with their own switches and are clear of the cabinet (0.902ms)
+✔ restoring a transfer and resetting the level replace all previous panel states (0.3234ms)
+✔ the Operations Lock remains a standing walk under the north landing to the encounter floor (6.0876ms)
+✔ pursuers can path to the elevated offices and back without snapping to the floor underneath (81.1872ms)
+✔ walk up, through both office doors and back down the north gallery (4.9608ms)
+✔ walk up, through both office doors and back down the south gallery (3.2292ms)
+[nav] navmesh: 121 polygons in 47 ms
+✔ both services routes have squad clearance, a working interlock and an extractor that resets on load (1655.2068ms)
+[nav] navmesh: 159 polygons in 43 ms
+✔ service approach marks, individual plant entrances, supplies and checkpoints remain reachable (1523.1582ms)
+ℹ tests 77
+ℹ suites 0
+ℹ pass 77
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17790.6927
