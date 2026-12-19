@@ -64,6 +64,10 @@ const LOADED_IN_CODE: Readonly<Record<string, readonly CodeLoad[]>> = {
     { file: 'assets/models/squad/heins.glb', reason: 'Upper Deck sections spawn Katie as Jay’s companion' },
     { file: 'assets/models/squad/priya.glb', reason: 'upperDeck spawns Priya at her Commons window seat' },
   ],
+  ep05: [
+    ...EVERY_SESSION,
+    { file: JUGGERNAUT_URL, reason: 'South Line loads B-47 at sl_breach for Arrival and the recovery cradle' },
+  ],
   ep03: [
     ...EVERY_SESSION,
     { file: 'assets/models/infected/rusher.glb', reason: 'Episode 3 set pieces (stairwellChase, conservatoryEncounter, relayClimax) load the Stalker directly via loadStalker' },
@@ -123,6 +127,7 @@ const BUILT_INTO: Readonly<Record<string, readonly CodeLoad[]>> = {
 /** What each post-credits or opening scene's assets module loads, from its own constants. A new scene file adds a row. */
 const CINEMATIC_LOADS: Readonly<Record<string, { bodies: readonly string[]; files: readonly string[] }>> = {
   topside_call: { bodies: TOPSIDE_CALL_BODIES, files: [LOFT_URL] },
+  kessler_call: { bodies: TOPSIDE_CALL_BODIES, files: [LOFT_URL] },
   sub_descent: { bodies: SUB_DESCENT_BODIES, files: [] },
   security_room: { bodies: SECURITY_ROOM_BODIES, files: [] },
   main_stairwell: { bodies: MAIN_STAIRWELL_BODIES, files: [] },

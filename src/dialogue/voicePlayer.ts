@@ -218,6 +218,27 @@ export class WebAudioVoicePlayer implements VoicePlayer {
     return this.recorded.get(url);
   }
 
+  /** Audition a fragment of a decoded radio take, through the same filter as the full line. */
+  radioExcerpt(line: DialogueLine, offset: number, duration: number): (() => void) | undefined {
+    const clip = this.pickRecorded(line);
+    if (!clip || this.disposed || offset < 0 || duration <= 0 || offset + duration > clip.duration) return;
+    const source = new AudioBufferSourceNode(this.ctx, { buffer: clip });
+    const envelope = new GainNode(this.ctx, { gain: 0 });
+    const start = this.ctx.currentTime;
+    const fade = Math.min(0.008, duration / 2);
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(line.gain ?? 1, start + fade);
+    envelope.gain.setValueAtTime(line.gain ?? 1, start + duration - fade);
+    envelope.gain.linearRampToValueAtTime(0, start + duration);
+    source.connect(envelope).connect(this.radioIn);
+    source.onended = () => {
+      source.disconnect();
+      envelope.disconnect();
+    };
+    source.start(start, offset, duration);
+    return () => source.stop();
+  }
+
   private pickRecorded(line: DialogueLine): AudioBuffer | undefined {
     const urls = audioUrls(line.audio);
     if (urls.length === 0) return undefined;

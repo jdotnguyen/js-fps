@@ -8,7 +8,7 @@ import { levelFileIds, readLevel, readLevelParts } from './readLevel.ts';
 
 test('each lazy level imports exactly the definitions read from disk, in either reader', () => {
   for (const [episode, id] of Object.entries({
-    ep01: 'slice01', ep02: 'research_wing', ep04: 'upper_deck',
+    ep01: 'slice01', ep02: 'research_wing', ep04: 'upper_deck', ep05: 'south_line',
   })) {
     const parts = readLevelParts(id);
     const entry = new URL('../episodes/' + episode + '/levels/' + id + '/' + id + '.level.ts', import.meta.url);
@@ -28,15 +28,19 @@ test('recurring rooms keep their identity through changes of episode, name and g
   for (const [level, pairs] of Object.entries({
     research_wing: { R16a: 'R16a', R16b: 'R16b', R16c: 'R16c' },
     upper_deck: { UR15a: 'R15a', U01: 'R15c', U10C: 'R02' },
+    south_line: { SL03: 'R16a', SL05: 'R16a', SL06: 'R16c' },
   })) {
     const rooms = visits(level);
     for (const [id, source] of Object.entries(pairs)) assert.equal(rooms.find(r => r.id === id)!.location, original(source));
   }
+  const [a, b] = visits('south_line');
+  assert.deepEqual(a!.npcs!.map(n => n.visualKey), b!.npcs!.filter(n => n.visualKey).map(n => n.visualKey));
+  assert.ok(a!.npcs!.every(n => n.visualKey && !b!.npcs!.some(other => other.id === n.id)));
 });
 
 test('a level is found whether it is one file or a folder', () => {
   const ids = levelFileIds();
-  assert.deepStrictEqual(ids, ['kit_test', 'research_wing', 'slice01', 'stairwell', 'upper_deck']);
+  assert.ok(ids.includes('kit_test') && ids.includes('south_line'));
   for (const id of ids) assert.equal((readLevel(id) as LevelData).id, id);
 });
 

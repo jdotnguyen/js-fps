@@ -1,0 +1,36 @@
+{
+  "id":"K15","name":"Docking Control","area":"plant","palette":"dock",
+  "layout":{"cells":[[0,-52],[1,-52],[-1,-52],[0,-53],[-1,-53]],"walls":["wall_panel","wall_plain"],"floor":"floor_tiles","ceiling":"ceiling_pipes","fixtures":[[-1,-53],[0,-52],[1,-52],[-1,-52]]},
+  "atmosphere":{"fog":"#0e1b18","fogDensity":0.015},
+  "lights":[
+    {"slot":0,"pattern":"steady","color":"#ffc978","intensity":28,"shadow":true},
+    {"slot":1,"pattern":"steady","color":"#c2dfed","intensity":22},
+    {"slot":2,"pattern":"steady","color":"#a9cbe0","intensity":16},
+    {"slot":3,"pattern":"steady","color":"#ffdca0","intensity":18}
+  ],
+  "props":[
+    {"kit":"kd_docks","pos":[-2.8,0,-213.08],"rot":0},
+    {"kit":"kd_port","pos":[-4.1,0,-213.66],"rot":0},
+    {"kit":"kd_port","pos":[-2.8,0,-213.66],"rot":0},
+    {"kit":"kd_port","pos":[-1.5,0,-213.66],"rot":0},
+    {"kit":"chair","pos":[-3.2,0,-211.9],"rot":170},
+    {"kit":"filing_cabinet","pos":[-5.33,0,-212.2],"rot":90},
+    {"kit":"filing_cabinet","pos":[-5.33,0,-211.6],"rot":90},
+    {"kit":"bookshelf","pos":[-5.4,0,-209.3],"rot":90},
+    {"kit":"office_desk","pos":[-4.2,0,-206.75],"rot":180},
+    {"kit":"chair","pos":[-4.05,0,-207.7],"rot":15},
+    {"kit":"hardware_rack","pos":[5.18,0,-207.1],"rot":270},
+    {"kit":"hardware_rack","pos":[5.18,0,-208.1],"rot":270},
+    {"kit":"water_cooler","pos":[5.3,0,-209.4],"rot":270},
+    {"kit":"service_panel","pos":[3,0,-209.54],"rot":0},
+    {"kit":"ppe_locker","pos":[1.38,0,-212],"rot":270},
+    {"kit":"kd_sign","pos":[3.9,0,-209.66],"rot":0,"params":{"text":"DOCKING CONTROL"}},
+    {"kit":"kd_lamp","pos":[1.66,0,-213.2],"rot":270},
+    {"kit":"kd_lamp","pos":[-5.66,0,-213],"rot":90}
+  ],
+  "npcs":[],
+  "anchors":[
+    {"id":"sl_view_K15","pos":[0,0,-207.8],"yaw":0},
+    {"id":"sl_control_K15","pos":[-2.8,1.16,-212.78],"yaw":0}
+  ]
+}

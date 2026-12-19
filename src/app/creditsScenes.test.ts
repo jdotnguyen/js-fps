@@ -7,6 +7,7 @@ import ep02Json from '../data/episodes/ep02/credits.json' with { type: 'json' };
 import ep03Json from '../data/episodes/ep03/credits.json' with { type: 'json' };
 import ep04Json from '../data/episodes/ep04/credits.json' with { type: 'json' };
 import receiver from '../data/episodes/ep04/cinematic/surface_packets.json' with { type: 'json' };
+import ep05Json from '../data/episodes/ep05/credits.json' with { type: 'json' };
 import { validateCredits } from '../data/types/credits.ts';
 import type { CreditsScene } from './creditsRun.ts';
 import { createCreditsScene, creditsStaging, type CreditsSceneMakers } from './creditsScenes.ts';
@@ -19,12 +20,24 @@ function makers(built: string[]): CreditsSceneMakers {
   };
   return {
     topside_call: fake('topside_call'), security_room: fake('security_room'), relay_buoy: fake('relay_buoy'),
-    surface_packets: fake('surface_packets'),
+    surface_packets: fake('surface_packets'), kessler_call: fake('kessler_call'),
   };
 }
 
 const gone = (): Promise<void> => Promise.resolve();
 const postCredits = (json: unknown, path: string): string | undefined => validate(validateCredits, json, path).postCredits;
+
+test('the last shift runs before Tokyo without changing earlier credit rolls', async () => {
+  const built: string[] = [];
+  const id = postCredits(ep05Json, 'ep05/credits.json')!;
+  assert.ok(await createCreditsScene(makers(built), id, gone));
+  assert.deepEqual(built, ['kessler_call']);
+  assert.deepEqual(creditsStaging(id), { roll: 'last_shift', afterRoll: true });
+  for (const other of [ep01Json, ep02Json, ep03Json]) {
+    assert.equal(creditsStaging(other.postCredits).roll, undefined);
+    assert.equal(creditsStaging(other.postCredits).afterRoll, undefined);
+  }
+});
 
 test("Episode 1's credits still build the Topside call (post-credits-scene spec)", async () => {
   const built: string[] = [];

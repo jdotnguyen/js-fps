@@ -1,0 +1,27 @@
+{
+  "id":"K05", "name":"Kessler Deep · Mess Hall", "area":"habitat", "palette":"dock", "height":3.8,
+  "layout":{
+    "cells":[[-1,-26],[0,-26],[1,-26],[-1,-27],[0,-27],[1,-27],[-1,-28],[0,-28],[1,-28]],
+    "walls":["wall_plain"], "floor":"floor_kessler", "ceiling":"ceiling", "fixtures":[],
+    "open":["0,-28,n"],
+    "extraPieces":[{"kit":"kd_mess","cell":[0,0,-27]}]
+  },
+  "lights":[
+    {"slot":0,"pattern":"steady","color":"#e7f5ff","intensity":8,"range":5.9},
+    {"slot":1,"pattern":"steady","color":"#e7f5ff","intensity":3,"range":5.9},
+    {"slot":2,"pattern":"steady","color":"#e7f5ff","intensity":8,"range":5.9,"shadow":true},
+    {"slot":3,"pattern":"steady","color":"#ff9f45","intensity":2.6,"range":4},
+    {"slot":4,"pattern":"steady","color":"#ffa047","intensity":4,"range":3},
+    {"slot":5,"pattern":"steady","color":"#e7f5ff","intensity":8,"range":5.9},
+    {"slot":6,"pattern":"steady","color":"#e7f5ff","intensity":3,"range":5.9},
+    {"slot":7,"pattern":"steady","color":"#e7f5ff","intensity":8,"range":5.9},
+    {"slot":8,"pattern":"steady","color":"#ff9f45","intensity":2.6,"range":4},
+    {"slot":9,"pattern":"steady","color":"#ffa047","intensity":4,"range":3},
+    {"slot":10,"pattern":"steady","color":"#b9cdfa","intensity":0.45,"range":1.6},
+    {"slot":11,"pattern":"steady","color":"#ffc475","intensity":4,"range":3.8}
+  ],
+  "anchors":[
+    {"id":"sl_view_K05","pos":[-0.52,0,-102.75],"yaw":-2.75},
+    {"id":"sl_control_K05","pos":[2.28,1.07,-106.3],"yaw":0}
+  ]
+}

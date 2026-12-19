@@ -1,0 +1,71 @@
+{
+  "id": "SL04",
+  "name": "Departure · Car B",
+  "area": "arrival",
+  "layout": {
+    "cells": [
+      [0, -5],
+      [0, -6],
+      [0, -7]
+    ],
+    "walls": [
+      "wall_panel"
+    ],
+    "floor": "floor_tiles",
+    "fixtures": [
+      [0, -5],
+      [0, -7]
+    ]
+  },
+  "lights": [],
+  "props": [
+    {
+      "kit": "kd_train",
+      "pos": [-1.2, 0, -28.65],
+      "rot": 90
+    },
+    {
+      "key": "coach",
+      "prefab": "train-car",
+      "control": "SL04_car",
+      "pos": [0, 0, -24],
+      "rideHeight": -0.08,
+      "car": "B",
+      "passage": "through"
+    }
+  ],
+  "npcs": [
+    {
+      "id": "sl_car_giles",
+      "look": "giles",
+      "at": [-1.15, 0, -22.6],
+      "pose": "sit_idle",
+      "yaw": -90
+    },
+    {
+      "id": "sl_car_heins",
+      "look": "heins",
+      "at": [0.81, 0, -27],
+      "yaw": 133
+    },
+    {
+      "id": "sl_car_okafor",
+      "look": "okafor",
+      "at": [1.25, 0, -24.725],
+      "pose": "sit_idle",
+      "yaw": 90
+    }
+  ],
+  "anchors": [
+    {
+      "id": "sl_view_SL04",
+      "pos": [0, 0, -20],
+      "yaw": 0
+    },
+    {
+      "id": "sl_control_SL04",
+      "pos": [-1, 1.35, -28.6],
+      "yaw": 90
+    }
+  ]
+}

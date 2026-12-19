@@ -1,0 +1,64 @@
+{
+  "id": "SL05",
+  "area": "arrival",
+  "location": "thalassa/arrival-track-dock",
+  "offset": [-21, -18],
+  "bind": {
+    "r16a_north": "SL05_gate"
+  },
+  "changes": [
+    {
+      "target": "maintenance",
+      "state": "connected",
+      "reason": "Platform route to lift or train"
+    },
+    {
+      "target": "privateLift",
+      "state": "connected",
+      "reason": "South Line transfer"
+    },
+    {
+      "target": "tunnelCeilings",
+      "state": "missing",
+      "reason": "Track ends at the closed gate on this visit"
+    }
+  ],
+  "anchors": [
+    {
+      "id": "sl_view_SL05",
+      "pos": [0, -0.6, -33.1],
+      "yaw": -15
+    },
+    {
+      "id": "sl_control_SL05",
+      "pos": [0.6, -0.6, -36],
+      "yaw": 0
+    }
+  ],
+  "add": {
+    "reason": "Jay finds Mina and Okafor by the lift",
+    "props": [
+      {
+        "key": "call",
+        "kit": "kd_lift",
+        "pos": [1.53, -0.6, -41.55]
+      }
+    ],
+    "npcs": [
+      {
+        "id": "sl_mina_arrival",
+        "look": "mina",
+        "at": [0.6, -0.6, -36],
+        "pose": "corpseSupine",
+        "yaw": 0
+      },
+      {
+        "id": "sl_doctor_arrival",
+        "look": "okafor",
+        "at": [1.6, -0.6, -36],
+        "pose": "kneel_revive",
+        "yaw": 90
+      }
+    ]
+  }
+}

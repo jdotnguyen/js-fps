@@ -46,6 +46,26 @@ test('old Dispatch saves land inside the smaller office and retain progression o
   assert.deepEqual(recovered?.position, [67, 1.62, 48]);
 });
 
+test('station migration translates once and preserves story state across the shared threshold', () => {
+  const original = sample({ level: 'south_line', version: 4, items: ['station_radio'] });
+  const load = (z: number, jay = false) => parseSave(JSON.stringify({
+    ...original, flags: { sl_jay: jay }, player: { ...original.player, position: [0, 1.62, z] },
+  }), 'old');
+  assert.equal(load(-18).stationAnchor, 'sl_view_SL03');
+  assert.equal(load(-18, true).stationAnchor, 'sl_view_SL04');
+  const shifted = load(-8);
+  assert.deepEqual(shifted.player.position, [0, 1.62, -4]);
+  assert.deepEqual(shifted.items, original.items);
+  assert.deepEqual(shifted.loadout, original.loadout);
+  assert.deepEqual(parseSave(JSON.stringify(shifted), 'again'), shifted);
+  assert.deepEqual(load(-80).player.position, [0, 1.62, -80]);
+  const recovered = recoverStationEye(shifted, {
+    roomAt: () => 'SL02', eyeHeight: 1.62, anchor: () => ({ pos: { x: 1, y: 0, z: -4 }, yaw: 1 }),
+    solids: { query: () => [{ min: [-1, 0, -5], max: [0.5, 2, -3] }] },
+  });
+  assert.deepEqual(recovered?.position, [1, 1.62, -4]);
+});
+
 test('write then read round-trips', () => {
   const s = new SaveStore(memoryStore());
   s.write(sample());

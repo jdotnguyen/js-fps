@@ -10,6 +10,17 @@ export type CreditsClose = 'ended' | 'closed';
 export interface CreditsOptions {
   reducedMotion?: () => boolean;
   reducedFlashing?: () => boolean;
+  /** Where a roll picture's sound plays (the menu engine); without it the picture is silent. */
+  audio?: () => { ctx: BaseAudioContext; out: AudioNode } | null;
+}
+
+/** A picture of an episode's own under the roll (Episode 5's last shift, lastShift.ts), in place of the visor. */
+export type CreditsRollId = 'last_shift';
+/** One showing's roll picture: drawn each frame at the roll's progress (0-1), then given the roll's end to close out. */
+export interface CreditsRollPicture {
+  frame(progress: number, dt: number): void;
+  finish(signal: AbortSignal): Promise<void>;
+  dispose(): void;
 }
 
 /** Something that plays inside one showing of the credits, between the last headline card and the scroll. */
@@ -54,7 +65,8 @@ export interface CreditsShowOptions {
   /** Plays between the last headline card and the roll, after a fade to black (the Topside call). */
   interlude?: CreditsInterlude;
   midRoll?: CreditsMidRoll;
-  /** Plays once the roll is over, entered by a hard cut; the credits end when it settles. */
+  roll?: CreditsRollId;
+  /** Plays once the roll and its picture's ending are over, entered by a hard cut; the credits end when it settles. */
   coda?: (signal: AbortSignal) => Promise<void>;
 }
 
@@ -138,7 +150,9 @@ export class EndCredits {
   private midRollY: number | null = null;
   /** The mid-roll's lead-in, until it has been called. */
   private midRollLead: CreditsMidRoll['lead'] | null = null;
+  private roll: CreditsRollPicture | null = null;
   private coda: CreditsShowOptions['coda'] | null = null;
+  private scrollStartY = 0;
 
   /** This showing's episode credits (`data/episodes/<id>/credits.json`, episode-content-folders D4). */
   private credits: EpisodeCredits = { headline: [], sections: [] };
@@ -210,6 +224,13 @@ export class EndCredits {
     this.midRollLead = opts.midRoll?.lead ?? null;
     this.coda = opts.coda ?? null;
     this.stage.replaceChildren();
+    if (opts.roll === 'last_shift') {
+      // Loaded over the headline cards, so it is ready (and its sound decoded) when the roll starts.
+      const signal = this.showing.signal;
+      void import('./lastShift.ts').then(({ createLastShift }) => {
+        if (!signal.aborted) this.roll = createLastShift({ parent: this.root, before: this.stage, audio: this.opts.audio?.() ?? null, reducedMotion: () => this.isReducedMotion() });
+      }, (err: unknown) => console.warn('[credits] last shift skipped', err));
+    }
 
     this.root.hidden = false;
     // A fade to black before a prelude: plain black, nothing on it, fading in over the game.
@@ -285,6 +306,8 @@ export class EndCredits {
     this.midRoll = null;
     this.midRollY = null;
     this.midRollLead = null;
+    this.roll?.dispose();
+    this.roll = null;
     this.coda = null;
 
     const cb = this.onCloseCb;
@@ -476,7 +499,7 @@ export class EndCredits {
     this.scrollTrack = track;
     const maskH = mask.clientHeight || window.innerHeight * 0.78;
     const trackH = track.scrollHeight;
-    this.scrollY = maskH + 24;
+    this.scrollY = this.scrollStartY = maskH + 24;
     this.scrollEndY = -trackH - 40;
     if (this.midRoll) {
       const at = Math.min(1, Math.max(0, this.midRoll.at));
@@ -486,9 +509,10 @@ export class EndCredits {
     track.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
   }
 
-  /** The roll has run out: the coda (a hard cut), then the close. */
+  /** The roll has run out: its picture's ending, then the coda (a hard cut), then the close. */
   private async endRoll(closed: AbortSignal): Promise<void> {
     await this.wait(1200);
+    if (this.roll && !closed.aborted) await this.roll.finish(closed).catch((err: unknown) => console.warn('[credits] roll ending skipped', err));
     if (this.coda && !closed.aborted) await this.runScene(this.coda, closed, 'post-credits scene');
     if (!closed.aborted) this.hide('ended');
   }
@@ -531,7 +555,8 @@ export class EndCredits {
         this.scrollTrack.style.transform = `translate3d(0, ${this.scrollY.toFixed(1)}px, 0)`;
       }
 
-      if (ctx && !this.inInterlude) this.drawVisor(ctx, t, dt);
+      if (this.roll && this.scrollStarted && !this.inInterlude) this.roll.frame(Math.min(1, Math.max(0, (this.scrollStartY - this.scrollY) / (this.scrollStartY - this.scrollEndY))), dt);
+      else if (ctx && !this.inInterlude) this.drawVisor(ctx, t, dt);
       this.raf = requestAnimationFrame(frame);
     };
 

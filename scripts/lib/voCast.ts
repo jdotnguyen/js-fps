@@ -259,6 +259,18 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: '40s female crew member of TAG Station Anvil hiding with eighteen others in the crew quarters, whispering into an emergency radio; controlled, frightened, listening hard between phrases.',
   },
+  helen_ward: {
+    label: 'Ward',
+    voice: 'Vindemiatrix',
+    model: 'gemini-3.8-flash-tts',
+    profile: 'Dr. Helen Ward, Kessler Deep marine biologist. A mature, warm, precise speaking voice. Her private field recordings turn from quiet delight to fear. Even exhausted she is careful about what she can prove.',
+  },
+  kessler_recovery: {
+    label: 'RecoveryDiver',
+    voice: 'Achird',
+    model: 'gemini-3.8-flash-tts',
+    profile: 'Male TAG recovery worker in a sealed suit, speaking into a headset. An ordinary working voice, startled to hear a survivor. Urgent but keeping his voice down.',
+  },
   kessler_survey: {
     label: 'KesslerSurvey',
     voice: 'Puck',

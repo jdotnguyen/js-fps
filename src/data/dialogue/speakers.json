@@ -83,6 +83,14 @@
     "name": "Anvil", "kind": "voice", "f0": 205, "formants": 1.15, "tempo": 0.9, "attack": 1,
     "breath": 0.3, "rasp": 0.03, "drive": 0.2, "detune": 0, "brightness": 5200, "channel": "radio"
   },
+  "kessler_recovery": {
+    "name": "Recovery Diver", "kind": "voice", "f0": 121, "formants": 1, "tempo": 1, "attack": 1,
+    "breath": 0.24, "rasp": 0.05, "drive": 0.21, "detune": 0, "brightness": 4400, "channel": "radio"
+  },
+  "helen_ward": {
+    "name": "Dr. Helen Ward", "kind": "voice", "f0": 193, "formants": 1.08, "tempo": 0.95, "attack": 1,
+    "breath": 0.18, "rasp": 0.04, "drive": 0.18, "detune": 0, "brightness": 4800, "channel": "radio"
+  },
   "kessler_survey": {
     "name": "Kessler", "kind": "voice", "f0": 130, "formants": 1.0, "tempo": 1.1, "attack": 1,
     "breath": 0.2, "rasp": 0.03, "drive": 0.22, "detune": 0, "brightness": 5200, "channel": "radio"

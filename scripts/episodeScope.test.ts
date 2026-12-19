@@ -47,8 +47,8 @@ test('the two Arrival scopes resolve the same station pieces without importing t
 
 test('a typo or absent test list cannot silently start a full run', () => {
   assert.throws(() => episodeCondition('ep99999'), /Unknown episode/);
-  assert.throws(() => testArgs(['ep04'], 4), /explicit test files/);
-  assert.throws(() => scopeLevelGlob('unrelated', 'ep04'), /glob/);
+  assert.throws(() => testArgs(['ep05'], 4), /explicit test files/);
+  assert.throws(() => scopeLevelGlob('unrelated', 'ep05'), /glob/);
   assert.ok(!testArgs([], 4).some(arg => arg.startsWith('--conditions=')));
 });
 

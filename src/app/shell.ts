@@ -170,6 +170,17 @@ export async function bootApp(): Promise<void> {
     const sceneReducedMotion = (): boolean => settings.get().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The scenes episodes' credits name (ep02-ending-and-credits D3), each its own lazy chunk.
     const creditsScenes: CreditsSceneMakers = {
+      kessler_call: async (sessionGone) => {
+        const [{ createKesslerCall }] = await Promise.all([import('../cinematic/kesslerCall.ts'), import('../ui/styles/cinematic.css')]);
+        const s = settings.get();
+        return createKesslerCall({
+          canvas: () => sessionGone().then(() => el<HTMLCanvasElement>('#game')),
+          audio: { ctx: menuAudio.ctx, out: menuAudio.master, volumes: { voice: s.voiceVolume, music: s.musicVolume, sfx: s.sfxVolume } },
+          quality: s.quality,
+          reducedMotion: sceneReducedMotion,
+          subtitles: () => settings.get().subtitles,
+        });
+      },
       topside_call: async (sessionGone) => {
         const [{ TopsideCall }] = await Promise.all([import('../cinematic/topsideCall.ts'), import('../ui/styles/cinematic.css')]);
         const s = settings.get();

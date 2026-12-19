@@ -9,6 +9,7 @@
       "thalassa-ep02": "./src/world/episodes/ep02.ts",
       "thalassa-ep03": "./src/world/episodes/ep03.ts",
       "thalassa-ep04": "./src/world/episodes/ep04.ts",
+      "thalassa-ep05": "./src/world/episodes/ep05.ts",
       "default": "./src/world/episodes/all.ts"
     }
   },

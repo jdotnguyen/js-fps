@@ -151,8 +151,28 @@ function holdRig(t: TestContext) {
     audio.setHeld(true);
     t.mock.timers.tick(HOLD_SUSPEND_MS);
   };
-  return { audio, ctx, play, heard, hold };
+  return { audio, ctx, play, heard, hold, player, library };
 }
+
+test('a radio excerpt reuses the decoded take and can be stopped without starting a new line', t => {
+  const { ctx, player, library, heard } = holdRig(t);
+  const line = { ...library.line('radio'), audio: CHIMED };
+  assert.equal(player.radioExcerpt(line, 0.9, 0.2), undefined);
+  const before = ctx.nodes.length;
+  const stop = player.radioExcerpt(line, 0.4, 0.25);
+  assert.ok(stop);
+  const sources = ctx.nodes.slice(before).filter(n => n.kind === 'source') as FakeSource[];
+  assert.equal(sources.length, 1);
+  const source = sources[0]!;
+  assert.equal(source.buffer, player.recordedBuffer(CHIMED));
+  assert.deepEqual(source.started, [ctx.currentTime, 0.4, 0.25]);
+  assert.ok(heard(source));
+  stop();
+  source.settle();
+  assert.ok(!heard(source));
+  player.dispose();
+  assert.equal(player.radioExcerpt(line, 0, 0.1), undefined);
+});
 
 test('a radio line stopped while held goes at once: voice, static and squelch, with no closing squelch', (t) => {
   const { ctx, play, heard, hold } = holdRig(t);

@@ -1,0 +1,81 @@
+{
+  "id": "SL01",
+  "name": "Relay Infirmary",
+  "area": "relay",
+  "palette": "dock",
+  "layout": {
+    "cells": [
+      [0, 1],
+      [0, 0],
+      [-1, 1],
+      [-1, 0]
+    ],
+    "floor": "floor_tiles",
+    "fixtures": [
+      [0, 1],
+      [-1, 0]
+    ]
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#bddceb",
+      "intensity": 34
+    },
+    {
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#ffdfa5",
+      "intensity": 22
+    }
+  ],
+  "props": [
+    {
+      "kit": "med_bed",
+      "pos": [-4.2, 0, 3],
+      "rot": 0
+    },
+    {
+      "kit": "prep_cart",
+      "pos": [-3, 0, 0.2999999999999998],
+      "rot": 90
+    },
+    {
+      "kit": "kd_cctv",
+      "pos": [-2, 0, -1.12],
+      "rot": 0
+    },
+    {
+      "kit": "lab_cabinet",
+      "pos": [-5.23, 0, -0.5999999999999996],
+      "rot": 90
+    }
+  ],
+  "npcs": [
+    {
+      "id": "sl_castell",
+      "look": "mina",
+      "at": [-3, 0, 2.1],
+      "yaw": -52
+    },
+    {
+      "id": "sl_relay_giles",
+      "look": "giles",
+      "at": [-0.89, 0, 0.3500000000000001],
+      "yaw": 110
+    }
+  ],
+  "anchors": [
+    {
+      "id": "sl_view_SL01",
+      "pos": [0, 0, 4],
+      "yaw": -14
+    },
+    {
+      "id": "sl_control_SL01",
+      "pos": [-2.2, 1.35, -0.5999999999999996],
+      "yaw": 0
+    }
+  ]
+}

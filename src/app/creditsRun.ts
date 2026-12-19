@@ -9,7 +9,8 @@
  * radio before the cut (`startCarry`), opens the credits (`prelude`) and returns mid-roll (`midRoll`). No score is
  * carried, and the menu theme is held until the credits close, when the radio fades out.
  *
- * From the title menu: the credits alone. This module sits in the entry chunk, so it only imports types.
+ * Episode 5 (Tokyo): the last shift under the roll in place of a score, and the scene once the roll is over (`coda`).
+ * From the title menu: the credits alone. This module sits in the entry chunk, so it only imports types and the registry.
  */
 import type { MenuMusic } from '../audio/menuMusic.ts';
 import type { ScorePlayer } from '../audio/scorePlayer.ts';
@@ -213,7 +214,7 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
     };
   }
 
-  /** A scene staged after the roll (Episode 4's receiver): its `afterCards` once the roll is over; the credits then end. */
+  /** A scene staged after the roll (Episode 5's Tokyo): its `afterCards` once the roll is over; the credits then end. */
   const afterRollCoda = (slot: Slot) => async (signal: AbortSignal): Promise<void> => {
     const scene = await slot.ready;
     if (!scene?.afterCards) throw new Error('credits: no scene to play after the roll');
@@ -302,6 +303,12 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
               }
             }
           }
+          // A roll picture brings its own sound: any score fades under the cards, and the theme waits for the close.
+          if (staging.roll) {
+            fadeScore();
+            if (!themeHeld) deps.menuMusic.hold(true);
+            themeHeld = true;
+          }
           return credits.show(
             (how) => {
               // The episode is over: closing its credits, even before they have covered the screen, ends the game at once,
@@ -314,6 +321,7 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
             },
             {
               credits: data,
+              ...(staging.roll ? { roll: staging.roll } : {}),
               ...(opts.instant !== undefined ? { instant: opts.instant } : {}),
               ...(opts.fromSlice !== undefined ? { fromSlice: opts.fromSlice } : {}),
               ...parts,

@@ -1,0 +1,44 @@
+{
+  "id":"K14","name":"Specimen Cradle Hall","area":"plant","palette":"dock",
+  "height":7,
+  "layout":{"cells":[[0,-47],[1,-47],[-1,-47],[-2,-47],[2,-47],[0,-48],[1,-48],[-1,-48],[-2,-48],[2,-48],[0,-49],[1,-49],[2,-49],[-1,-49],[-2,-49],[0,-50],[1,-50],[2,-50],[-1,-50],[-2,-50],[0,-51],[-1,-51],[-2,-51],[1,-51],[2,-51]],"walls":["wall_panel","wall_plain"],"floor":"floor_tiles","ceiling":"ceiling_pipes","fixtures":[[-1,-49],[0,-47],[1,-49],[-2,-48],[-1,-51],[2,-50]]},
+  "atmosphere":{"fog":"#132326","fogDensity":0.015},
+  "lights":[
+    {"slot":0,"pattern":"steady","color":"#c4e1f0","intensity":85,"shadow":true},
+    {"slot":1,"pattern":"steady","color":"#ffc47a","intensity":40},
+    {"slot":2,"pattern":"steady","color":"#a9cbe0","intensity":60},
+    {"slot":3,"pattern":"steady","color":"#ffbd6b","intensity":38},
+    {"slot":4,"pattern":"steady","color":"#b9d9ee","intensity":70},
+    {"slot":5,"pattern":"steady","color":"#ffbd6b","intensity":35}
+  ],
+  "props":[
+    {"kit":"kd_docks","pos":[-1.95,0,-196],"rot":90,"params":{"plant":true}},
+    {"kit":"kd_cradle","pos":[-5.6,0,-196],"rot":90},
+    {"kit":"kd_pump","pos":[8.95,0,-196],"rot":270},
+    {"kit":"kd_pump","pos":[8.95,0,-199.8],"rot":270},
+    {"kit":"kd_pump","pos":[3.9,0,-193.8],"rot":0},
+    {"kit":"coolant_line","pos":[-9.4,0,-194],"rot":90},
+    {"kit":"coolant_line","pos":[-9.4,0,-198],"rot":90},
+    {"kit":"instrument_cart","pos":[-2,0,-193.3],"rot":0},
+    {"kit":"workbench","pos":[-8,0,-190.75],"rot":180},
+    {"kit":"ppe_locker","pos":[-5.35,0,-188.8],"rot":90},
+    {"kit":"crate_stack","pos":[-4.8,0,-187.1],"rot":0},
+    {"kit":"storage_shelf","pos":[4,0,-186.65],"rot":180},
+    {"kit":"hardware_rack","pos":[5.18,0,-190.6],"rot":270},
+    {"kit":"gas_cylinder_rack","pos":[5.38,0,-192],"rot":270},
+    {"kit":"kd_sign","pos":[-5.6,0,-205.66],"rot":0,"params":{"text":"FREIGHT SHAFT"}},
+    {"kit":"kd_sign","pos":[7.5,0,-205.38],"rot":0,"params":{"text":"COOLING STATION"}},
+    {"kit":"kd_lamp","pos":[-9.66,0,-192],"rot":90},
+    {"kit":"kd_lamp","pos":[-9.66,0,-204],"rot":90},
+    {"kit":"kd_lamp","pos":[9.37,0,-188],"rot":270},
+    {"kit":"kd_lamp","pos":[9.66,0,-194.3],"rot":270},
+    {"kit":"kd_lamp","pos":[1.66,0,-205.36],"rot":0}
+  ],
+  "npcs":[],
+  "anchors":[
+    {"id":"sl_view_K14","pos":[0,0,-187.8],"yaw":0},
+    {"id":"sl_control_K14","pos":[-1.35,1.25,-196],"yaw":90},
+    {"id":"sl_cradle","pos":[-5.6,0,-196],"yaw":0},
+    {"id":"sl_shaft","pos":[-5.6,0,-202.4],"yaw":180}
+  ]
+}

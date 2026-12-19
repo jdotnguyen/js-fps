@@ -60,7 +60,10 @@ All 18 `"audio": null` lines across the entire codebase live in Episode 2 (0 mis
 | **Ep 2** | TAG Trench Wall dive team (Core `C-04` warm) | `SEVENTEEN DAYS LATER` | Josh Burrill's arrival & Research Wing breach |
 | **Ep 3** | **Meridian** (Station #3 — `B-47` Juggernaut origin; everyone died, nobody got up) | `FOUR MONTHS LATER` | TAG's relay hold & recovery-over-rescue pattern |
 | **Ep 4** | **Anvil** (Station #2 — Vault A blind acoustic Stalker origin; the call is from its Crew Quarters, "Upper Deck") | `TWO YEARS LATER` | Parallel Jay & Heins return to upper decks |
-| **Ep 5** | **Kessler Deep** (Station #1 — tissue archive only) | `SIX YEARS LATER` | Deep sector / south rail / endgame |
+| **Ep 5** | **Kessler Deep** (Station #1 — tissue archive only; the survey boat, "South Line") | `SIX YEARS LATER` | Deep sector / south rail / B-47 |
+| **Ep 6** `[Decided]` | A forward call from the *Halcyon* to her home port, a day after the episode begins ("Halcyon") | `ONE DAY EARLIER` | Escape / endgame |
+
+The Coming soon entries play the original recordings (`openspec/changes/episode-radio-intros`, design D1). The [revised calls for Episodes 5 and 6](ep05-story.md) are agreed and still to be recorded. **Lock Episode 6's call behind finishing Episode 5 before a public release.**
 
 ### Episode 2 — Jay's Dock Terminal and Encounters `[Decided]`
 
@@ -167,10 +170,36 @@ See the [Surface Relay handoff](episode-3-surface-relay.md) for the gameplay-led
   - **Radio:** Okafor patches Mina through from `R16a` to the Upper Deck via the Relay Dome, as he patched the calls in Episode 3. The power failure cut off Heins's call in Episode 1.
   - **When** — Mina’s call starts on entry to Plant, after Jay recovers Priya’s card.
 
-### Episode 5 / 6 — Deep Sector (`Path 2`: South Past `W12`) & Endgame
+### Episode 5 — South Line
 
-- **Cold Open (Ep 5) `[Proposed]`:** Kessler Deep (`SIX YEARS LATER`).
-- **Route `[Decided: deferred to Ep 5/6]`:** Continuing south on the rail line past `W12` into a deeper station sector (plus B-47 showdown, *Halcyon* / Topside endgame).
+**[Acts I–IV and the radio calls](ep05-story.md) `[Decided]`.** The scene notes include the Episode 4 overlap, [Kessler and the Shepherd](ep05-story.md#act-ii--the-descent) and the [concept art](ep05-story.md#concept-art).
+
+- Kessler hears "Hello up there" in his own voice. `SIX YEARS LATER`. Play as Okafor checking an empty platform, then Mina taking Hale's one-seat lift to her death. The title falls between Mina mistaking B-47 for the train and the real train sound.
+- Resume as Jay with all four aboard Car B at Departure. Leave the walk from Episode 4's reunion at `LIFT 01` off screen. Give Jay time with each squadmate. Tokyo has locked the *Halcyon*'s clamps. Their manual release belongs to the older installation below.
+- Stop at Arrival. Okafor goes to Mina. Heins returns to Josh in Dispatch and takes Batch 47. **Both bodies stay dead.** All four ride south through `W12`, under the Research Wing and round the sub dock (section 3).
+- **Act II** is combat-free. All four descend to Kessler Deep under Thalassa with their equipment. The custody ledger (`wing_vault_transfers`) says only that Kessler's tissue archive was "retained". Evan Mercer's voice comes over the PA.
+- **Act III** follows Helen Ward's recordings, the *Halcyon*'s missing 03:19 transmission and the fate of the 27. The Shepherd is the first encounter. B-47 returns at the mechanical plant.
+- **[Act IV — The Manual Release](ep05-story.md#act-iv--the-manual-release)**. B-47 damages the freight shaft. If the Shepherd survived it touches B-47, otherwise B-47 calls into the empty opening. Josh's Batch 47 stabilises B-47 in the transport cradle. The squad releases it alive into the ocean. The credits visit Kessler's crew in life. In Tokyo, Topside hears his own voice say “Keep it talking.”
+
+#### Episode 5 to 6 handoff
+
+- **Last event of Episode 5 `[Decided]`** — the manual release frees the *Halcyon*'s docking clamps just as TAG's recovery vessel docks. These are two different vessels. The *Halcyon* is still at Thalassa, with the second core aboard. Nobody has boarded her to escape yet.
+- **Who and what carry across** — Jay, Heins, Giles and Okafor are all alive. Giles has the files Mina gave him. The squad has heard the false all-clear at 03:19 and knows the risk of taking the sub. TAG came for recovery and refused evacuation in Episode 4. The player has heard “Can we come in?” once already.
+- **Cut and restart `[Decided]`** — cut to black on the PA welcoming TAG. During the post-credits scene Topside orders the *Halcyon* secured. He still expects to contain the incident. After Episode 6's call, resume as Jay with all four at the lower plant by Docking Control (K15). B-47 has damaged the freight shaft beyond use. Episode 6 chooses the other way back up to the *Halcyon*. The exact route and Car B's role remain open.
+- **Carry-over limits `[Decided]`** — Batch 47 was used. B-47 went back to sea alive and TAG arrives to an empty cradle. These outcomes hold in both Shepherd branches. Neither the squad nor Topside has heard the future harbour call.
+- **Episode 6 owns the escape** — its [cold open](ep05-story.md#episode-6--halcyon) jumps ahead to 16 March at 03:12 at the mainland harbour. `ONE DAY EARLIER` returns to 15 March on the station. Okafor is still with the squad. The player only finds out later why Heins reacted to his voice. Keep his sacrifice and the departure aboard the *Halcyon* in Episode 6.
+
+### Episode 6 — Out (the end of the game) `[Proposed unless marked]`
+
+- **Six episodes `[Decided]`**, the sixth shorter than the others.
+- **Cold open `[Decided]`** goes forward to the *Halcyon* at her home port. Okafor's voice reports four aboard. Heins asks Jay where the voice is coming from. Four knocks, her warning, then "Can we come in?" from the 03:19 call. Nick Cousineau meets her at berth two. `ONE DAY EARLIER`. [Keep the hatch reveal for play](ep05-story.md#episode-6--halcyon).
+- **Story commitments `[Decided]`:** Jay, Heins and Giles survive until the harbour. **Okafor seals the *Halcyon*'s hatch from outside** (the station side) and stays behind. Whatever is in her hull survives Episode 6 and speaks with Okafor's voice.
+- **Route:** back up through Episode 1's rooms, now wrecked and with TAG's recovery team inside, in a level of Episode 6's own.
+- **The *Halcyon*:** the only way out. The second core is still aboard, with whatever was knocking in the hull. Her first crew's last words were "don't let us dock". Tokyo wanted the vessel held at Thalassa. The risk to the mainland remains unresolved.
+- **Okafor's sacrifice `[Decided]`:** he stays so that the others can leave. He survives Episodes 4 and 5 and dies at the very end of this one. `[Proposed]` It repeats Episode 4's lift: someone has to hold something, and this time Giles has no multitool. It answers Okafor's past (eleven casualties, four seats; `docs/characters.md`).
+- **After `[Proposed]`:** the others get out with the evidence, and Nick makes it public.
+  - `[Decided]` Mina entrusted Hale's files to Giles. Okafor giving her the only seat in Episode 5 is what he answers by staying behind here.
+- **`[Open]`:** what Okafor has to hold, and how he dies; whether the second core is destroyed; what happens to Topside.
 
 ---
 
@@ -183,11 +212,25 @@ Verified against `src/data/episodes/ep02/levels/research_wing/rooms/` (2026-12-0
     - `W2` Research Spine (`x=21..22, z=13..21, floorY=0.0, h=3.6`)
     - `W9` Dock Decon (`x=21..22, z=22, floorY=0.0, h=3.6`)
     - `W8` Docking Bay (`x=19..24, z=23..25, floorY=0.0, h=4.5`) — **with its open moon pool floor cutouts at `(21, 24)` and `(22, 24)`**.
-- **Why raising only `W2`/`W9`/`W8` is impractical:**
+- **Why raising only part of the wing (`W2`/`W9`/`W8`) is impractical:**
   - 7 rooms connect flat to `W2` at `y = 0` with eye-level spine windows, and `W8`'s moon pool drops vertically through `x = 22` into the ocean.
-  - Engine note: `src/world/level.ts` uses 3D `Box3` room bounds (`DECK_H = 4.0`), but `src/world/shell.ts` currently hardcodes deck `0` (`[x, 0, z]`), `doorEdges()` is 2D `(x, z)`, and `src/world/researchWing.test.ts` asserts no two rooms share an `(x, z)` cell.
-- **Agreed architectural direction `[Decided / Proposed]`:**
-  - **Short term (Ep 2 / Path 1):** Because Episode 4 rides Car B **north** back to `R15a`, `research_wing` needs no vertical rebuild. Replacing `W12`'s south `transit_dark_bore` with a **sealed `transit_blast_gate`** hides the void cleanly and makes `W12` read as a locked spur/siding.
-  - **Later (Ep 5/6 / Path 2):** Combine both techniques if a future episode rides **south** past `W12`:
-    1. A sealed blast gate into a **3-stage hybrid tunnel** (Stage 1 pulls ~10 m into `W12`, where `W2` is already culled, then hands off to a Stage 2 scrolling tunnel teleporting to the next station — identical to `R15a -> R15b -> R16a`).
-    2. If that future episode's own level copy also revisits the Research Wing, place **paired elevation transitions** (e.g. an elevator at `R16c <-> W0` **and** a matching stairwell/service lift at `W10 <-> W12`) so the player's mental map cleanly places the Research Wing above the track deck (with the spur curving clear of the `W8` moon pool past the gate).
+  - Engine note (2026-12-10): `src/world/shell.ts` builds a room on its `layout.deck` (4 m each; Episode 3's dome is on deck 8). A deck below 0 has not been tried. `doorEdges()` still ignores the deck, so two rooms over one another must not share a door edge, and the blood floor height in `src/world/level.ts` assumes deck 0.
+- **The track goes under the wing `[Decided 2026-12-10]`.** The train side is lowered one deck (4 m) instead of the wing being raised: 4 rooms move instead of 19. It replaces the earlier plan of a sealed gate with no change of height. Not started; its own OpenSpec change, after Episode 4's map and before Episode 5.
+- **One set of heights for every episode.** A later episode copies rooms, so its copies keep these:
+
+  | Deck | Height | What is on it |
+  | --- | --- | --- |
+  | 1 | track level | Departure (`R15a`), Arrival platform (`R16a`), Arrival Concourse (`R16b`), `W12`, `W13`, the foot of the Main Stairwell |
+  | 2 | +4 m | Arrival Dispatch (`R16c`) and the whole Research Wing, with the sub dock |
+  | 9 | +32 m | The Conservatory dome and the top of `LIFT 01` |
+
+  The Upper Deck is on deck 2 as well, over Episode 1's rooms `[Proposed]` (`docs/ep04-map.md`, which also says why Episode 1's Commons needs a high window).
+- **Episode 2** (`research_wing`):
+  - `R16a`, `R16b`, `W12` and `W13` go down 4 m. The wing and `R16c` stay where they are, so Josh's death in `R16c` is not restaged.
+  - A new stairwell in the free cells `23..25,11` takes Jay from the Keeper's Service Hall (`W10`) down to `W12`.
+  - `W12`'s dark opening becomes a shut blast gate signed SOUTH LINE. Its grille into `R16a` can open, and the steps at its two doors no longer stand in the way of the 3 m wide car.
+  - Clearance: about 4.4 m from the track bed to the Research Spine's floor; the car needs 3.3 m.
+- **Episode 1** (`slice01`) changes too, because `CAM 10` in the finale looks straight at the Dispatch door behind the juggernaut. Its rooms stay at their height; only `D_R16b_R16c` and the empty `R16c` behind it go up 4 m.
+- **In both episodes** the same stair and landing stand against the concourse's south wall under that door, with the ARRIVAL DISPATCH sign moved to match and the bench and blood there rearranged. The concourse has an 8 m ceiling, so the door fits.
+- **The line past the gate** bends round the sub dock: the track lines up with `W8`'s moon pool, about 40 m further south. Nothing past the gate is built in Episode 2. Episode 5 shows it as a ride through a scrolling tunnel (`R15a -> R15b -> R16a` works this way) that slopes down and curves.
+- **To check when it is built:** blood and bodies on a deck below 0; the seabed outside `R16a`'s window, now 4 m nearer; the view of the concourse from the platform in both episodes and on `CAM 09` and `CAM 10`; whether Jay's run to Dispatch, heard in the dark, needs steps on metal stairs.

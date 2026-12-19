@@ -1,0 +1,46 @@
+{
+  "id": "SL02",
+  "name": "Private Lift",
+  "area": "relay",
+  "layout": {
+    "cells": [
+      [0, -1]
+    ],
+    "walls": [
+      "wall_panel"
+    ],
+    "floor": "floor_tiles"
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#ffda9b",
+      "intensity": 22
+    }
+  ],
+  "props": [
+    {
+      "kit": "kd_lift",
+      "pos": [-1.62, 0, -4],
+      "rot": 90
+    },
+    {
+      "kit": "chair",
+      "pos": [1.17, 0, -4.65],
+      "rot": 270
+    }
+  ],
+  "anchors": [
+    {
+      "id": "sl_view_SL02",
+      "pos": [0, 0, -3.45],
+      "yaw": -58
+    },
+    {
+      "id": "sl_control_SL02",
+      "pos": [-1.42, 1.4, -4],
+      "yaw": 90
+    }
+  ]
+}

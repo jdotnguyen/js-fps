@@ -1,0 +1,34 @@
+{
+  "id":"K12","name":"Observation Gallery","area":"survey","palette":"dock",
+  "height":4.4,
+  "layout":{"cells":[[0,-40],[-1,-40],[-2,-40],[0,-41],[1,-41],[-1,-41],[-2,-41],[0,-42],[-1,-42],[-2,-42]],"walls":["wall_panel","wall_plain"],"floor":"floor_tiles","ceiling":"ceiling_pipes","fixtures":[[0,-40],[-1,-40],[1,-41],[-1,-42],[0,-42]]},
+  "atmosphere":{"fog":"#07151b","fogDensity":0.022},
+  "lights":[
+    {"slot":0,"pattern":"steady","color":"#ffc47a","intensity":20},
+    {"slot":1,"pattern":"steady","color":"#8fbdd8","intensity":18,"shadow":true},
+    {"slot":2,"pattern":"steady","color":"#ffdca0","intensity":20},
+    {"slot":3,"pattern":"steady","color":"#7fb0cf","intensity":16},
+    {"slot":4,"pattern":"steady","color":"#ffc47a","intensity":15}
+  ],
+  "props":[
+    {"kit":"kd_flood","pos":[-3.9,0,-164],"rot":90},
+    {"kit":"chair","pos":[-2.55,0,-165.45],"rot":285},
+    {"kit":"instrument_cart","pos":[-3.3,0,-166.2],"rot":0},
+    {"kit":"crate_stack","pos":[-3,0,-159.1],"rot":0},
+    {"kit":"crate_stack","pos":[-3.1,0,-168.9],"rot":90},
+    {"kit":"storage_shelf","pos":[5.35,0,-163.4],"rot":270},
+    {"kit":"workbench","pos":[3.6,0,-165.2],"rot":0},
+    {"kit":"filing_cabinet","pos":[1.33,0,-160.4],"rot":270},
+    {"kit":"service_panel","pos":[1.54,0,-166.8],"rot":270},
+    {"kit":"gas_cylinder_rack","pos":[1.38,0,-168.1],"rot":270},
+    {"kit":"kd_sign","pos":[3.9,0,-165.66],"rot":0,"params":{"text":"OBSERVATION GALLERY"}},
+    {"kit":"kd_lamp","pos":[1.66,0,-159.4],"rot":270},
+    {"kit":"kd_lamp","pos":[1.66,0,-169.3],"rot":270}
+  ],
+  "npcs":[],
+  "anchors":[
+    {"id":"sl_view_K12","pos":[0,0,-159.8],"yaw":45},
+    {"id":"sl_control_K12","pos":[-3.5,1.25,-164],"yaw":90},
+    {"id":"sl_colony","pos":[-7.25,1.95,-164],"yaw":90}
+  ]
+}

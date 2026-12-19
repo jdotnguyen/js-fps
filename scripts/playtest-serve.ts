@@ -4,7 +4,7 @@
  * and serves that instead (AGENTS.md "Shared Machine").
  *
  *   npm run playtest:serve                  build, serve on a free slot, print the URL, stop after 30 minutes
- *   npm run playtest:serve -- ep04         only Upper Deck and the shared kit
+ *   npm run playtest:serve -- ep05         only South Line and the shared kit
  *   npm run playtest:serve -- stop 4180     stop the server on that port and free its slot
  *   PLAYTEST_MINUTES=60 npm run playtest:serve      a longer lifetime (PowerShell: $env:PLAYTEST_MINUTES=60)
  *

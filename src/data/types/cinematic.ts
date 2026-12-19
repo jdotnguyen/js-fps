@@ -299,6 +299,27 @@ export function checkShots(scene: CinematicShots, names: CinematicNames, p: stri
 }
 
 export function validateTopsideCall(names: CinematicNames): Validator<TopsideCallScene> {
+  return validateLoft(names, checkProps);
+}
+
+/** Recovery is already on the line when the tablet rings. The second channel stays open at the cut. */
+export function validateKesslerCall(names: CinematicNames): Validator<TopsideCallScene> {
+  return validateLoft(names, (scene, refs, p) => {
+    const { shots, phone, bassHit } = scene;
+    if (!(shots[0]!.start < phone.ring && phone.ring < phone.answer && phone.answer < phone.end && phone.end < bassHit.at)) {
+      throw new ValidationError(p + ' > phone', 'the Kessler channel must ring and connect during the scene');
+    }
+    const cues = new Map(shots.flatMap(s => s.lines.map(l => [l.id, s.start + l.at] as const)));
+    for (const id of refs.lines.keys()) {
+      if (!cues.has(id)) throw new ValidationError(p + ' > shots', 'missing line ' + id);
+    }
+    if (!(cues.get('sl_tokyo_04')! < phone.ring && phone.answer <= cues.get('sl_tokyo_05')! && cues.get('sl_tokyo_07')! < phone.end)) {
+      throw new ValidationError(p + ' > phone', 'Evan must interrupt after the order to secure the Halcyon');
+    }
+  });
+}
+
+function validateLoft(names: CinematicNames, validateProps: typeof checkProps): Validator<TopsideCallScene> {
   const shape = obj(sceneShape);
   return (v, p) => {
     const scene = shape(v, p);
@@ -317,7 +338,7 @@ export function validateTopsideCall(names: CinematicNames): Validator<TopsideCal
     }
     for (const [key, name] of Object.entries(scene.sounds)) known(names.sounds, name, `${p} > sounds > ${key}`, 'sound');
     checkShots(scene, names, p, scene.bassHit.at, 'the bass hit');
-    checkProps(scene, names, p);
+    validateProps(scene, names, p);
     return scene;
   };
 }

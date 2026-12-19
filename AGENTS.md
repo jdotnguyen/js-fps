@@ -50,14 +50,14 @@ Use Node.js 22.6 or later for the test runner.
 - `npm test` runs the colocated unit tests, at most 4 files at a time (`TEST_CONCURRENCY` changes that). `npm test -- <file>` runs only the files given.
 - `npm run build` type-checks and bundles the game into `dist/`.
 - `npm run preview` serves the production build locally.
-- `npm run playtest:serve -- ep04` builds a private copy for one episode. Use `npm run playtest:serve` for the full campaign.
+- `npm run playtest:serve -- ep05` builds a private copy for one episode. Use `npm run playtest:serve` for the full campaign.
 
 ## Shared Machine
 
 Several agents often work in this repository on one PC at the same time, and on 2026-11-20 they filled its RAM. Node.js alone reached about 25 GB. Keep your footprint small:
 
 - Browser-test your own copy of the game, never a shared dev server, which reloads every page whenever any agent saves a file. Ports 5173 and 4300 are the player's.
-- For single-episode work, run `npm run playtest:serve -- ep04` (substitute your episode) in the background and wait for the scratch URL it prints (ports 4180-4183). Append `&jump=ud_operations` or another jump. Run focused tests with `npm test -- ep04 src/game/upperDeck.test.ts`. These commands select only that episode's registered pieces and scenes plus shared ones. The scoped build includes only its level folders and shared fixtures. Shared code, manifests and other common data can still affect every build.
+- For single-episode work, run `npm run playtest:serve -- ep05` (substitute your episode) in the background and wait for the scratch URL it prints (ports 4180-4183). Append `&jump=K01` or another jump. Run focused tests with `npm test -- ep05 src/game/southLine.test.ts`. These commands select only that episode's registered pieces and scenes plus shared ones. The scoped build includes only its level folders and shared fixtures. Shared code, manifests and other common data can still affect every build.
 - Use the unscoped `npm run playtest:serve` for title, cross-episode and campaign checks. Plain `npm test`, `npm run typecheck` and `npm run build` keep checking the whole project.
 - That copy is frozen: after changing source or assets, stop it and run it again.
 - Stop your own server when done with `npm run playtest:serve -- stop <port>`; it also stops itself after 30 minutes. With all four slots busy it waits for one. Don't start another kind of server to get around the wait.

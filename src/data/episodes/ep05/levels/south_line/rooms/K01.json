@@ -1,0 +1,169 @@
+{
+  "id": "K01",
+  "name": "Kessler Deep · Platform",
+  "area": "habitat",
+  "palette": "dock",
+  "height": 4.9,
+  "layout": {
+    "cells": [
+      [-1, -15],
+      [0, -15],
+      [1, -15],
+      [-1, -16],
+      [0, -16],
+      [1, -16],
+      [-1, -17],
+      [0, -17],
+      [1, -17],
+      [-1, -18],
+      [0, -18],
+      [1, -18],
+      [-1, -19],
+      [0, -19],
+      [1, -19]
+    ],
+    "walls": [
+      "wall_plain"
+    ],
+    "floor": "floor_kessler",
+    "ceiling": "ceiling",
+    "fixtures": [],
+    "extraPieces": [
+      {
+        "kit": "kd_platform",
+        "cell": [0, 0, -17]
+      }
+    ]
+  },
+  "lights": [
+    {
+      "slot": 0,
+      "pattern": "steady",
+      "color": "#d7ebff",
+      "intensity": 17,
+      "range": 7
+    },
+    {
+      "slot": 1,
+      "pattern": "steady",
+      "color": "#d7ebff",
+      "intensity": 17,
+      "range": 7
+    },
+    {
+      "slot": 2,
+      "pattern": "steady",
+      "color": "#d7ebff",
+      "intensity": 17,
+      "range": 7
+    },
+    {
+      "slot": 3,
+      "pattern": "steady",
+      "color": "#d7ebff",
+      "intensity": 17,
+      "range": 7
+    },
+    {
+      "slot": 4,
+      "pattern": "steady",
+      "color": "#d7ebff",
+      "intensity": 17,
+      "range": 7
+    },
+    {
+      "slot": 5,
+      "pattern": "steady",
+      "color": "#ff9b40",
+      "intensity": 3.7,
+      "range": 3.3
+    },
+    {
+      "slot": 6,
+      "pattern": "steady",
+      "color": "#ff9b40",
+      "intensity": 3.7,
+      "range": 3.3
+    },
+    {
+      "slot": 7,
+      "pattern": "steady",
+      "color": "#ff9b40",
+      "intensity": 3.7,
+      "range": 3.3
+    },
+    {
+      "slot": 8,
+      "pattern": "steady",
+      "color": "#ff9b40",
+      "intensity": 3.7,
+      "range": 3.3
+    },
+    {
+      "slot": 9,
+      "pattern": "steady",
+      "color": "#ff922e",
+      "intensity": 3,
+      "range": 3.5
+    },
+    {
+      "slot": 10,
+      "pattern": "steady",
+      "color": "#ff922e",
+      "intensity": 3,
+      "range": 3.5
+    },
+    {
+      "slot": 11,
+      "pattern": "steady",
+      "color": "#ffb352",
+      "intensity": 5,
+      "range": 4.8
+    },
+    {
+      "slot": 12,
+      "pattern": "steady",
+      "color": "#ffdeb1",
+      "intensity": 4.5,
+      "range": 3.8
+    },
+    {
+      "slot": 13,
+      "pattern": "steady",
+      "color": "#ffeedb",
+      "intensity": 5,
+      "range": 5
+    },
+    {
+      "slot": 14,
+      "pattern": "steady",
+      "color": "#fff6e3",
+      "intensity": 8,
+      "range": 7,
+      "shadow": true,
+      "drop": 0
+    }
+  ],
+  "props": [
+    {
+      "key": "coach",
+      "prefab": "train-car",
+      "control": "K01_car",
+      "pos": [-3.73, 0, -64.5],
+      "rideHeight": -0.08,
+      "car": "B"
+    }
+  ],
+  "anchors": [
+    {
+      "id": "sl_view_K01",
+      "pos": [-1.22, 0, -59.1],
+      "yaw": -16.2
+    },
+    {
+      "id": "sl_control_K01",
+      "pos": [2.42, 1.25, -72.79],
+      "yaw": 0
+    }
+  ]
+}

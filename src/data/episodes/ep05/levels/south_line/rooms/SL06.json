@@ -1,0 +1,49 @@
+{
+  "id": "SL06",
+  "area": "arrival",
+  "location": "thalassa/arrival-dispatch",
+  "offset": [-17, -23],
+  "changes": [
+    {
+      "target": "southLine",
+      "state": "connected",
+      "reason": "Passage back to the platform"
+    }
+  ],
+  "anchors": [
+    {
+      "id": "sl_view_SL06",
+      "pos": [0, 0, -43.3],
+      "yaw": 54
+    },
+    {
+      "id": "sl_control_SL06",
+      "pos": [-2.65, 1.15, -44.85]
+    }
+  ],
+  "add": {
+    "reason": "Josh and Batch 47 remain in the office",
+    "props": [
+      {
+        "key": "vial",
+        "kit": "kd_batch",
+        "pos": [-2.6, 0, -45.42]
+      }
+    ],
+    "npcs": [
+      {
+        "id": "sl_josh_dispatch",
+        "look": "josh",
+        "at": [-1.1, 0, -42.8],
+        "pose": "corpseProne",
+        "yaw": 0
+      },
+      {
+        "id": "sl_heins_dispatch",
+        "look": "heins",
+        "at": [-1.45, 0, -44.2],
+        "yaw": 139
+      }
+    ]
+  }
+}

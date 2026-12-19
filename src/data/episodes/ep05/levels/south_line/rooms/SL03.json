@@ -1,0 +1,81 @@
+{
+  "id": "SL03",
+  "area": "arrival",
+  "location": "thalassa/arrival-track-dock",
+  "offset": [-21, -12],
+  "bind": {
+    "r16a_north": "SL03_gate",
+    "r16a_corpse_north": "SL03_r16a_corpse_north",
+    "r16a_corpse_south": "SL03_r16a_corpse_south",
+    "r16a_light_nw": "SL03_r16a_light_nw",
+    "r16a_light_ne": "SL03_r16a_light_ne",
+    "r16a_light_mid": "SL03_r16a_light_mid",
+    "r16a_light_se": "SL03_r16a_light_se",
+    "r16a_beacon_n": "SL03_r16a_beacon_n",
+    "r16a_beacon_s": "SL03_r16a_beacon_s"
+  },
+  "changes": [
+    {
+      "target": "maintenance",
+      "state": "connected",
+      "reason": "Platform route to lift or train"
+    },
+    {
+      "target": "privateLift",
+      "state": "connected",
+      "reason": "South Line transfer"
+    },
+    {
+      "target": "tunnelCeilings",
+      "state": "missing",
+      "reason": "Track ends at the closed gate on this visit"
+    },
+    {
+      "target": "coach",
+      "state": "missing",
+      "reason": "Car B has yet to arrive"
+    },
+    {
+      "target": "r16a_train_aux_n",
+      "state": "missing",
+      "reason": "Car B has yet to arrive"
+    },
+    {
+      "target": "r16a_train_aux_s",
+      "state": "missing",
+      "reason": "Car B has yet to arrive"
+    },
+    {
+      "target": "transit_boarding_step_4",
+      "state": "missing",
+      "reason": "Car B has yet to arrive"
+    }
+  ],
+  "anchors": [
+    {
+      "id": "sl_view_SL03",
+      "pos": [0, -0.6, -9.1],
+      "yaw": -15
+    },
+    {
+      "id": "sl_control_SL03",
+      "pos": [1.53, 0.8, -17.3],
+      "yaw": 0
+    },
+    {
+      "id": "sl_breach",
+      "pos": [4, -0.6, -14],
+      "yaw": -90
+    }
+  ],
+  "add": {
+    "reason": "Mina calls back the lift before the breach",
+    "props": [
+      {
+        "key": "call",
+        "kit": "kd_lift",
+        "pos": [1.53, -0.6, -17.55]
+      }
+    ]
+  }
+}

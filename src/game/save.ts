@@ -60,7 +60,7 @@ export const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record
   4: migrateStationPosition,
 };
 
-/** Convert v4 world-space eyes once. */
+/** Convert v4 world-space eyes once. Resolve shared thresholds by checkpoint or active character. */
 function migrateStationPosition(old: Record<string, unknown>): Record<string, unknown> {
   const player = old.player as SaveData['player'] | undefined;
   if (!Array.isArray(player?.position) || player.position.length !== 3 || !player.position.every(Number.isFinite)) return old;
@@ -69,7 +69,15 @@ function migrateStationPosition(old: Record<string, unknown>): Record<string, un
   if (old.level === 'slice01' && x >= 62 && x < 74 && z > 46 && z < 50) {
     return moved('r16_dispatch', x >= 69.4 ? [68, y, 48] : player.position);
   }
-  return old;
+  if (old.level !== 'south_line' || z < -58 || z > 2 || x < -6 || x > 10) return old;
+  const flags = old.flags as SaveData['flags'] | undefined;
+  if (z > -6 || (z === -6 && old.checkpoint === 'cp_sl_relay')) return moved('sl_view_SL01', [x, y, z + 4]);
+  if (z >= -10) return moved('sl_view_SL02', [x, y, z + 4]);
+  if (z > -18 || (z === -18 && !flags?.sl_jay)) return moved('sl_view_SL03', [x - 4, y - 0.6, z + 2]);
+  if (z >= -30) return moved('sl_view_SL04', player.position);
+  if (z >= -38) return moved('sl_view_SL05', [x - 4, y - 0.6, z - 2]);
+  if (z > -46) return moved('sl_view_SL06', [0, y, -43.3]);
+  return moved('sl_view_SL07', player.position);
 }
 
 export class SaveError extends Error {

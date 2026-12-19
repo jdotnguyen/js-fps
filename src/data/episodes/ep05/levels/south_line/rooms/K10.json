@@ -1,0 +1,34 @@
+{
+  "id":"K10","name":"Acoustic Monitoring","area":"survey","palette":"dock",
+  "layout":{"cells":[[0,-36],[-1,-36],[0,-37],[1,-37]],"walls":["wall_panel","wall_plain"],"floor":"floor_tiles","ceiling":"ceiling_pipes","fixtures":[[0,-37],[1,-37],[-1,-36],[0,-36]]},
+  "atmosphere":{"fog":"#0c1917","fogDensity":0.018},
+  "lights":[
+    {"slot":0,"pattern":"steady","color":"#ffc978","intensity":24,"shadow":true},
+    {"slot":1,"pattern":"steady","color":"#a9cbe0","intensity":18},
+    {"slot":2,"pattern":"steady","color":"#ffdca0","intensity":20},
+    {"slot":3,"pattern":"steady","color":"#b9d9ee","intensity":16}
+  ],
+  "props":[
+    {"kit":"kd_hydrophone","pos":[2.55,0,-149.18],"rot":0},
+    {"kit":"chair","pos":[2.75,0,-148.05],"rot":160},
+    {"kit":"hardware_rack","pos":[5.18,0,-146.85],"rot":270},
+    {"kit":"hardware_rack","pos":[5.18,0,-147.8],"rot":270},
+    {"kit":"hardware_rack","pos":[5.18,0,-148.75],"rot":270},
+    {"kit":"bookshelf","pos":[-1.43,0,-148.4],"rot":90},
+    {"kit":"filing_cabinet","pos":[-1.33,0,-147.3],"rot":90},
+    {"kit":"office_desk","pos":[-4.2,0,-145.25],"rot":0},
+    {"kit":"chair","pos":[-4.05,0,-144.35],"rot":195},
+    {"kit":"storage_shelf","pos":[-4.2,0,-142.65],"rot":180},
+    {"kit":"water_cooler","pos":[-5.4,0,-145.4],"rot":90},
+    {"kit":"kd_sign","pos":[-5.66,0,-144],"rot":90,"params":{"text":"ACOUSTIC MONITORING"}},
+    {"kit":"kd_port","pos":[3.8,0,-146.34],"rot":180},
+    {"kit":"kd_lamp","pos":[1.66,0,-144],"rot":270},
+    {"kit":"kd_lamp","pos":[-1.66,0,-149.35],"rot":90}
+  ],
+  "npcs":[],
+  "anchors":[
+    {"id":"sl_view_K10","pos":[0,0,-143.8],"yaw":0},
+    {"id":"sl_control_K10","pos":[1.35,1.25,-148.68],"yaw":0},
+    {"id":"sl_archive","pos":[3.28,1.47,-149.13],"yaw":0}
+  ]
+}

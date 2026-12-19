@@ -1,0 +1,122 @@
+{
+  "id": "south_line",
+  "name": "South Line",
+  "seed": 5038,
+  "playerStart": {
+    "room": "SL01",
+    "pos": [0, 0, 4.6],
+    "yaw": 0
+  },
+  "acts": [
+    {
+      "id": "doctor",
+      "body": "okafor",
+      "armed": false
+    },
+    {
+      "id": "passenger",
+      "flag": "sl_mina",
+      "body": "mina",
+      "armed": false
+    },
+    {
+      "id": "security",
+      "flag": "sl_jay",
+      "body": "jay",
+      "armed": true
+    }
+  ],
+  "areas": {
+    "relay": "Surface Relay",
+    "arrival": "Arrival",
+    "south": "South Line",
+    "habitat": "Kessler Deep",
+    "survey": "Survey Operations",
+    "plant": "Lower Bay"
+  },
+  "rooms": [
+    "SL01",
+    "SL02",
+    "SL03",
+    "SL04",
+    "SL05",
+    "SL06",
+    "SL07",
+    "K01",
+    "K02",
+    "K03",
+    "K04",
+    "K05",
+    "K06",
+    "K07",
+    "K08",
+    "K09",
+    "K10",
+    "K11",
+    "K12",
+    "K12B",
+    "K13",
+    "K14",
+    "K15"
+  ],
+  "checkpoints": [
+    {
+      "id": "cp_sl_relay",
+      "room": "SL01",
+      "pos": [0, 0, 4.6],
+      "yaw": 0,
+      "scripted": true
+    },
+    {
+      "id": "cp_sl_lift",
+      "room": "SL02",
+      "pos": [0, 0, -3.5],
+      "yaw": 0,
+      "scripted": true
+    },
+    {
+      "id": "cp_sl_train",
+      "room": "SL04",
+      "pos": [0, 0, -20],
+      "yaw": 0,
+      "scripted": true
+    },
+    {
+      "id": "cp_sl_deep",
+      "room": "K01",
+      "pos": [0, 0, -60],
+      "yaw": 0,
+      "scripted": true
+    },
+    {
+      "id": "cp_sl_survey",
+      "room": "K08",
+      "pos": [0, 0, -128],
+      "yaw": 0,
+      "scripted": true
+    },
+    {
+      "id": "cp_sl_gallery",
+      "room": "K12",
+      "pos": [0, 0, -160],
+      "yaw": 0,
+      "scripted": true
+    },
+    {
+      "id": "cp_sl_plant",
+      "room": "K13",
+      "pos": [0, 0, -180],
+      "yaw": 0,
+      "scripted": true
+    },
+    {
+      "id": "cp_sl_docking",
+      "room": "K15",
+      "pos": [0, 0, -208],
+      "yaw": 0,
+      "scripted": true
+    }
+  ],
+  "pickups": [],
+  "mapStations": []
+}

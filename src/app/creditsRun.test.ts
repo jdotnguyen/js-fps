@@ -9,13 +9,15 @@ interface Opts {
   instant?: boolean;
   fromSlice?: boolean;
   interlude?: CreditsInterlude;
+  roll?: string;
+  coda?: (signal: AbortSignal) => Promise<void>;
   prelude?: (signal: AbortSignal) => Promise<void>;
   fadeIn?: number;
   midRoll?: { at: number; play: (signal: AbortSignal) => Promise<void>; lead?: { seconds: number; cue: () => void } };
 }
 
 /** Each episode's credits scene, as its `credits.json` names it. */
-const POST_CREDITS: Record<string, string> = { ep01: 'topside_call', ep02: 'security_room' };
+const POST_CREDITS: Record<string, string> = { ep01: 'topside_call', ep02: 'security_room', ep05: 'kessler_call' };
 
 /** The shell's side of the credits, with every call it receives logged in order. */
 function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneFails?: boolean; loadFails?: boolean; sceneLoads?: Promise<void>; roomFade?: number } = {}) {
@@ -310,6 +312,26 @@ test("each showing plays its episode's credits; Episode 1's when none is named (
   r.take();
   await r.run.show({ episode: 'ep02' });
   assert.deepEqual(r.asked, ['ep01', 'ep02']);
+});
+
+test('the Tokyo call waits for the last shift to finish even when prepared before the first card', async (t) => {
+  const r = rig(t, { session: true });
+  await r.run.show({ fromSlice: true, episode: 'ep05' });
+  r.leaveSession();
+  await r.flush();
+  const { interlude, roll, coda } = r.opened().opts;
+  assert.equal(interlude, undefined);
+  assert.equal(roll, 'last_shift');
+  assert.ok(coda);
+  assert.equal(r.scene.signal, null);
+  const signal = new AbortController().signal;
+  const call = coda(signal);
+  await r.flush();
+  assert.equal(r.scene.signal, signal);
+  r.scene.end();
+  await call;
+  r.opened().onClose('ended');
+  assert.equal(r.log.filter(l => l === 'scene:play').length, 1);
 });
 
 test('a roll after an episode that runs out offers the next episode (D7)', async (t) => {

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Thalassa · Kessler Deep</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; overflow: hidden; background: #081216; color: #e2e7de; font: 14px system-ui; }
+      canvas { display: block; touch-action: none; cursor: grab; }
+      canvas:active { cursor: grabbing; }
+      aside { position: fixed; left: 2vw; bottom: 3vh; padding: .7rem 1rem; background: #091214df; border-left: 3px solid #daa342; }
+      strong { margin-right: 1rem; text-transform: uppercase; letter-spacing: .12em; }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <aside><strong>Kessler Deep</strong><span>Loading station…</span></aside>
+    <script type="module" src="/src/sandbox/kessler.ts"></script>
+  </body>
+</html>

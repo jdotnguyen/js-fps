@@ -3,13 +3,16 @@
  * `postCredits`, and the shell builds it from a registry keyed by that name, each entry a lazy import. An id the
  * registry does not know means no scene. This module sits in the entry chunk, so it only imports types.
  */
+import type { CreditsRollId } from '../ui/credits.ts';
 import type { CreditsScene } from './creditsRun.ts';
 
 /**
  * Every credits scene the shell can build, with the music that carries it (end-credits "No two episodes end on the same
  * credits"): a scene brings its own music treatment, so a scene of its own gives each episode a treatment of its own.
+ * `roll` names a picture under the roll in place of the visor; `afterRoll` plays the scene after it, not after the cards.
  */
 export const CREDITS_SCENES = {
+  kessler_call: { music: 'last shift at Kessler Deep, then silence before the incoming call', roll: 'last_shift', afterRoll: true },
   topside_call: { music: 'the last scene\'s score carried under the cards, then the menu theme around the Topside call' },
   security_room: { music: 'the office radio (tinny TAG FM 1) throughout, around the Security Room' },
   relay_buoy: { music: 'pure deep-sea and Relay Dome ambient noise throughout (no music), around the buoy ascent' },
@@ -17,7 +20,7 @@ export const CREDITS_SCENES = {
 } as const satisfies Readonly<Record<string, CreditsStaging & { music: string }>>;
 
 export type CreditsSceneId = keyof typeof CREDITS_SCENES;
-export interface CreditsStaging { afterRoll?: boolean }
+export interface CreditsStaging { roll?: CreditsRollId; afterRoll?: boolean }
 /** How the scene `id` names sits in its credits (nothing special for none, or one the shell does not know). */
 export function creditsStaging(id: string | undefined): CreditsStaging {
   if (!id || !isCreditsScene(id)) return {};
