@@ -269,7 +269,8 @@
     { "kit": "floor_wear", "pos": [41.2, 0, 18.33], "params": { "kind": "puddle", "width": 2.6, "depth": 0.85 } },
     { "kit": "floor_wear", "pos": [46.8, 0, 18.36], "params": { "kind": "puddle", "width": 1.8, "depth": 0.7 } },
     { "kit": "floor_wear", "pos": [41.2, 0, 21.65], "params": { "kind": "puddle", "width": 1.95, "depth": 0.68 } },
-    { "kit": "floor_wear", "pos": [46.8, 0, 21.63], "params": { "kind": "puddle", "width": 2.7, "depth": 0.87 } }
+    { "kit": "floor_wear", "pos": [46.8, 0, 21.63], "params": { "kind": "puddle", "width": 2.7, "depth": 0.87 } },
+    { "kit": "hydro_catch_screen", "pos": [45.36, 0, 16.05], "rot": 270 }
   ],
   "lights": [
     {
@@ -309,21 +310,22 @@
       "shadow": true
     },
     { "slot": "pendant", "pattern": "steady", "color": "#ff438f", "intensity": 9, "range": 6, "shadow": true },
-    { "slot": "pendant", "pattern": "steady", "color": "#ff4092", "intensity": 9, "range": 6, "shadow": true }
+    { "slot": "pendant", "pattern": "steady", "color": "#ff4092", "intensity": 9, "range": 6, "shadow": true },
+    { "slot": "wall", "pattern": "steady", "color": "#fff2cd", "intensity": 0.134, "range": 1.15, "drop": 0 }
   ],
   "triggers": [
     {
       "id": "trig_hydro_log",
       "box": [
         [
-          43.15,
-          0,
-          14.85
+          43.45,
+          0.83,
+          14.53
         ],
         [
-          44.85,
-          2,
-          16.55
+          44.95,
+          1.65,
+          15.23
         ]
       ],
       "on": "use",
@@ -361,11 +363,11 @@
     {
       "id": "botanist_2_spot",
       "pos": [
-        44.2,
+        46.08,
         0,
-        22.4
+        15.91
       ],
-      "yaw": 270
+      "yaw": 98
     }
   ],
   "npcs": [

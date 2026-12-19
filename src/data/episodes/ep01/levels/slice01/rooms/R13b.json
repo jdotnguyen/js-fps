@@ -80,7 +80,8 @@
       ],
       "rot": 90,
       "params": {
-        "name": "NEREUS"
+        "name": "NEREUS",
+        "inspection": true
       }
     },
     {
@@ -425,11 +426,11 @@
       "id": "maint_1",
       "look": "maintenance",
       "at": [
-        26.6,
+        27.52,
         0,
-        37.9
+        36.87
       ],
-      "yaw": 270,
+      "yaw": 224,
       "pose": "crouchWork",
       "chat": "dive_launch"
     }

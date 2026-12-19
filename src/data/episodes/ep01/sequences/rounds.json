@@ -348,19 +348,29 @@
   "id": "admin_moment",
   "trigger": {
    "event": "trigger:admin_enter",
-   "requires": "briefingSeen"
+   "requires": "briefingSeen",
+   "unless": "heard_overheard_reception_1"
   },
   "once": true,
   "room": "R14a",
   "steps": [
-   {
-    "do": "wait",
-    "s": 0.8
-   },
+   { "do": "setFlag", "flag": "heard_overheard_reception_1", "value": true },
+   { "do": "say", "line": "overheard_reception_1_01" },
+   { "do": "say", "line": "overheard_reception_1_02" },
+   { "do": "say", "line": "overheard_reception_1_03" },
+   { "do": "say", "line": "overheard_reception_1_04" },
    {
     "do": "say",
     "line": "admin_assistant_01"
    }
+  ]
+ },
+ {
+  "id": "admin_back_to_hall",
+  "trigger": { "event": "sequence:ended", "match": { "id": "admin_moment" } },
+  "steps": [
+   { "do": "npcMoveTo", "npc": "exec_1", "to": "anchor:admin_hall_post", "speed": 1.45, "wait": true },
+   { "do": "npcMoveTo", "npc": "exec_1", "to": "anchor:admin_hall_post", "whenUnseen": true, "settle": "idle" }
   ]
  },
  {
@@ -373,11 +383,6 @@
   "room": "R14c",
   "steps": [
    {
-    "do": "npcAnim",
-    "npc": "hale",
-    "anim": "talk_gesture"
-   },
-   {
     "do": "say",
     "line": "admin_hale_01"
    },
@@ -389,11 +394,6 @@
     "do": "npcLookAt",
     "npc": "hale",
     "target": "player"
-   },
-   {
-    "do": "npcAnim",
-    "npc": "hale",
-    "anim": "idle_hips"
    },
    {
     "do": "say",
@@ -515,11 +515,6 @@
   "once": true,
   "steps": [
    {
-    "do": "checkpoint",
-    "id": "cp_round_hydro",
-    "label": "Hydroponics"
-   },
-   {
     "do": "emit",
     "event": "rounds:progress",
     "payload": {
@@ -541,6 +536,11 @@
       ]
      }
     ]
+   },
+   {
+    "do": "checkpoint",
+    "id": "cp_round_hydro",
+    "label": "Hydroponics"
    }
   ]
  },
@@ -554,11 +554,6 @@
   },
   "once": true,
   "steps": [
-   {
-    "do": "checkpoint",
-    "id": "cp_round_dive",
-    "label": "Dive Bay"
-   },
    {
     "do": "emit",
     "event": "rounds:progress",
@@ -581,6 +576,11 @@
       ]
      }
     ]
+   },
+   {
+    "do": "checkpoint",
+    "id": "cp_round_dive",
+    "label": "Dive Bay"
    }
   ]
  },
@@ -594,11 +594,6 @@
   },
   "once": true,
   "steps": [
-   {
-    "do": "checkpoint",
-    "id": "cp_round_admin",
-    "label": "TAG Admin Office"
-   },
    {
     "do": "emit",
     "event": "rounds:progress",
@@ -621,63 +616,46 @@
       ]
      }
     ]
+   },
+   {
+    "do": "checkpoint",
+    "id": "cp_round_admin",
+    "label": "TAG Admin Office"
    }
   ]
  },
  {
   "id": "rounds_commons_changes",
   "trigger": {
-   "event": "rounds:progress"
+   "event": "rounds:progress",
+   "unless": "commons_changed_1"
   },
+  "once": true,
   "steps": [
    {
-    "do": "if",
-    "flag": "commons_changed_1",
-    "then": [
-     {
-      "do": "if",
-      "flag": "commons_changed_2",
-      "then": [],
-      "else": [
-       {
-        "do": "setFlag",
-        "flag": "commons_changed_2",
-        "value": true
-       }
-      ]
-     }
-    ],
-    "else": [
-     {
-      "do": "emit",
-      "event": "screen:set",
-      "payload": {
-       "id": "commons_tv",
-       "state": "on"
-      }
-     },
-     {
-      "do": "npcMoveTo",
-      "npc": "cook",
-      "to": "anchor:cook_stand",
-      "instant": true
-     },
-     {
-      "do": "npcAnim",
-      "npc": "cook",
-      "anim": "idle",
-      "instant": true
-     },
-     {
-      "do": "setFlag",
-      "flag": "commons_changed_1",
-      "value": true
-     }
-    ]
+    "do": "emit",
+    "event": "screen:set",
+    "payload": {
+     "id": "commons_tv",
+     "state": "on"
+    }
    },
    {
-    "do": "wait",
-    "s": 0.3
+    "do": "npcMoveTo",
+    "npc": "cook",
+    "to": "anchor:cook_stand",
+    "instant": true
+   },
+   {
+    "do": "npcAnim",
+    "npc": "cook",
+    "anim": "idle",
+    "instant": true
+   },
+   {
+    "do": "setFlag",
+    "flag": "commons_changed_1",
+    "value": true
    }
   ]
  },
@@ -749,11 +727,39 @@
   ]
  },
  {
+  "id": "commons_officers",
+  "trigger": { "event": "rounds:all_done" },
+  "once": true,
+  "steps": [
+   { "do": "spawn", "npc": "commons_lead", "kind": "security", "at": "anchor:commons_lead_start" },
+   { "do": "spawn", "npc": "commons_tail", "kind": "security", "at": "anchor:commons_tail_start" },
+   { "do": "waitFor", "event": "room:entered", "match": { "id": "R02" } },
+   {
+    "parallel": [
+     { "do": "npcMoveTo", "npc": "commons_lead", "to": "anchor:window_jay", "speed": 2.8, "wait": true },
+     { "do": "npcMoveTo", "npc": "commons_tail", "to": "anchor:window_giles", "speed": 2.6, "wait": true }
+    ]
+   },
+   { "do": "despawn", "npc": "commons_lead", "whenUnseen": true },
+   { "do": "despawn", "npc": "commons_tail", "whenUnseen": true }
+  ]
+ },
+ {
+  "id": "commons_officers_retire",
+  "trigger": { "event": "room:entered", "match": { "id": "R03" }, "requires": "rounds_done" },
+  "once": true,
+  "steps": [
+   { "do": "stopSequence", "id": "commons_officers", "speech": false },
+   { "do": "despawn", "npc": "commons_lead", "whenUnseen": true },
+   { "do": "despawn", "npc": "commons_tail", "whenUnseen": true }
+  ]
+ },
+ {
   "id": "researcher_walkby",
   "trigger": {
    "event": "trigger:commons_enter",
    "requires": "commons_changed_1",
-   "unless": "drop_started"
+   "unless": "rounds_done"
   },
   "once": true,
   "room": "R02",

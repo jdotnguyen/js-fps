@@ -1,6 +1,7 @@
 import { dockCeiling, dockDeck, dockPortal, dockWall } from '../kit/dockTerminal.ts';
 import { dockWalk } from '../kit/dockWalk.ts';
 import { crewBoard, galleyHatch, readingLamp } from '../kit/galleyHatch.ts';
+import { interruptedBreakfast, twoPlaces } from '../kit/commonsMeals.ts';
 import { EP01_DEEP_PROPS } from '../kit/ep01Deep.ts';
 import { EP01_ROUNDS_PROPS } from '../kit/ep01Rounds.ts';
 import { tunnel } from '../kit/ep01TransitRail.ts';
@@ -14,6 +15,7 @@ import { WARD_BED_PROPS } from '../kit/wardBeds.ts';
 import { WARD_STATION_PROPS } from '../kit/wardStation.ts';
 import { labBFloor } from '../setpieces/labBFloor.ts';
 import { labBPane } from '../setpieces/labBPane.ts';
+import { wireTagDesks } from '../setpieces/tagDesks.ts';
 import { r06CeilingClaw } from '../setpieces/r06CeilingClaw.ts';
 
 export const pieces = [
@@ -22,6 +24,8 @@ export const pieces = [
   galleyHatch,
   readingLamp,
   crewBoard,
+  interruptedBreakfast,
+  twoPlaces,
   ...EP01_DEEP_PROPS,
   ...EP01_ROUNDS_PROPS,
   tile('floor_dock', (p, _rng, m) => dockDeck(p, m)),
@@ -42,5 +46,5 @@ export const pieces = [
   ...WARD_STATION_PROPS,
 ];
 export const scenes = [labBFloor, labBPane, r06CeilingClaw];
-export const sessions = {};
+export const sessions = { wireTagDesks };
 export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [];

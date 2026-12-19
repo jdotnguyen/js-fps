@@ -9,12 +9,14 @@ import { demoRoomPlayerWorld } from '../world/demoRoomColliders.ts';
 import type { AmbientSpot } from './ambientLife.ts';
 import { gridNodes, NavGraph } from './nav.ts';
 import { NpcDirector, type NpcSpawn } from './npcs.ts';
+import { EventBus } from '../core/events.ts';
+import { wireTagDesks } from '../world/setpieces/tagDesks.ts';
 
 /** in-world-audio: the overheard pairs stay at their places, and a held pair says nothing of its own. */
 
 const ctx = { poses: new PoseLibrary(loadPoseFile(posesJson)), gore: {} as GoreSystem };
 
-function setup() {
+function setup(canRoam?: (room: string) => boolean) {
   const pw = demoRoomPlayerWorld();
   const nav = new NavGraph({ world: pw.colliders, nodes: gridNodes(pw.colliders, { minX: -2.5, maxX: 2.5, minZ: -9.5, maxZ: 9.5, maxY: 0.5 }, 1) });
   const npcs = new NpcDirector({
@@ -33,7 +35,7 @@ function setup() {
     return { id, look: 'crew', pos: new THREE.Vector3(s.pos.x, 0, s.pos.z), yaw: 0, spot: at, room: 'R02', ...(chat ? { chat } : {}) };
   };
   npcs.spawnFromLevel([npc('bar_1', 's_a', 'commons_bar'), npc('crew_2', 's_b', 'commons_bar'), npc('loner', 's_c')]);
-  npcs.enableAmbientLife(spots);
+  npcs.enableAmbientLife(spots, canRoam);
   /** Async: a finished walk is reported through a promise, which only runs between updates if the loop yields. */
   const run = async (seconds: number, each?: () => void): Promise<void> => {
     for (let t = 0; t < seconds; t += 0.1) {
@@ -45,6 +47,20 @@ function setup() {
   const at = (id: string): THREE.Vector3 => npcs.actor(id)!.position.clone();
   return { npcs, run, at };
 }
+
+test('the opening holds even unpaired diners at their seats while preserving table talk, then releases them', async () => {
+  let released = false;
+  const g = setup(room => room !== 'R02' || released);
+  const seat = g.at('loner');
+  let farthest = 0;
+  const track = () => { farthest = Math.max(farthest, g.at('loner').distanceTo(seat)); };
+  await g.run(180, track);
+  assert.ok(farthest < 0.2);
+  assert.ok(g.npcs.chatGroup('commons_bar')?.free);
+  released = true;
+  await g.run(90, track);
+  assert.ok(farthest > 1);
+});
 
 test('a kept pair is still together at its places after five minutes, while others change places', async () => {
   const g = setup();
@@ -71,6 +87,76 @@ test('once the hold ends the pair may wander again', async () => {
   let moved = 0;
   await g.run(300, () => (moved = Math.max(moved, g.at('bar_1').distanceTo(home))));
   assert.ok(moved > 1);
+});
+
+test('the analyst is ineligible while away or still walking back, then rejoins the same hall pair on a load', async () => {
+  const { npcs } = setup();
+  const events = new EventBus();
+  const eye = new THREE.Vector3(0, 1.6, 9);
+  const room = new THREE.Group();
+  const post = new THREE.Vector3(0, 0, -4);
+  const counter = new THREE.Vector3(0, 0, 5);
+  npcs.spawnFromLevel([
+    { id: 'exec_1', look: 'exec', room: 'R14b', chat: 'admin_hall', pos: post, yaw: 0 },
+    { id: 'exec_3', look: 'exec', room: 'R14b', chat: 'admin_hall', pos: new THREE.Vector3(1, 0, -4), yaw: 0 },
+  ]);
+  npcs.setResolver((ref) => ({ pos: ref === 'anchor:admin_coffee' ? counter : post, yaw: 0 }));
+  const scene = wireTagDesks({ anchor: () => ({ pos: counter, yaw: 0 }), roomGroup: () => room }, npcs, events);
+  const hall = () => npcs.chatGroup('admin_hall')?.free;
+  scene.update(0.1, {}, eye);
+  npcs.update(0.1, eye);
+  scene.afterActors();
+  assert.equal(hall(), false);
+  const analyst = npcs.actor('exec_1')!.body;
+  assert.ok(analyst.holdingMug);
+  const held = analyst.bones.hand_R.getObjectByName('held_mug')!;
+  const onDesk = room.getObjectByName('held_mug')!;
+  assert.ok(!onDesk.visible && held.visible);
+  const orientation = held.getWorldQuaternion(new THREE.Quaternion());
+  assert.ok(new THREE.Vector3(0, 1, 0).applyQuaternion(orientation).y > 0.999, 'the cup stays level while carried');
+  assert.equal(npcs.conversations('R14b').length, 0);
+  const heard = { heard_overheard_reception_1: true };
+  scene.update(0.1, heard, eye);
+  assert.ok(onDesk.visible && !held.visible);
+  assert.ok(onDesk.getWorldQuaternion(new THREE.Quaternion()).angleTo(orientation) < 0.01, 'the handle cannot flip during handoff');
+  assert.equal(npcs.actor('exec_1')!.body.holdingMug, false, 'the coffee stays behind when the scene ends');
+  void npcs.command('npcMoveTo', { npc: 'exec_1', to: 'anchor:admin_hall_post' });
+  await npcs.command('npcMoveTo', { npc: 'exec_1', to: 'anchor:admin_hall_post', whenUnseen: true, settle: 'idle' });
+  npcs.update(0.1, eye, { x: 0, z: -1 });
+  assert.equal(hall(), false);
+  npcs.update(0.1, eye, { x: 0, z: 1 });
+  npcs.update(0.1, eye);
+  assert.ok(hall());
+  npcs.reset();
+  events.emit('game:restarted', { checkpoint: 'cp_round_admin' });
+  scene.update(0.1, heard, eye);
+  npcs.update(0.1, eye);
+  assert.ok(hall());
+  assert.equal(npcs.actor('exec_1')!.body.holdingMug, false);
+  scene.dispose();
+  assert.equal(room.children.length, 0);
+});
+
+test('a deferred departure keeps a visible speaker, releases their chat when hidden, and resets cleanly', async () => {
+  const { npcs, run } = setup();
+  await run(1);
+  const eye = new THREE.Vector3(-1, 1.6, -2);
+  const leave = () => npcs.command('despawn', { npc: 'bar_1', whenUnseen: true });
+  await leave();
+  npcs.update(0.1, eye, { x: 0, z: -1 });
+  assert.ok(npcs.actor('bar_1', false));
+  npcs.update(0.1, eye, { x: 0, z: 1 });
+  assert.equal(npcs.actor('bar_1', false), null);
+  assert.ok(!npcs.chatGroup('commons_bar')?.free);
+  assert.equal(npcs.conversations('R02').length, 0);
+  await leave();
+  await run(4);
+  assert.equal(npcs.actor('bar_1', false), null);
+  npcs.reset();
+  await leave();
+  npcs.reset();
+  npcs.update(0.1, eye, { x: 0, z: 1 });
+  assert.ok(npcs.chatGroup('commons_bar')?.free, 'a stale departure cannot remove a restored actor');
 });
 
 test('a suspended pair says no filler of its own, keeps a real line going, and takes its turns up again', async () => {

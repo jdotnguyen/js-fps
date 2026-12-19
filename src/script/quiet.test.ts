@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ControlStack } from '../actors/control.ts';
 import { sidearmAllowed } from '../game/sidearm.ts';
+import { commonsStage, restoreCommons } from '../game/commonsStage.ts';
+import { deskProgress } from '../world/setpieces/tagDesks.ts';
 import { SAMPLE_URLS, SOUND_SPECS } from '../audio/sounds.ts';
 import { DialogueLibrary } from '../dialogue/library.ts';
 import { isParallel } from './actions.ts';
@@ -108,6 +110,7 @@ test('every shipped sequence names only things that exist: lines, sounds, anchor
 
 function makeGame(only?: string[]) {
   const log: string[] = [];
+  const checkpoints = new Map<string, Flags>();
   const control = new ControlStack();
   const handlers = new Map<string, Set<(p: unknown) => void>>();
   const feeds: CameraFeedOptions[] = [];
@@ -146,7 +149,10 @@ function makeGame(only?: string[]) {
     },
     markLinePlayed: (line) => void log.push(`played ${line}`),
     stopSpeech: () => void log.push('stopSpeech'),
-    checkpoint: (id) => void log.push(`checkpoint ${id}`),
+    checkpoint: (id) => {
+      checkpoints.set(id, { ...host.flags });
+      log.push(`checkpoint ${id}`);
+    },
     setDoor: (id, state) => (log.push(`door ${id} ${state}`), true),
     setLight: (room, pattern, tint) => (log.push(`light ${room} ${pattern}${tint ? ` ${tint}` : ''}`), true),
     glass: (id, state) => void log.push(`glass ${id} ${state}`),
@@ -174,7 +180,7 @@ function makeGame(only?: string[]) {
     },
   };
   const m = new SequenceManager(host, only ? defs.filter((d) => only.includes(d.id)) : defs);
-  return { m, host, log, control, feeds, npcSteps };
+  return { m, host, log, control, feeds, npcSteps, checkpoints };
 }
 type Game = ReturnType<typeof makeGame>;
 
@@ -234,6 +240,13 @@ test('the three rounds in any of the six orders: one checkpoint each, objectives
     for (let i = 0; i < order.length; i++) {
       complete[order[i]!](g);
       await advance(g, 4);
+      const saved = g.checkpoints.get(`cp_round_${order[i]}`)!;
+      assert.equal(commonsStage(saved), i + 1, 'checkpoint captures occupancy before a return visit');
+      assert.equal(saved['obj:round_return'], i === 2 ? 'active' : undefined);
+      complete[order[i]!](g);
+      g.host.events.emit('round:complete', { which: order[i] });
+      g.host.events.emit('rounds:progress', { which: order[i] });
+      assert.equal(commonsStage(g.host.flags), i + 1, 'repeating an errand cannot advance the stage');
       assert.equal(g.host.flags[`round_${order[i]}_done`], true, order.join());
       assert.equal(g.host.flags['rounds_done'], i === 2 ? true : undefined, `${order.join()} after ${i + 1}`);
     }
@@ -242,9 +255,145 @@ test('the three rounds in any of the six orders: one checkpoint each, objectives
     assert.equal(said(g, 'pa_gallery_call_01'), 1);
     assert.equal(said(g, 'rounds_giles_radio_01'), 1);
     assert.equal(said(g, 'pa_quarantine_01'), 1, 'the PA repeats once, after the first round only');
+    assert.equal(count(g, 'event rounds:all_done'), 1);
     assert.equal(g.host.flags['rounds_done'], true);
     assert.ok(!g.log.some((e) => e.startsWith('npc npcFollow') && e.endsWith('stay')), 'the squad is not sent ahead; the drop places it (gallery-drop spec)');
     noWarnings(g);
+  }
+});
+
+test('the officers cross only on the live return, and entering the gallery retires even a blocked crossing', async () => {
+  const g = makeGame(['commons_officers', 'commons_officers_retire']);
+  const record = g.host.npc!;
+  g.host.npc = (action, step) => {
+    record(action, step);
+    if (action === 'npcMoveTo') return new Promise<void>(() => {});
+  };
+  g.host.flags.rounds_done = true;
+  g.host.events.emit('rounds:all_done');
+  const countSteps = (action: string): number => g.npcSteps.filter((s) => s.action === action).length;
+  assert.equal(countSteps('npcMoveTo'), 0);
+  g.host.events.emit('room:entered', { id: 'R02' });
+  await advance(g, 1);
+  assert.equal(countSteps('npcMoveTo'), 2);
+  assert.ok(g.m.isRunning('commons_officers'));
+  g.host.npcWaiting = () => true; // A departure never waits for a streamed body to appear.
+  g.host.events.emit('room:entered', { id: 'R03' });
+  assert.ok(!g.m.isRunning('commons_officers'));
+  assert.equal(countSteps('despawn'), 2);
+  assert.ok(!g.log.includes('stopSpeech'));
+  g.host.events.emit('room:entered', { id: 'R02' });
+  await advance(g, 1);
+  assert.equal(countSteps('spawn'), 2);
+  assert.equal(countSteps('npcMoveTo'), 2);
+  noWarnings(g);
+});
+
+test('the changing shift only releases real Commons actors, once each', () => {
+  const departures = json('../data/episodes/ep01/commonsDepartures.json') as string[][];
+  const slice = readLevel('slice01') as { rooms: { id: string; npcs?: { id: string }[] }[] };
+  const crew = new Set(slice.rooms.find((room) => room.id === 'R02')!.npcs!.map((npc) => npc.id));
+  for (const id of departures.flat()) assert.ok(crew.delete(id), `unknown or duplicate departure ${id}`);
+  assert.equal(crew.size, 0, 'no assigned crew should remain after the last return');
+});
+
+test('legacy round checkpoints recover the stage and gallery approach without replaying live events', () => {
+  assert.equal(commonsStage({}), 0);
+  assert.equal(commonsStage({ commons_changed_1: true }), 1);
+  assert.equal(commonsStage({ commons_changed_2: true }), 2);
+  assert.equal(commonsStage({ rounds_done: true }), 3);
+  assert.equal(commonsStage({ drop_started: true }), 3);
+  const g = makeGame();
+  // The old auto-save preceded both the last rounds:progress and rounds:all_done.
+  Object.assign(g.host.flags, { round_hydro_done: true, round_admin_done: true, round_dive_done: true });
+  restoreCommons(g.host.flags);
+  const recovered = { ...g.host.flags };
+  restoreCommons(g.host.flags);
+  assert.deepEqual(g.host.flags, recovered);
+  g.host.events.emit('game:restarted', { checkpoint: 'cp_round_dive' });
+  assert.equal(g.host.flags['obj:round_return'], 'active');
+  assert.equal(g.host.flags.rounds_done, true);
+  assert.ok(g.log.includes('event blinds:set') && g.log.includes('event drop:approach'));
+  assert.equal(count(g, 'event rounds:all_done'), 0);
+  assert.equal(said(g, 'pa_gallery_call_01'), 0);
+  assert.ok(!g.npcSteps.some((s) => s.action === 'spawn'));
+  const late: Flags = { drop_done: true, 'obj:round_return': 'done' };
+  restoreCommons(late);
+  assert.equal(late['obj:round_return'], 'done');
+});
+
+test('one room scene owns the badge refusal, with no repeat after leaving or loading an old save', async () => {
+  const g = makeGame();
+  g.host.flags.briefingSeen = true;
+  const badge = ['01', '02', '03', '04'].map((n) => 'overheard_reception_1_' + n);
+  const ambient = json('../data/episodes/ep01/overheard.json').exchanges as { lines: string[] }[];
+  assert.ok(ambient.every((e) => !e.lines.some((id) => badge.includes(id))));
+  fire(g, 'trigger:admin_enter');
+  await advance(g, 2);
+  fire(g, 'trigger:admin_enter');
+  await advance(g, 2);
+  assert.deepEqual(g.log.filter((e) => e.startsWith('say ')), [...badge, 'admin_assistant_01'].map((id) => 'say ' + id));
+  assert.equal(g.host.flags.heard_overheard_reception_1, true);
+  assert.ok(g.log.includes('to exec_1 anchor:admin_hall_post'));
+  noWarnings(g);
+
+  for (const flag of ['seq:admin_moment', 'heard_overheard_reception_1']) {
+    const old = makeGame();
+    Object.assign(old.host.flags, { briefingSeen: true, [flag]: true });
+    fire(old, 'trigger:admin_enter');
+    await advance(old, 2);
+    assert.equal(said(old, badge[0]!), 0);
+    assert.equal(deskProgress(old.host.flags, null, null).reception, Infinity);
+  }
+});
+
+test('leaving during the refusal drops its replies and releases the analyst to the hall', async () => {
+  const g = makeGame();
+  g.host.flags.briefingSeen = true;
+  let inside = true;
+  g.host.inRoom = () => inside;
+  const record = g.host.say!;
+  g.host.say = (line, opts) => {
+    const speech = record(line, opts);
+    return line === 'overheard_reception_1_02' ? { done: new Promise<void>(() => {}) } : speech;
+  };
+  fire(g, 'trigger:admin_enter');
+  await until(g, () => said(g, 'overheard_reception_1_02') > 0);
+  inside = false;
+  await advance(g, 1);
+  assert.equal(g.m.isRunning('admin_moment'), false);
+  assert.ok(g.log.includes('to exec_1 anchor:admin_hall_post'));
+  inside = true;
+  fire(g, 'trigger:admin_enter');
+  await advance(g, 1);
+  assert.equal(said(g, 'overheard_reception_1_01'), 1);
+  assert.equal(said(g, 'overheard_reception_1_03'), 0);
+  assert.equal(said(g, 'admin_assistant_01'), 0);
+});
+
+test('the card can be collected during the call and leaving settles the desk independently of ownership', async () => {
+  for (const early of [false, true]) {
+    const g = makeGame();
+    g.host.flags.briefingSeen = true;
+    let inside = true;
+    g.host.inRoom = () => inside;
+    fire(g, 'trigger:hale_office');
+    if (early) complete.admin(g);
+    assert.ok(g.m.isRunning('admin_hale'));
+    assert.equal(deskProgress(g.host.flags, null, 0).office, 0);
+    inside = false;
+    await advance(g, 1);
+    assert.ok(!g.m.isRunning('admin_hale'));
+    assert.equal(deskProgress(g.host.flags, null, null).office, Infinity);
+    assert.equal(!!g.host.flags.round_admin_done, early);
+    inside = true;
+    fire(g, 'trigger:hale_office');
+    complete.admin(g);
+    await advance(g, 1);
+    assert.equal(said(g, 'admin_hale_01'), 1);
+    assert.equal(said(g, 'admin_jay_01'), 0);
+    assert.equal(count(g, 'event round:complete admin'), 1);
+    assert.equal(deskProgress(g.checkpoints.get('cp_round_admin')!, null, null).office, Infinity);
   }
 });
 
@@ -388,9 +537,7 @@ test('quiet_restore on a load: radio, commons changes and the drop aftermath com
   assert.equal(count(g, 'radio tag_fm_01'), 1);
   assert.ok(g.log.includes('npc npcTask dock_guard return_to_desk instant'), 'post-intro restore seats the dock guard at his desk');
   assert.equal(count(g, 'event screen:set'), 1);
-  assert.ok(g.log.includes('npc npcMoveTo cook instant') && !g.log.some((e) => e.includes('crew_1')));
-  // intro-sequence spec "The Commons after the intro": Bram back at his station, Priya off-stage at the medical bay.
-  assert.ok(g.log.includes('to cook anchor:cook_stand') && g.log.includes('npc npcAnim cook idle instant'), 'Bram is at his station');
+  assert.ok(!g.log.some((e) => e.includes(' cook ')), 'the finished shift does not try to move the departed cook');
   assert.ok(!g.log.some((e) => e.includes('priya_exit')), 'no one is sent to the old doorway spot');
   assert.ok(!g.log.some((e) => e.startsWith('to priya')), 'no priya_met flag: Priya is left alone');
   const met = makeGame(['quiet_restore']);
@@ -414,6 +561,7 @@ test('quiet_restore on a load: radio, commons changes and the drop aftermath com
   const muted = makeGame(['quiet_restore']);
   Object.assign(muted.host.flags, { radio_place: 'none', radio_muted: true, commons_changed_1: true });
   muted.host.events.emit('game:mode', { mode: 'playing', from: 'title' });
+  assert.ok(muted.log.includes('to cook anchor:cook_stand') && muted.log.includes('npc npcAnim cook idle instant'), 'Bram returns before the shift ends');
   assert.equal(count(muted, 'radio tag_fm_01'), 0);
   assert.equal(count(muted, 'event screen:set'), 1);
   assert.ok(!muted.log.some((e) => e.startsWith('light') || e.startsWith('glass')));

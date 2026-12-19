@@ -206,8 +206,8 @@ export class NpcDirector {
   /** The [E] prompts on level NPCs with a `talk` (by NPC id), kept until teardown: each looks its body up when tested. */
   private readonly talks = new Map<string, () => void>();
   private timers: Array<{ left: number; fn: () => void }> = [];
-  /** `npcMoveTo { whenUnseen }`: moves made the moment Jay cannot see the NPC, even while it is walking. */
-  private readonly unseenMoves = new Map<string, { pos: P3; yaw: number | undefined; settle: string | undefined }>();
+  /** Pending moves or departures (null) made the moment Jay cannot see the NPC, even mid-walk. */
+  private readonly unseenMoves = new Map<string, { pos: P3; yaw: number | undefined; settle: string | undefined } | null>();
   private resolver: ((ref: TargetRef) => ResolvedTarget | null) | null = null;
   private readonly env: NpcEnv;
   private readonly warned = new Set<string>();
@@ -228,7 +228,7 @@ export class NpcDirector {
   private readonly dynamicChats = new Map<string, { key: string; group: ChatGroup }>();
   private readonly authoredEngaged = new Set<string>();
   /** Chat groups whose members keep their places while `when` holds (the overheard pairs). */
-  private stayPut: { chats: ReadonlySet<string>; when: () => boolean } | null = null;
+  private stayPut: { chats: ReadonlySet<string>; when: (chat: string) => boolean } | null = null;
   private spotListener: SpotMoveListener | null = null;
   private scriptListener: ((npc: string) => void) | null = null;
   private readonly headScratch = new THREE.Vector3();
@@ -395,10 +395,6 @@ export class NpcDirector {
   /** A scene step for a body-less NPC (D4): a move takes it there at once; the rest apply once the body exists. */
   private deferCommand(npc: string, action: string, step: Readonly<Record<string, unknown>>): Promise<void> {
     const w = this.waiting.get(npc)!;
-    if (action === 'despawn') {
-      this.waiting.delete(npc);
-      return Promise.resolve();
-    }
     if (action === 'npcMoveTo') {
       const at = this.target(step['to'], action, npc);
       if (at) {
@@ -770,7 +766,7 @@ export class NpcDirector {
   }
 
   /** Keep the members of these chat groups from wandering while `when` holds (in-world-audio: Voiced pairs stay put). */
-  keepInPlace(chats: Iterable<string>, when: () => boolean): void {
+  keepInPlace(chats: Iterable<string>, when: (chat: string) => boolean): void {
     this.stayPut = { chats: new Set(chats), when };
   }
 
@@ -874,18 +870,20 @@ export class NpcDirector {
    * Story NPCs and desk workers stay put; everyone else in multi-spot rooms periodically
    * walks between free seats and counters on the navmesh.
    */
-  enableAmbientLife(spots: readonly AmbientSpot[]): void {
+  enableAmbientLife(spots: readonly AmbientSpot[], canRoam?: (room: string) => boolean): void {
     const agents: AmbientAgent[] = [];
     for (const s of this.levelSpawns.values()) {
       if (s.dead || s.post || !s.room || !isAmbientEligible(s.id, s.pose, s.roam)) continue;
       const id = s.id;
+      const room = s.room;
       agents.push({
         id,
-        room: s.room,
+        room,
         ...(s.roam?.length ? { roam: s.roam } : {}),
         initialSpot: s.spot ?? null,
         available: () => {
-          if (s.chat && this.stayPut?.chats.has(s.chat) && this.stayPut.when()) return false;
+          if (canRoam && !canRoam(room)) return false;
+          if (s.chat && this.stayPut?.chats.has(s.chat) && this.stayPut.when(s.chat)) return false;
           const a = this.actors.get(id);
           return !!a && a.ambient && !a.busy && !a.offering && !a.givingWay && a.body.state === 'alive' && a.body.infection < 1;
         },
@@ -924,9 +922,10 @@ export class NpcDirector {
 
   /** Back to the level's starting layout (new game, load): scripted spawns go, cast return. */
   reset(): void {
+    this.unseenMoves.clear();
     this.dockGuard.reset(this.actors.get('dock_guard'));
     this.kills.reset();
-    for (const id of [...this.spawned]) this.remove(id);
+    for (const id of [...this.spawned]) this.depart(id);
     // A body a kill tore open or killed is rebuilt from scratch (the Lab B researcher alive at her desk again).
     for (const s of this.levelSpawns.values()) {
       const b = this.actors.get(s.id)?.body;
@@ -1061,8 +1060,9 @@ export class NpcDirector {
     const clear = (a: P3, b: P3): boolean => (this.deps.nav ? this.deps.nav.direct(a, b, 0) : true);
     const cone = Math.cos(THREE.MathUtils.degToRad(UNSEEN_HALF_ANGLE));
     for (const [npc, to] of this.unseenMoves) {
-      const a = this.actor(npc);
+      const a = this.actor(npc, false);
       if (!a) {
+        if (to === null) this.depart(npc);
         this.unseenMoves.delete(npc);
         continue;
       }
@@ -1074,10 +1074,20 @@ export class NpcDirector {
       const inCone = !forward || (dx * forward.x + dz * forward.z) / (len * fl) > cone;
       const seen = inCone && clear({ x: eye.x, y: eye.y - 1.25, z: eye.z }, p);
       if (seen) continue;
-      if (to.settle) this.settle(npc, to.pos, to.yaw, to.settle, 0.01);
+      if (to === null) this.depart(npc);
+      else if (to.settle) this.settle(npc, to.pos, to.yaw, to.settle, 0.01);
       else a.place(to.pos, to.yaw);
       this.unseenMoves.delete(npc);
     }
+  }
+
+  /** Unlike streaming a body out, departing gives up the actor's place until a reset. */
+  private depart(id: string): void {
+    this.ambientLife?.depart(id);
+    this.scriptListener?.(id);
+    this.waiting.delete(id);
+    this.spawned.delete(id);
+    this.remove(id);
   }
 
   /** Stop the NPC's walk and put it into a seated or leaning pose at `pos` (`npcMoveTo { settle }`). */
@@ -1117,12 +1127,12 @@ export class NpcDirector {
         return Promise.resolve();
       }
       case 'despawn':
-        if (this.waiting.has(npc)) return this.deferCommand(npc, action, step);
         if (this.isSquad(npc)) {
           this.warnOnce(`despawn: the squad cannot be despawned (${npc})`);
           return Promise.resolve();
         }
-        this.remove(npc);
+        if (!instant && step['whenUnseen'] === true && this.actors.has(npc)) this.unseenMoves.set(npc, null);
+        else this.depart(npc);
         return Promise.resolve();
       default:
         break;

@@ -4,8 +4,8 @@ import type { Aabb, ColliderQuery } from '../actors/motor.ts';
  * Old saves in the rebuilt Commons (ep01-commons-rebuild task 4.1). The rebuild removed cells of Episode 1's Commons
  * (slice01 R02) and added solids there, and saves keep absolute eye positions, so a save taken in a removed cell would
  * load over nothing and fall. Only such a save moves: one in slice01, inside the old Commons footprint, whose eye is
- * in no room now or stands inside a solid. It lands at the Commons checkpoint anchor `cp_intro` (the intro's kitchen
- * spot, which the drop jump also lands on). Everything else in the save (flags, checkpoint, items, map, loadout) stays
+ * in no room now or stands inside a solid. It lands at the Commons checkpoint anchor `cp_intro` in the central aisle.
+ * Everything else in the save (flags, checkpoint, items, map, loadout) stays
  * as saved, and every other position is left exactly as it was.
  */
 

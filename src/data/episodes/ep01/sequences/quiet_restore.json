@@ -138,16 +138,13 @@
       }
      },
      {
-      "do": "npcMoveTo",
-      "npc": "cook",
-      "to": "anchor:cook_stand",
-      "instant": true
-     },
-     {
-      "do": "npcAnim",
-      "npc": "cook",
-      "anim": "idle",
-      "instant": true
+      "do": "if",
+      "flag": "rounds_done",
+      "is": false,
+      "then": [
+       { "do": "npcMoveTo", "npc": "cook", "to": "anchor:cook_stand", "instant": true },
+       { "do": "npcAnim", "npc": "cook", "anim": "idle", "instant": true }
+      ]
      }
     ]
    },

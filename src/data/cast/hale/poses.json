@@ -1,5 +1,16 @@
 {
  "poses": {
+  "sit_hale": {
+   "extends": "sit_typing",
+   "joints": {
+    "spine": [-10, 0, 0],
+    "chest": [-7, 0, 0],
+    "neck": [5, 0, 0],
+    "head": [7, 0, 0],
+    "foreArm_L": [65, -8, 0],
+    "foreArm_R": [68, 9, 0]
+   }
+  },
   "hale_intercom": {
    "pelvis": [
     0,

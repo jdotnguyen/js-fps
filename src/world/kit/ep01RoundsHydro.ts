@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { at, rounded } from './geom.ts';
 import type { Rng } from '../../core/rng.ts';
 import type { PieceBuilder } from './types.ts';
+import { catchScreen } from './catchScreen.ts';
 import { brass, detail, enamel, ice, lens, orange, paint, slate, teal, warm } from './ep01RoundsParts.ts';
 
 const rose = lens(0xff319e, 3.3);
@@ -270,4 +271,4 @@ const berth = detail('grow_berth', ({ pb, box, bar, m }) => {
   pb.add(new THREE.SphereGeometry(0.074, 12, 8), warm, at(-0.59, 1.47, -0.33));
 });
 
-export const HYDRO_FITTINGS = [bridge, trellis, irrigation, seeds, dosing, berth];
+export const HYDRO_FITTINGS = [bridge, trellis, irrigation, seeds, dosing, berth, catchScreen];

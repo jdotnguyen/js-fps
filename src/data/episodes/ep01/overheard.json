@@ -72,13 +72,6 @@
       "lines": ["overheard_boardroom_2_01", "overheard_boardroom_2_02", "overheard_boardroom_2_03", "overheard_boardroom_2_04"]
     },
     {
-      "id": "overheard_reception_1",
-      "room": "R14a",
-      "chat": "admin_reception",
-      "requires": ["briefingSeen"],
-      "lines": ["overheard_reception_1_01", "overheard_reception_1_02", "overheard_reception_1_03", "overheard_reception_1_04"]
-    },
-    {
       "id": "overheard_hydro_grow_1",
       "room": "R12b",
       "chat": "hydro_grow",

@@ -236,7 +236,7 @@ function npcAct(name: string, shape: Shape): ActionDef {
     };
     // A step that shows a body still streaming in waits for it (D7). An instant step lands on it when it comes.
     const npc = (s as { npc?: unknown }).npc;
-    if (typeof npc === 'string' && (s as { instant?: boolean }).instant !== true && host.npcWaiting?.(npc)) {
+    if (name !== 'despawn' && typeof npc === 'string' && (s as { instant?: boolean }).instant !== true && host.npcWaiting?.(npc)) {
       return afterWait(
         () => !host.npcWaiting!(npc),
         run,
@@ -630,7 +630,7 @@ export const ACTIONS: Record<string, ActionDef> = {
    * `missingLimbs`: the body comes without them, stumps capped and nothing thrown (enemy-encounters), as a spawn point's do.
    */
   spawn: npcAct('spawn', { npc: str, kind: optional(str), at: target, pose: optional(str), dead: optional(bool), blood: optional(bool), missingLimbs: optional(arr(oneOf(SPAWN_MISSING_LIMBS))) }),
-  despawn: npcAct('despawn', { npc: str }),
+  despawn: npcAct('despawn', { npc: str, whenUnseen: optional(bool) }),
   attachToTrack: npcAct('attachToTrack', { npc: str, track: str, speed: optional(numRange(0.1, 20)), pose: optional(str) }),
 
   // ---- enemies (ADR-0007)

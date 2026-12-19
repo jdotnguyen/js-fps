@@ -1,5 +1,17 @@
 {
  "poses": {
+  "priya_offer_mug": {
+   "joints": {
+    "spine": [-3, 0, 0],
+    "head": [-6, 0, 0],
+    "upperArm_R": [62, 0, 4],
+    "foreArm_R": [22, 0, 0],
+    "hand_R": [10, -2, 0],
+    "upperArm_L": [1, 18, -52],
+    "foreArm_L": [26, 55, -20],
+    "hand_L": [6, 34, -12]
+   }
+  },
   "priya_window_seat": {
    "joints": {
     "upperArm_R": [6, 0, 7],

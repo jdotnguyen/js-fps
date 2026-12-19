@@ -3,7 +3,7 @@ import type { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { commonsFinish } from './commonsHall.ts';
 import { morningSurface } from './commonsDaylight.ts';
-import { at, cylinderBetween, rounded } from './geom.ts';
+import { at, cylinderBetween, type MergeBuilder, rounded } from './geom.ts';
 import { lathe, plate, slab } from './shapes.ts';
 import type { PieceBuilder } from './types.ts';
 
@@ -50,12 +50,15 @@ function shaker(pb: PieceBuilder, m: Materials, x: number, h: number, z: number,
   pb.add(lathe([[0.022, 0.079], [0.023, 0.093], [0.017, 0.101], [0, 0.104]], 10), m.steelBrushed, at(x, h, z));
 }
 
-type Mug = (pb: PieceBuilder, mat: THREE.Material, x: number, y: number, z: number, yaw: number) => void;
+export function mugAt(pb: PieceBuilder | MergeBuilder, mat: THREE.Material, x: number, y: number, z: number, ry: number): void {
+  pb.add(lathe([[0, 0], [0.04, 0], [0.043, 0.095], [0.038, 0.095], [0.035, 0.01], [0, 0.01]], 14), mat, at(x, y, z, 0, ry, 0));
+  pb.add(new THREE.TorusGeometry(0.026, 0.007, 6, 12, PI), mat, at(x, y + 0.048, z, 0, ry, 0).multiply(at(0.043, 0, 0, 0, 0, -PI / 2)));
+}
 
 /** The window seat Priya mentions. No activity spots here, even after the crew change tables. */
-export function windowBooth(pb: PieceBuilder, m: Materials, mug: Mug): void {
+export function windowBooth(pb: PieceBuilder, m: Materials): void {
   const { green, cream } = commonsFinish(m);
-  const { timber, olive, blue, milk, seam } = breakfastFinish(m);
+  const { timber, olive } = breakfastFinish(m);
   const fabric = morningSurface(olive, true);
   fabric.name = 'commons-booth-fabric';
   const top = morningSurface(timber, true);
@@ -79,7 +82,12 @@ export function windowBooth(pb: PieceBuilder, m: Materials, mug: Mug): void {
   pedestal(pb, m, 0, 0.165, 0.708);
   pb.add(plate(1, 1.06, 0.055, 0.089, 0.01), top, at(0, 0.7325, 0.165, -PI / 2));
   pb.solid(-0.51, 0, -0.375, 0.51, 0.76, 0.705, 'metal');
-  mug(pb, blue, 0.245, 0.76, -0.065, 0.28);
+}
+
+/** Loose objects are visit-dependent. The seat, pedestal and top always stay put. */
+export function windowBoothPaper(pb: PieceBuilder, m: Materials): void {
+  const { blue, milk, seam } = breakfastFinish(m);
+  mugAt(pb, blue, 0.245, 0.76, -0.065, 0.28);
   pb.add(new THREE.CylinderGeometry(0.037, 0.037, 0.004, 14), seam, at(0.245, 0.845, -0.065));
   shaker(pb, m, 0.025, 0.76, 0.482);
   const page = at(-0.194, 0.764, 0.126, 0, -0.22);
@@ -107,7 +115,7 @@ function chairFrame() {
 }
 
 /** Round ends leave the existing two rows of three facing the table at their authored marks. */
-export function diningGroup(pb: PieceBuilder, m: Materials, rng: Rng, w: number, seats: number, mugs: number, mug: Mug, round = false): void {
+export function diningGroup(pb: PieceBuilder, m: Materials, rng: Rng, w: number, seats: number, mugs: number, round = false): void {
   const { timber, mustard, olive, blue, milk } = breakfastFinish(m);
   if (round) {
     const r = w / 2;
@@ -144,7 +152,7 @@ export function diningGroup(pb: PieceBuilder, m: Materials, rng: Rng, w: number,
   }
   for (let i = 0; i < mugs; i++) {
     const s = i % 2 ? -1 : 1;
-    mug(pb, s < 0 ? milk : blue, s * w * 0.261, 0.765, -s * 0.235, rng.range(0, 6));
+    mugAt(pb, s < 0 ? milk : blue, s * w * 0.261, 0.765, -s * 0.235, rng.range(0, 6));
   }
   pb.add(new THREE.CylinderGeometry(0.139, 0.123, 0.014, 16), m.steelBrushed, at(0, 0.772, 0));
   shaker(pb, m, -0.077, 0.779, 0.026, true);

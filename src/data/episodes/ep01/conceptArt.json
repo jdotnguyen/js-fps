@@ -18,10 +18,46 @@
     "caption": "Jay asks Priya to save him a seat at lunch. “Window seat. Don’t be late.”"
   },
   {
+    "title": "One Cup",
+    "image": "assets/episodes/ep01/concept-art/one-cup.png",
+    "alt": "Priya offers a steaming blue mug and gestures towards an empty green booth. Crew members laugh over breakfast behind her.",
+    "caption": "The last normal morning begins with a prescription from Priya. “Doctor’s orders. One cup.”"
+  },
+  {
     "title": "Grab a Wall",
     "image": "assets/episodes/ep01/concept-art/grab-a-wall.png",
     "alt": "Chief Heins leans against the closed blinds of Lab B, briefing Okafor and Giles in the warm light of the Observation Gallery.",
     "caption": "“Morning, all. Grab a wall, this’ll be quick.” A sliver of light shows under the blinds."
+  },
+  {
+    "title": "The Catch Screen",
+    "image": "assets/episodes/ep01/concept-art/catch-screen.png",
+    "alt": "Wen leans over the sink as a dripping filter tilts on two brass pivots beneath a lamp. Dark threads cling to the corner furthest from the light.",
+    "caption": "Wen had the tanks bleached on Monday. She asks Jay to tilt the screen towards the lamp again."
+  },
+  {
+    "title": "Three Grooves",
+    "image": "assets/episodes/ep01/concept-art/grooves.png",
+    "alt": "A technician in orange overalls shines a torch into three parallel gouges in the yellow casing of a dripping ROV.",
+    "caption": "The night crew felt something brush the tether at four hundred metres. In the morning they get a look at the hull."
+  },
+  {
+    "title": "The Callback List",
+    "image": "assets/episodes/ep01/concept-art/callback-list.png",
+    "alt": "At TAG reception, a lab worker holds out a badge. The assistant squares a stack of forms as her smiling colleague brings her coffee.",
+    "caption": "“I’m sorry, all East Corridor clearances are paused during the routine audit.” By now the whole front office knows the words."
+  },
+  {
+    "title": "Close the Door",
+    "image": "assets/episodes/ep01/concept-art/close-the-door.png",
+    "alt": "Hale smiles into the phone, one hand on a folder half covering a photograph of a sediment core. A Level 2 card sits at the edge of his desk.",
+    "caption": "Jay’s card is right where the Director said it would be. The photograph is still in sight when he reaches for it."
+  },
+  {
+    "title": "Two Places",
+    "image": "assets/episodes/ep01/concept-art/two-places.png",
+    "alt": "Two officers leave the dim Commons past abandoned breakfasts. Two plates and two mugs sit in the pool of golden light at the window booth.",
+    "caption": "On the way back to the gallery, Jay passes the window seat. Someone’s already laid the table for lunch."
   },
   {
     "title": "The Blinds Are Up",

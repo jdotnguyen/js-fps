@@ -83,6 +83,18 @@ test('Bram walks to the machine, works it, and comes back to stand idle facing a
   assert.equal(g.brew.atStation(), true);
 });
 
+test('despawning the cook during a brew releases the sound without scheduling a return trip', async () => {
+  const g = setup();
+  await g.until(() => g.brew.state === 'brewing', 75, 'brewing');
+  await g.npcs.command('despawn', { npc: 'cook' });
+  assert.equal(g.sound.stopped, 1);
+  assert.equal(g.brew.atStation(), false);
+  await g.run(200);
+  assert.equal(g.sound.playing, 1);
+  assert.equal(g.brew.state, 'waiting');
+  assert.equal(g.npcs.actor('cook', false), null);
+});
+
 test("the rounds' move to cook_stand mid-brew leaves him there, idle, with the sound stopped", async () => {
   const g = setup();
   await g.until(() => g.brew.state === 'brewing', 75, 'brewing');

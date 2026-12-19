@@ -40,23 +40,25 @@
       "id": "hale_desk",
       "kit": "office_desk",
       "pos": [
-        52.4,
+        52.28,
         0,
-        6.2
+        4.55
       ],
       "rot": 270,
       "params": {
         "width": 2.2,
         "exec": true,
-        "papers": 4
+        "papers": 0,
+        "monitor": false,
+        "mug": false
       }
     },
     {
       "kit": "chair",
       "pos": [
-        53.12,
+        52.95,
         0,
-        6.2
+        4.55
       ],
       "rot": 90,
       "params": {
@@ -138,7 +140,7 @@
     },
     { "kit": "tag_ceiling_raft", "pos": [52, 0, 4] },
     { "kit": "tag_ceiling_raft", "pos": [52, 0, 8] },
-    { "kit": "tag_terminal_trim", "pos": [52.4, 0, 6.2], "rot": 270, "params": { "width": 2.2 } },
+    { "kit": "tag_terminal_trim", "pos": [52.28, 0, 4.55], "rot": 270, "params": { "width": 2.2, "monitor": false } },
     { "kit": "tag_window_cove", "pos": [52, 0, 2.35], "rot": 180 },
     { "kit": "tag_window_cove", "pos": [53.65, 0, 4], "rot": 90 }
   ],
@@ -189,17 +191,17 @@
     {
       "id": "hale_desk",
       "pos": [
-        52.4,
-        0.8,
-        6.2
+        52.28,
+        0.775,
+        4.55
       ]
     },
     {
-      "id": "hale_stand",
+      "id": "hale_chair",
       "pos": [
-        52.4,
+        52.95,
         0,
-        8.3
+        4.55
       ],
       "yaw": 90
     },
@@ -217,8 +219,8 @@
     {
       "id": "hale",
       "look": "hale",
-      "at": "hale_stand",
-      "pose": "idle_hips"
+      "at": "hale_chair",
+      "pose": "sit_hale"
     }
   ]
 }

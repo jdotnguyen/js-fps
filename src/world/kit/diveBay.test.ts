@@ -174,3 +174,40 @@ test('the ROV drips: points fall from the frame to the deck', () => {
   for (let i = 0; i < a.count; i++) if (a.getY(i) >= 0 && a.getY(i) < 0.5) falling++;
   assert.ok(falling > 0, 'some drops in the air');
 });
+
+test('a streamed ROV technician takes the light with them and a reset releases only the inspection reach', () => {
+  const out = make('rov', { inspection: true });
+  assert.deepEqual(out.colliders, make('rov').colliders, 'inspection keeps the route around the cradle');
+  const root = out.object.getObjectByName('rov-inspection')!;
+  const lamp = root.getObjectByName('inspection-penlight')!;
+  const actor = () => ({
+    alive: true,
+    handTargets: { R: null as THREE.Vector3 | null },
+    jointWorld(_joint: string, out: THREE.Vector3) { return out.set(3, 1, 2); },
+  });
+  out.object.position.set(4, 0, 3);
+  out.object.rotation.y = Math.PI / 2;
+  const first = actor();
+  let current: ReturnType<typeof actor> | undefined = first;
+  root.userData['technician'] = () => current;
+  run(out, 0.1);
+  assert.ok(first.handTargets.R);
+  assert.ok(lamp.getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(3, 1, 2)) < 1e-6, 'follows the solved hand in world space');
+  current = undefined;
+  run(out, 0.1);
+  assert.equal(first.handTargets.R, null);
+  assert.equal(lamp.visible, false);
+  current = actor();
+  run(out, 0.1);
+  assert.ok(current.handTargets.R);
+  assert.equal(lamp.visible, true);
+  emit(out, 'level:reset', {});
+  assert.equal(current.handTargets.R, null);
+  run(out, 0.1);
+  const other = new THREE.Vector3();
+  current.handTargets.R = other;
+  current.alive = false;
+  run(out, 0.1);
+  assert.equal(current.handTargets.R, other);
+  assert.equal(lamp.visible, false);
+});

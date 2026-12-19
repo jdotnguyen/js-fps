@@ -83,15 +83,17 @@ const plaque = detail('tag_brass_mark', ({ pb, box, m }, p) => {
 const workstation = detail('tag_terminal_trim', ({ pb, box, bar, m }, p) => {
   const width = numParam(p, 'width', 1.6);
   // Retain the desk's active face and keyboard. Extend the casing back into the desk depth.
-  pb.add(rounded(0.672, 0.44, 0.199, 0.034, 1), bone, at(0, 1.119, 0.283));
-  box(graphite, 0.57, 0.332, 0.041, 0, 1.12, 0.38);
-  for (let i = -6; i <= 6; i++) box(bone, 0.528, 0.009, 0.014, 0, 1.12 + i * 0.021, 0.405);
-  for (const x of [-0.318, 0.318]) box(bone, 0.032, 0.388, 0.072, x, 1.119, 0.175);
+  if (p['monitor'] !== false) {
+    pb.add(rounded(0.672, 0.44, 0.199, 0.034, 1), bone, at(0, 1.119, 0.283));
+    box(graphite, 0.57, 0.332, 0.041, 0, 1.12, 0.38);
+    for (let i = -6; i <= 6; i++) box(bone, 0.528, 0.009, 0.014, 0, 1.12 + i * 0.021, 0.405);
+    for (const x of [-0.318, 0.318]) box(bone, 0.032, 0.388, 0.072, x, 1.119, 0.175);
+  }
   box(m.woodPanel, width - 0.086, 0.618, 0.032, 0, 0.419, 0.392);
   box(brass, width, 0.026, 0.046, 0, 0.754, 0.403);
   for (let i = -8; i <= 8; i++) box(walnut, width / 28, 0.59, 0.016, i * (width - 0.13) / 17, 0.414, 0.415);
   if (p['reception'] === true) {
-    const x = -0.75;
+    const x = 0.94;
     bar(brass, 0.12, [x, 0.776, 0.232], [x, 0.812, 0.232], 20);
     bar(brass, 0.016, [x, 0.81, 0.232], [x, 1.226, 0.232]);
     pb.add(new THREE.SphereGeometry(0.201, 20, 7, 0, 2 * Math.PI, 0, Math.PI / 2).scale(1, 0.635, 1),

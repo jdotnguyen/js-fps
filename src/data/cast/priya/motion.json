@@ -41,6 +41,9 @@
         "when": {
           "sequence": "intro_shift_change"
         },
+        "poses": {
+          "offer_mug": "priya_offer_mug"
+        },
         "style": {
           "tempo": 1.2,
           "armCarry": 1.25,

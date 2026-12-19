@@ -194,6 +194,10 @@ import { ConversationMurmur } from '../audio/murmur.ts';
 import { COMMONS_OPEN_FLAG, CommonsSounds } from '../audio/commonsSounds.ts';
 import { RoomFoleyDirector } from '../audio/roomFoley.ts';
 import { COOK_BREW_TUNING, CookBrew } from '../ai/cookBrew.ts';
+import { commonsStage, restoreCommons } from '../game/commonsStage.ts';
+import { GrowHall } from '../game/growHall.ts';
+import { setCommonsLunch } from '../world/commonsLunch.ts';
+import commonsDepartures from '../data/episodes/ep01/commonsDepartures.json';
 import overheardJson from '../data/episodes/ep01/overheard.json';
 import { ActLoadout } from '../game/actLoadout.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
@@ -435,7 +439,7 @@ function resolveEntryAudioState(
   if (jump) {
     const owned = opts.modules.jump(jump)?.jump;
     if (jump === 'drop') {
-      Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true });
+      Object.assign(flags, { introSeen: true, priya_met: true, briefingSeen: true, rounds_done: true });
     } else if (jump === 'hydro') {
       Object.assign(flags, { introSeen: true, briefingSeen: true });
     } else if (owned) {
@@ -2181,7 +2185,15 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       await npcs.spawnFromLevelAsync(level.npcSpawns(), (frac) => {
         loading.setProgress(0.76 + frac * 0.06, 'Deploying station crew…');
       });
-      npcs.enableAmbientLife(level.spots());
+      // Keep the coffee aisle clear even if Jay spends a long time in the dock.
+      // The diners keep talking at their own tables until the hand-off releases control.
+      npcs.enableAmbientLife(level.spots(), room => room !== 'R02' || !!game.flags.introSeen);
+      // The ROV's lamp follows the working hand, including after the streamed body is rebuilt.
+      const inspection = level.roomGroup('R13b')?.getObjectByName('rov-inspection');
+      if (inspection) inspection.userData['technician'] = () => {
+        const tech = npcs?.actor('maint_1', false);
+        return tech?.body.group.visible && !tech.givingWay ? tech.body : undefined;
+      };
     }
     level?.setActors(function* () {
       for (const e of enemies!.director.list) if (e.alive && e.state !== 'dormant' && e.state !== 'playDead') yield e.position;
@@ -2437,14 +2449,39 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const commonsTalk = (): boolean => speech!.speaking() !== null || overheard!.current !== null;
     /** The intro is over, so the Commons is Jay's to walk round. */
     const commonsOpen = (): boolean => !!game.flags[COMMONS_OPEN_FLAG];
+    // Live departures wait for an occluded view. A load or jump starts with the room already settled.
+    let breakfast: number | null = null;
+    const commonsQuiet = (): boolean => breakfast === 3 || !!game.flags.drop_started;
+    const syncCommons = (instant = false): void => {
+      if (level?.source.id !== 'slice01') return;
+      const stage = commonsStage(game.flags);
+      if (stage === breakfast && !instant) return;
+      for (let i = instant ? 0 : breakfast ?? 0; i < stage; i++) {
+        for (const npc of commonsDepartures[i]!) {
+          void npcs!.command('despawn', { npc, whenUnseen: !instant });
+        }
+      }
+      if (stage === 3) cookBrew?.interrupt(COOK_BREW_TUNING.npc);
+      if (instant) level.setFlagSource(() => game.flags);
+      setCommonsLunch(level, stage === 3);
+      breakfast = stage;
+    };
     const currentStationPhase = (): StationPhase =>
       game.flags['station_power'] === 'backup' ? 'blackout' : game.flags['drop_started'] ? 'lockdown' : 'morning';
+
+    // The Grow Hall pair can leave their posts after the catch screen, between exchanges.
+    const growHall = level?.anchor('hydro_log') ? new GrowHall() : null;
+    if (growHall) {
+      events.on('hydro:inspect', ({ focus }) => growHall.inspect(npcs!.actor('botanist_2', false), focus));
+      events.on('level:reset', () => growHall.reset());
+    }
 
     // The voiced station pairs/groups and solo ambient speakers (in-world-audio: Multi-room overheard).
     const overheardData = validatedOverheard;
     npcs!.keepInPlace(
       overheardData.exchanges.map((x) => x.chat).filter((c): c is string => c !== undefined),
-      () => !game.flags['drop_started'],
+      chat => !game.flags['drop_started'] && (chat !== 'hydro_grow' || !!growHall?.gathered ||
+        overheard?.speakingChat === chat || !!sequences?.runningIn('R12b')),
     );
     overheard = new OverheardDirector(overheardData, {
       say: (id, channel) => void say(id, { channel }),
@@ -2514,7 +2551,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         {
           cook: npcs!.routineBody(COOK_BREW_TUNING.npc),
           introOver: commonsOpen,
-          over: () => !!game.flags['drop_started'],
+          over: commonsQuiet,
           playerFree: () => level?.roomAt(camera.position)?.data.id === overheardData.room && freeControl(),
           talking: commonsTalk,
           sceneRunning: () => sequences?.runningIn(overheardData.room) ?? false,
@@ -2530,9 +2567,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       commonsSounds?.reset();
       roomFoley?.reset();
       cookBrew?.reset();
+      // The quiet restore sequence reads the reconciled flags when it replays.
+      if (level?.source.id === 'slice01') restoreCommons(game.flags);
     });
     // A new game or a title load puts the level back without a death restart.
     events.on('level:reset', () => {
+      breakfast = null;
       overheard?.reset();
       murmur?.reset();
       commonsSounds?.reset();
@@ -3067,6 +3107,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     // The finale creature's CAM 10 entrance: loaded and hidden since the loading screen.
     const loadedCreature = juggernaut as Juggernaut | null; // assigned in the load's callback, which TS cannot follow
+    const tagDesks = level?.source.id === 'slice01' ? sessions.wireTagDesks(level, npcs!, events) : null;
+    if (tagDesks) cleanups.push(() => tagDesks.dispose());
     const upper = level && visit ? (await sessions.upper.load()).wireUpperDeck({
       level, visit, game, events, interactions, player, npcs: npcs!, speech: speech!, enemies: sceneEnemies,
       toast: (title, detail) => toasts?.show(title, detail),
@@ -3425,11 +3467,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           timers.push(
             setTimeout(() => {
               sequences?.cancelAll();
-              Object.assign(game.flags, { introSeen: true, briefingSeen: true, rounds_done: true });
-              // The rounds sequence raises the Lab B blinds and sets Voss hunched (`drop:approach`) as it ends; the jump
-              // skips it. Jay starts in the Commons, so the walk back to the gallery (where the drop starts) is played.
-              events.emit('blinds:set' as never, { id: 'labb', state: 'up', instant: true } as never);
-              events.emit('drop:approach' as never, {} as never);
+              Object.assign(game.flags, { introSeen: true, priya_met: true, briefingSeen: true, rounds_done: true });
+              restoreCommons(game.flags);
+              // Use the same settled room, TV, blinds and Voss as a third-errand checkpoint.
+              sequences?.start('quiet_restore');
+              syncCommons(true);
               hud.setFade(0, 0.4);
               const at = level!.anchor('kitchen_stand');
               const door = level!.anchor('gallery_door');
@@ -3808,7 +3850,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           stairwellEncounter?.update(dt);
           pressureLock?.update(dt, player.body);
           maintainStairwellBrace?.();
+          syncCommons();
+          growHall?.update(dt, level?.currentRoomId() === 'R12b', !!game.flags.round_hydro_done);
+          tagDesks?.update(dt, game.flags, camera.position);
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
+          tagDesks?.afterActors();
           episodeModules.afterActors();
           // After the director: it moves and animates held mates, and hides the ones out of range.
           if (solo) hideMates();
@@ -3822,7 +3868,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           cookBrew?.update(dt);
           commonsSounds!.update(dt, {
             listener: camera.position,
-            over: !!game.flags['drop_started'],
+            over: commonsQuiet(),
             talking: commonsTalk(),
             seats: npcs!.seated(overheardData.room, 'sit_chair'),
             introOver: commonsOpen(),
@@ -4074,6 +4120,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     });
     sequences = new SequenceManager(gameHost, sequenceDefs);
+    // Reapply individual fixture patterns after the manager restores each room's single checkpoint pattern.
+    events.on('game:restarted', () => syncCommons(true));
     sequences.registerHook('jayArmed', ({ flags: f }) => {
       f['jay_armed'] = viewmodel!.owns('pistol') || viewmodel!.owns('shotgun');
     });

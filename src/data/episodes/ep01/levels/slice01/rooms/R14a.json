@@ -43,20 +43,22 @@
       "pos": [
         36.5,
         0,
-        10.7
+        10.87
       ],
       "rot": 270,
       "params": {
-        "width": 2,
-        "papers": 4
+        "width": 2.3,
+        "papers": 0,
+        "monitor": false,
+        "mug": false
       }
     },
     {
       "kit": "chair",
       "pos": [
-        37.22,
+        37.17,
         0,
-        10.7
+        10.63
       ],
       "rot": 90,
       "params": {
@@ -141,7 +143,7 @@
       }
     },
     { "kit": "tag_brass_mark", "pos": [37.68, 0, 11.26], "rot": 90, "params": { "y": 2.15 } },
-    { "kit": "tag_terminal_trim", "pos": [36.5, 0, 10.7], "rot": 270, "params": { "width": 2, "reception": true } },
+    { "kit": "tag_terminal_trim", "pos": [36.5, 0, 10.87], "rot": 270, "params": { "width": 2.3, "reception": true, "monitor": false } },
     { "kit": "tag_ceiling_raft", "pos": [36, 0, 8] },
     { "kit": "tag_ceiling_raft", "pos": [36, 0, 12] }
   ],
@@ -188,6 +190,8 @@
     }
   ],
   "anchors": [
+    { "id": "admin_coffee", "pos": [37.19, 0, 11.45], "yaw": 70 },
+    { "id": "reception_counter", "pos": [36.5, 0.775, 10.87] },
     {
       "id": "admin_entry",
       "pos": [
@@ -203,25 +207,24 @@
       "id": "assistant",
       "look": "assistant",
       "at": [
-        37.22,
+        37.17,
         0,
-        10.7
+        10.63
       ],
       "yaw": 90,
-      "pose": "sit_typing",
-      "chat": "admin_reception"
+      "pose": "sit_typing"
     },
     {
       "id": "admin_visitor",
       "look": "lab",
       "at": [
-        34.72,
+        35.76,
         0,
-        8.4
+        10.04
       ],
-      "spot": "sit_sofa",
+      "yaw": 242,
       "model": "botanist1",
-      "chat": "admin_reception"
+      "pose": "idle"
     }
   ]
 }

@@ -118,8 +118,9 @@ const D11_ROWS: readonly (readonly [look: string, source: string, poses: readonl
   ['ruiz', 'sequence:intro_shift_change', ['walk', 'arms_out', 'idle']],
   ['sung', 'sequence:intro_shift_change', ['walk']],
   ['sung', 'sequence:rounds', ['walk']],
-  ['heins', 'level:R03', ['idle_crossed']],
-  ['hale', 'sequence:rounds', ['talk_gesture', 'idle_hips']],
+  ['heins', 'level:R03', ['heins_brief']],
+  ['hale', 'level:R14c', ['sit_hale']],
+  ['hale', 'sequence:rounds', ['talk']],
   ['voss', 'level:R04', ['typing']],
 ];
 

@@ -7,6 +7,7 @@ import { paintedDecal, stencilDecal } from '../../render/decals.ts';
 import { NOISE_GLSL } from '../../render/fx/glsl.ts';
 import { flashingState } from '../../render/flashing.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
+import { rovInspection } from './rovInspection.ts';
 import { slab } from './shapes.ts';
 import { boolParam, numParam, strParam, PieceBuilder, type PieceDef, type PieceParams } from './types.ts';
 
@@ -295,6 +296,18 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     for (const z of [-Ln / 2, Ln / 2]) for (const yy of [base, top]) pb.add(cylinderBetween(V(-Wd / 2, yy, z), V(Wd / 2, yy, z), 0.026, 8), alu);
     // Syntactic foam float block, thruster ducts through it, the name on both flanks.
     pb.add(rounded(Wd + 0.08, 0.34, Ln + 0.06, 0.06), P.foam(), at(0, top + 0.17, 0));
+    if (boolParam(p, 'inspection', false)) {
+      // The side facing the vestibule. Keep the original rails and the basket exposed.
+      pb.add(rounded(0.09, 0.75, 1.74, 0.024), P.black(), at(0.627, top - 0.38, 0));
+      for (const z of [-0.875, 0.875]) {
+        pb.add(rounded(0.075, 0.83, 0.075, 0.012), P.yellow(), at(0.681, top - 0.37, z));
+        for (const y of [-0.05, -0.39, -0.7]) {
+          pb.add(new THREE.CylinderGeometry(0.019, 0.019, 0.012, 6).rotateZ(PI / 2), alu, at(0.722, top + y, z));
+        }
+      }
+      for (const y of [-0.011, -0.737]) pb.add(rounded(0.072, 0.042, 1.69, 0.008), P.yellow(), at(0.687, top + y, 0));
+      rovInspection(pb, rng, top);
+    }
     for (const [x, z] of [[-0.42, -0.58], [0.42, -0.58], [-0.42, 0.58], [0.42, 0.58]] as const) pb.add(new THREE.CylinderGeometry(0.12, 0.12, 0.36, 16), P.black(), at(x, top + 0.17, z));
     const tag = stencilDecal([{ text: name, size: 0.62, y: 0.74 }], 512, 96, '#15191c', `rov-${name}`);
     for (const s of [-1, 1]) pb.add(new THREE.PlaneGeometry(1.1, 0.2), tag, at(s * (Wd / 2 + 0.042), top + 0.17, 0, 0, (s * PI) / 2, 0));

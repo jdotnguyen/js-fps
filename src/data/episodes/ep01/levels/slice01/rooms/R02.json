@@ -74,8 +74,17 @@
     },
     {
       "id": "priya_offer",
-      "pos": [26.5, 0, 13],
-      "yaw": 113.96
+      "pos": [25.06, 0, 18.24],
+      "yaw": 24.5
+    },
+    {
+      "id": "coffee_stand",
+      "pos": [24.69, 0, 17.45],
+      "yaw": 178.3
+    },
+    {
+      "id": "coffee_view",
+      "pos": [24.66, 1.39, 18.45]
     },
     {
       "id": "priya_chair",
@@ -88,8 +97,8 @@
     },
     {
       "id": "cp_intro",
-      "pos": [25.6, 0, 13.4],
-      "yaw": 308.37
+      "pos": [24.69, 0, 17.45],
+      "yaw": 178.3
     },
     {
       "id": "commons_tv",
@@ -100,6 +109,8 @@
       "pos": [16.2, 0, 15.75],
       "yaw": 270
     },
+    { "id": "commons_lead_start", "pos": [23.6, 0, 16.6], "yaw": 0 },
+    { "id": "commons_tail_start", "pos": [24.5, 0, 18.3], "yaw": 0 },
     {
       "id": "crew_ruiz_commons",
       "pos": [20.1, 0, 17.25],
@@ -168,6 +179,17 @@
   ],
   "walks": [
     {
+      "id": "priya_to_aisle",
+      "points": [
+        "priya_stand",
+        [26.62, 0, 14.24],
+        [25.26, 0, 14.98],
+        [24.84, 0, 16.15],
+        [24.91, 0, 17.44],
+        "priya_offer"
+      ]
+    },
+    {
       "id": "cook_to_giles",
       "points": [
         "cook_turn_okafor",
@@ -177,9 +199,27 @@
       ]
     }
   ],
+  "changes": [
+    { "target": "booth_paper", "state": "missing", "reason": "The window table is clear until the two lunch settings arrive" }
+  ],
   "add": {
-    "reason": "Breakfast shift and active passage signage",
+    "reason": "Breakfast shift, lunch at the window and active passage signage",
     "props": [
+      {
+        "key": "window_lunch",
+        "kit": "commons_two_places",
+        "pos": [20.45, 0.76, 24.99],
+        "shownWhen": "rounds_done",
+        "swapUnseen": true
+      },
+      { "key": "bar_breakfast_1", "kit": "commons_breakfast_plate", "pos": [21.47, 0.765, 19.14], "rot": 90 },
+      { "key": "bar_breakfast_2", "kit": "commons_breakfast_plate", "pos": [21.86, 0.765, 19.57] },
+      { "key": "bar_breakfast_3", "kit": "commons_breakfast_plate", "pos": [21.43, 0.765, 19.96], "rot": 270 },
+      { "key": "window_breakfast", "kit": "commons_breakfast_plate", "pos": [20.78, 0.765, 22.13], "rot": 180 },
+      { "key": "aisle_breakfast", "kit": "commons_breakfast_plate", "pos": [26.26, 0.765, 16.94], "rot": 180 },
+      { "key": "lounge_breakfast_1", "kit": "commons_breakfast_plate", "pos": [26.64, 0.765, 19.53], "rot": 180 },
+      { "key": "lounge_breakfast_2", "kit": "commons_breakfast_plate", "pos": [27.45, 0.765, 19.57] },
+      { "key": "pass_breakfast", "kit": "commons_breakfast_plate", "pos": [30.57, 0.765, 17.2], "rot": 270 },
       {
         "key": "galley_hatch_1",
         "kit": "galley_hatch",

@@ -100,6 +100,18 @@ test('streamed bodies: scene steps on a body-less NPC (pose, walk, look) apply o
   assert.ok(a.body.lookTarget, 'looking where the scene said');
 });
 
+test('a reset drops transient actors still waiting for their model and restores departed level actors', async () => {
+  const { npcs } = await setup();
+  await npcs.command('spawn', { npc: 'visitor', kind: 'crew', model: 'office3', at: 'anchor:hall' });
+  await npcs.command('despawn', { npc: 'voss', whenUnseen: true });
+  assert.deepEqual(npcs.waitingIds(), ['visitor']);
+  npcs.reset();
+  assert.deepEqual(npcs.waitingIds(), ['voss']);
+  npcs.buildWaiting('office3');
+  assert.equal(npcs.actor('visitor', false), null);
+  assert.ok(npcs.actor('voss', false));
+});
+
 test('streamed bodies: a released and rebuilt body matches the NPC it was', async () => {
   const { npcs } = await setup();
   npcs.buildWaiting('office3');

@@ -2,6 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Rng } from '../../core/rng.ts';
+import { Interactions } from '../../actors/interaction.ts';
+import { GrowHall } from '../../game/growHall.ts';
+import { readLevel } from '../../data/levels/readLevel.ts';
+import type { LevelData } from '../../data/types/level.ts';
 import type { Materials } from '../../render/materials.ts';
 import { evaluateMisterCycle, MISTER_BURST_DUR } from './misterCycle.ts';
 import type { PropSoundEvent } from './types.ts';
@@ -14,11 +18,111 @@ const stubCtx = new Proxy({} as Record<string | symbol, unknown>, {
 (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 1, height: 1, getContext: () => stubCtx, style: {} }) };
 
 const { SLICE_PROPS } = await import('./slice.ts');
+const { catchScreen } = await import('./catchScreen.ts');
 
 function fakeMaterials(): Materials {
   const mat = (): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial();
   return new Proxy({} as Materials, { get: () => mat() });
 }
+
+function sink() {
+  const room = (readLevel('slice01') as LevelData).rooms.find(r => r.id === 'R12b')!;
+  const prop = room.props!.find(p => p.kit === catchScreen.id)!;
+  const log = room.triggers!.find(t => t.emit === 'round:hydro_log')!;
+  const out = catchScreen.generate({}, new Rng(1), fakeMaterials());
+  out.object.position.set(...prop.pos);
+  out.object.rotation.y = THREE.MathUtils.degToRad(prop.rot ?? 0);
+  out.object.updateMatrixWorld(true);
+  const spec = out.interactions![0]!;
+  const bounds = new THREE.Box3(new THREE.Vector3(...spec.box.min), new THREE.Vector3(...spec.box.max))
+    .applyMatrix4(out.object.matrixWorld);
+  const controls = new Interactions();
+  const events: string[] = [];
+  let focus: () => THREE.Vector3 | null = () => null;
+  controls.add({
+    id: log.id, prompt: log.prompt!, box: { min: log.box[0], max: log.box[1] },
+    enabled: () => log.once === false || !events.includes(log.emit), use: () => events.push(log.emit),
+  });
+  controls.add({
+    id: spec.id, prompt: String(spec.prompt), enabled: spec.enabled!,
+    box: { min: bounds.min.toArray(), max: bounds.max.toArray() },
+    use: () => spec.use((event, payload) => {
+      events.push(event);
+      focus = (payload as { focus: () => THREE.Vector3 | null }).focus;
+    }),
+  });
+  const eye = new THREE.Vector3(44.35, 1.6, 16.08);
+  const press = (target: THREE.Vector3) =>
+    controls.update(0.016, eye, target.sub(eye).normalize(), true, true, true)?.id;
+  const sign = () => press(new THREE.Vector3(...room.anchors!.find(a => a.id === 'hydro_log')!.pos));
+  const tilt = () => press(bounds.getCenter(new THREE.Vector3()));
+  return { eye, out, events, tilt, sign, focus: () => focus(), spec, log };
+}
+
+test('from the same stance only the log signs, directly or in the middle of a repeat inspection', () => {
+  for (const inspect of [true, false]) {
+    const s = sink();
+    if (inspect) {
+      assert.equal(s.tilt(), s.spec.id);
+      assert.equal(s.tilt(), undefined);
+      s.out.tick!(4, 4, s.eye);
+      assert.equal(s.tilt(), s.spec.id);
+      s.out.tick!(5, 1, s.eye);
+      assert.ok(s.focus());
+      assert.deepEqual(s.events, ['hydro:inspect', 'hydro:inspect']);
+    }
+    assert.equal(s.sign(), s.log.id);
+    assert.equal(s.sign(), undefined);
+    assert.deepEqual(s.events.filter(e => e.startsWith('round:')), ['round:hydro_log']);
+  }
+});
+
+test('walking away or loading clears the screen and Wen, repeated use cannot hold her at the sink', () => {
+  const s = sink();
+  const hall = new GrowHall();
+  type Gaze = (() => THREE.Vector3 | null) | null;
+  let gaze: Gaze = null;
+  const wen = {
+    position: new THREE.Vector3(46, 0, 16), talkLook: (() => s.eye) as Gaze,
+    lookAt: (get: Gaze) => { gaze = get; },
+  };
+  const looking = () => gaze?.();
+  s.tilt();
+  hall.inspect(wen, s.focus);
+  s.out.tick!(1, 1, s.eye);
+  assert.ok(s.focus());
+  assert.equal(looking(), null);
+  wen.talkLook = null;
+  assert.ok(looking());
+  s.out.tick!(1.1, 0.1, s.eye.clone().addScalar(4));
+  hall.update(0.1, true, false);
+  assert.equal(s.focus(), null);
+  assert.equal(gaze, null);
+  assert.equal(s.tilt(), s.spec.id);
+  hall.inspect(wen, s.focus);
+  assert.equal(gaze, null);
+  s.out.tick!(2.1, 1, s.eye);
+  s.out.listeners!.find(l => l.event === 'level:reset')!.fn(undefined);
+  hall.reset();
+  assert.equal(s.focus(), null);
+  assert.equal(s.tilt(), s.spec.id);
+  hall.inspect(wen, s.focus);
+  hall.update(0.1, true, true);
+  assert.equal(hall.gathered, false);
+  assert.equal(gaze, null);
+});
+
+test('Wen waits for the visit, then resumes work even if Jay ignores both prompts', () => {
+  const hall = new GrowHall();
+  hall.update(60, false, false);
+  assert.ok(hall.gathered);
+  hall.update(45, true, false);
+  assert.equal(hall.gathered, false);
+  hall.reset();
+  hall.update(1, true, false);
+  hall.update(1, false, false);
+  assert.equal(hall.gathered, false);
+});
 
 test('evaluateMisterCycle ramps spray smoothly, lingers cloud after shutoff, and sputters every 3rd cycle', () => {
   const start = evaluateMisterCycle(0.2, 10, 0, false);

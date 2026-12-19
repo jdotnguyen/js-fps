@@ -123,6 +123,28 @@ test('AmbientDirector defers faraway rooms and releases spots cleanly when inter
   assert.equal(dir.spotOf('a1')?.id, 's1');
 });
 
+test('departing frees a reserved chair and invalidates the late walk callback', () => {
+  const a = makeSpot('a', 'R02', 't1', 'sit_chair', 0, 0);
+  const b = makeSpot('b', 'R02', 't2', 'sit_chair', 3, 0);
+  const seated = makeAgent('a0', 'R02', a, 0, 0);
+  const other = makeAgent('a1', 'R02', b, 3, 0);
+  const dir = new AmbientDirector([a, b], [seated, other]);
+  dir.interrupt('a0');
+  seated.free = false;
+  dir.depart('a0');
+  dir.update(120);
+  assert.equal(dir.spotOf('a1')?.id, 'a', 'held seat is available again');
+  const arrived = other.walk!.done;
+  dir.depart('a1');
+  arrived();
+  assert.equal(dir.spotOf('a1'), null);
+  assert.equal(other.settles, 0);
+  assert.equal(dir.movingCount('R02'), 0);
+  dir.reset();
+  assert.equal(dir.spotOf('a0')?.id, 'a');
+  assert.equal(dir.spotOf('a1')?.id, 'b');
+});
+
 test('isAmbientEligible protects story NPCs and desk workers', () => {
   assert.equal(isAmbientEligible('priya', 'idle'), false);
   assert.equal(isAmbientEligible('hale', 'idle_hips'), false);

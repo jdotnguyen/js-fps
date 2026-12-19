@@ -279,6 +279,9 @@
       "shadow": true
     }
   ],
+  "anchors": [
+    { "id": "admin_hall_post", "pos": [44.2, 0, 5.6], "yaw": 90 }
+  ],
   "npcs": [
     {
       "id": "exec_2",
@@ -307,11 +310,7 @@
     {
       "id": "exec_1",
       "look": "exec",
-      "at": [
-        44.2,
-        0,
-        5.6
-      ],
+      "at": "admin_hall_post",
       "yaw": 90,
       "chat": "admin_hall",
       "model": "botanist2",

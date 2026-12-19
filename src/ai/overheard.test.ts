@@ -65,6 +65,19 @@ function setup(init: { flags?: string[]; bar?: number; wall?: number } = {}) {
   return { director, run, state, flags, said, stopped, channels, suspended };
 }
 
+test('an absent analyst reserves no hall exchange until the pair is actually available', () => {
+  const g = setup({ flags: ['introSeen', 'briefingSeen'] });
+  g.state.room = 'R14b';
+  const hall = { distance: 2, free: false };
+  g.state.pairs.admin_hall = hall;
+  g.run(15);
+  assert.equal(g.flags.has(heardFlag('overheard_admin_hall_1')), false);
+  assert.deepEqual(g.said, []);
+  hall.free = true;
+  g.run(0.3);
+  assert.deepEqual(g.said, [linesOf('overheard_admin_hall_1')[0]]);
+});
+
 test('lingering at the bar after the intro, the pair says its exchange in order on its own channel, then falls quiet', () => {
   const g = setup();
   g.run(0.05);

@@ -55,6 +55,7 @@ export const STORY_NPCS: ReadonlySet<string> = new Set([
   'cook',
   'researcher_b',
   'assistant',
+  'admin_visitor',
   'dock_guard', // dock-checkpoint: holds his post at the arch
   'hartley', // research-wing: the two analysts stay at their own desks
   'petrakis',
@@ -219,6 +220,17 @@ export class AmbientDirector {
     st.defers = 0;
     const dwellRange = st.workMode ? AMBIENT_TUNING.workDwell : AMBIENT_TUNING.dwell;
     st.dwell = st.rng.range(dwellRange[0], dwellRange[1]);
+  }
+
+  /** Despawn cancels an in-flight walk and releases even the chair held under a scripted actor. */
+  depart(id: string): void {
+    const st = this.states.get(id);
+    if (!st) return;
+    st.trip++;
+    for (const spot of [st.spot, st.movingTo, st.held]) {
+      if (spot?.taken === id) spot.taken = null;
+    }
+    st.spot = st.movingTo = st.held = null;
   }
 
   /** Restore initial spot ownership and deterministic seeded timers (new game / reset). */

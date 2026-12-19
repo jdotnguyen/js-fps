@@ -24,7 +24,7 @@ import { TILE_FLOOR_KEYS, paletteFor, resolvePalette } from './palettes.ts';
 import { evaluateMisterCycle } from './misterCycle.ts';
 import { addDockSub } from './dockSub.ts';
 import { amberPendant } from './commonsHall.ts';
-import { breakfastFinish, diningGroup, loungeSeat, readingShelf, windowBooth } from './commonsBreakfast.ts';
+import { breakfastFinish, diningGroup, loungeSeat, mugAt, readingShelf, windowBooth, windowBoothPaper } from './commonsBreakfast.ts';
 import { finishWardCart } from './wardCart.ts';
 import { breakfastPass, galleyCounter } from './commonsGalley.ts';
 import { addArrivalPassage, addPassengerBerth, HALCYON_PLATING } from './halcyon.ts';
@@ -446,11 +446,6 @@ function clump(pb: PieceBuilder, rng: Rng, mats: THREE.Material[], x: number, y:
     g.scale(1, rng.range(0.55, 0.8), 1);
     pb.add(g, rng.pick(mats), at(x + rng.range(-r, r) * 0.5, y + r * 0.4, z + rng.range(-r, r) * 0.5, rng.range(0, 1), rng.range(0, PI), 0));
   }
-}
-
-function mugAt(pb: PieceBuilder, mat: THREE.Material, x: number, y: number, z: number, ry: number): void {
-  pb.add(lathe([[0, 0], [0.04, 0], [0.043, 0.095], [0.038, 0.095], [0.035, 0.01], [0, 0.01]], 14), mat, at(x, y, z, 0, ry, 0));
-  pb.add(new THREE.TorusGeometry(0.026, 0.007, 6, 12, PI), mat, at(x, y + 0.048, z, 0, ry, 0).multiply(at(0.043, 0, 0, 0, 0, -PI / 2)));
 }
 
 const potMat = (kind: string): THREE.Material => (kind === 'white' ? MAT.potWhite() : kind === 'dark' ? MAT.potDark() : MAT.clay());
@@ -2448,7 +2443,7 @@ const GEN: Record<string, Gen> = {
     const pmats = [MAT.paper(), MAT.paperBlue(), MAT.paper()];
     for (let i = 0; i < papers; i++) pb.add(slab(0.21, 0.003 + i * 0.002, 0.297), pmats[i % 3]!, at(rng.range(-w / 2 + 0.25, w / 2 - 0.25), 0.777 + i * 0.003, rng.range(-0.25, 0.05), 0, rng.range(-0.5, 0.5), 0));
     if (boolParam(p, 'arrivals', false)) arrivalsConsole(pb, m);
-    else if (rng.chance(0.6)) mugAt(pb, rng.pick([MAT.ceramic(), MAT.ceramicTeal(), MAT.ceramicRed()]), w / 2 - 0.2, 0.775, -0.2, rng.range(0, 6));
+    else if (boolParam(p, 'mug', true) && rng.chance(0.6)) mugAt(pb, rng.pick([MAT.ceramic(), MAT.ceramicTeal(), MAT.ceramicRed()]), w / 2 - 0.2, 0.775, -0.2, rng.range(0, 6));
     if (exec) {
       pb.add(lathe([[0, 0], [0.08, 0], [0.02, 0.02], [0.012, 0.4], [0, 0.4]], 12), metal, at(-w / 2 + 0.2, 0.775, 0.2));
       pb.add(new THREE.ConeGeometry(0.12, 0.14, 14, 1, true), MAT.woodDark(), at(-w / 2 + 0.2, 1.2, 0.2));
@@ -2934,7 +2929,7 @@ const GEN: Record<string, Gen> = {
   dining_table(p, rng, m, pb) {
     const w = numParam(p, 'width', 1.8);
     if (boolParam(p, 'breakfast', false)) {
-      return diningGroup(pb, m, rng, w, numParam(p, 'seats', 6), numParam(p, 'mugs', 1), mugAt, boolParam(p, 'round', false));
+      return diningGroup(pb, m, rng, w, numParam(p, 'seats', 6), numParam(p, 'mugs', 1), boolParam(p, 'round', false));
     }
     const d = 0.9;
     pb.add(rounded(w, 0.05, d, 0.015), MAT.woodLight(), at(0, 0.74, 0));
@@ -3576,7 +3571,11 @@ const GEN: Record<string, Gen> = {
   },
 
   commons_booth(_p, _rng, m, pb) {
-    windowBooth(pb, m, mugAt);
+    windowBooth(pb, m);
+  },
+
+  commons_booth_paper(_p, _rng, m, pb) {
+    windowBoothPaper(pb, m);
   },
 
   /** High bar ledge with stools on the -Z side; the back can sit against a wall or a planter. */

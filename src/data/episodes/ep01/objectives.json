@@ -57,7 +57,7 @@
     "required": true,
     "area": "admin",
     "target": "anchor:hale_desk",
-    "highlight": "prop:hale_desk",
+    "highlight": "pickup:P_card_l2",
     "hints": [
       [
         "hint_admin_1a",

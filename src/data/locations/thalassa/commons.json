@@ -480,6 +480,11 @@
       "pos": [20.45, 0, 24.825]
     },
     {
+      "key": "booth_paper",
+      "kit": "commons_booth_paper",
+      "pos": [20.45, 0, 24.825]
+    },
+    {
       "key": "commons_pendant_lamp_34",
       "kit": "commons_pendant_lamp",
       "pos": [20.45, 0, 24.825],

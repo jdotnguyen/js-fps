@@ -1039,21 +1039,42 @@
       "line": "intro_priya_02"
     },
     {
-      "do": "say",
-      "line": "intro_okafor_08"
-    },
-    {
-      "do": "say",
-      "line": "intro_priya_03"
+      "do": "npcMoveTo",
+      "tag": "one_cup",
+      "npc": "priya",
+      "to": "anchor:priya_offer",
+      "via": "priya_to_aisle",
+      "speed": 2.05
     },
     {
       "do": "npcMoveTo",
       "npc": "priya",
-      "to": "anchor:priya_offer"
+      "to": "anchor:priya_offer",
+      "whenUnseen": true,
+      "settle": "idle"
+    },
+    {
+      "do": "say",
+      "line": "intro_okafor_08"
+    },
+    {
+      "parallel": [
+        {
+          "do": "playerWalkTo",
+          "to": "anchor:coffee_stand",
+          "speed": 1.65,
+          "timeout": 6,
+          "wait": true
+        },
+        {
+          "do": "say",
+          "line": "intro_priya_03"
+        }
+      ]
     },
     {
       "do": "playerFrame",
-      "target": "npc:priya",
+      "target": "anchor:coffee_view",
       "duration": 0.8,
       "wait": true
     },
@@ -1088,9 +1109,9 @@
       "event": "intro:coffee_done"
     },
     {
-      "do": "playerFrame",
-      "target": "speaker",
-      "duration": 0.8
+      "do": "npcAnim",
+      "npc": "priya",
+      "anim": "priya_window_seat"
     },
     {
       "do": "say",
@@ -1099,6 +1120,16 @@
     {
       "do": "say",
       "line": "intro_priya_06"
+    },
+    {
+      "do": "npcAnim",
+      "npc": "priya",
+      "anim": "idle"
+    },
+    {
+      "do": "playerFrame",
+      "target": "speaker",
+      "duration": 0.8
     },
     {
       "do": "npcMoveTo",

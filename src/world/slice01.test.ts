@@ -239,6 +239,14 @@ test('slice01 critical path: nav-reachable and walkable through the real doors',
   // Quiet half: intro walk, briefing, the three rounds (any order), the card backtrack.
   walkTo('walk_window');
   walkTo('kitchen_stand');
+  // The lunch booth is a detour from any doorway, even before Jay knows the order of his rounds.
+  const booth = data.rooms.find((r) => r.id === 'R02')!.props!.find((p) => p.kit === 'commons_booth')!;
+  for (const door of data.doors.filter((d) => d.between.includes('R02'))) {
+    const yaw = door.rot * Math.PI / 180;
+    // One metre inside the room. Each door is authored from the Commons cell.
+    walkTo(door.id, at(door.cell[0] * 4 - Math.sin(yaw), door.cell[2] * 4 - Math.cos(yaw)));
+    walkTo('window booth from ' + door.id, at(booth.pos[0], booth.pos[2] - 1.3));
+  }
   walkTo('brief_jay');
   walkTo('cp_round_admin');
   use('pickup:P_card_l2');
@@ -446,7 +454,6 @@ test('admin hub (R14a-R14e) props stay inside room bounds, do not overlap, and s
   assert.equal(npcs.get('assistant')?.pose, 'sit_typing');
   assert.equal(npcs.get('exec_2')?.pose, 'sit_typing');
   assert.equal(npcs.get('exec_4')?.pose, 'sit_typing');
-  assert.ok(npcs.get('admin_visitor')?.spot, 'reception sofa visitor claims a sit_sofa spot');
   for (const id of ['board_1', 'board_2', 'board_3']) assert.ok(npcs.get(id)?.spot, `${id} claims a boardroom seat`);
   // Boardroom (R14d, 3x2): a player capsule can walk a full loop around the conference table and chairs.
   const loop: Array<[number, number]> = [[44.0, 0.8], [48.1, 0.8], [48.1, -4.6], [39.9, -4.6], [39.9, 0.8], [44.0, 0.8]];

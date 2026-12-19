@@ -7,7 +7,7 @@ import { Rng } from '../core/rng.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import type { LevelData } from '../data/types/level.ts';
 import type { Materials } from '../render/materials.ts';
-import { windowBooth } from './kit/commonsBreakfast.ts';
+import { windowBooth, windowBoothPaper } from './kit/commonsBreakfast.ts';
 import { COMMONS_WINDOW } from './kit/commonsWindow.ts';
 import { CELL, DECK_H, DOOR_H, PieceBuilder, WALL_T, type PieceParams, type Vec3 } from './kit/types.ts';
 import { sharedPendant, UPPER_COMMONS_PIECES } from './kit/upperCommons.ts';
@@ -72,9 +72,10 @@ test('the seated figure and opposite place are visible through both window frame
       }
     }
     for (const prop of room.props ?? []) {
-      if (prop.kit === 'commons_booth') {
+      if (prop.kit === 'commons_booth' || prop.kit === 'commons_booth_paper') {
         const booth = new PieceBuilder();
-        windowBooth(booth, materials, () => {});
+        if (prop.kit === 'commons_booth') windowBooth(booth, materials);
+        else windowBoothPaper(booth, materials);
         const { object } = booth.build();
         object.name = prop.kit;
         object.position.set(...prop.pos);

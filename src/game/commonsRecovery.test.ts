@@ -39,7 +39,8 @@ test('an old save in a removed Commons corner lands at cp_intro', () => {
 
 test('valid positions are kept exactly', () => {
   assert.equal(recoverOldCommonsEye(save(24, 16), query()), null, 'kept aisle in R02');
-  assert.equal(recoverOldCommonsEye(save(25.6, 13.4), query()), null, 'the cp_intro spot itself');
+  assert.equal(recoverOldCommonsEye(save(25.6, 13.4), query()), null, 'the original kitchen spot');
+  assert.equal(recoverOldCommonsEye(save(cpIntro!.pos[0], cpIntro!.pos[2]), query()), null, 'the cp_intro spot itself');
   assert.equal(recoverOldCommonsEye(save(16, 23.8, 1.7, 'slice02'), query()), null, 'another level');
   assert.equal(recoverOldCommonsEye(save(60, 40), query()), null, 'outside the old Commons');
   assert.equal(recoverOldCommonsEye(save(35, 20), query()), null, 'east neighbour');
