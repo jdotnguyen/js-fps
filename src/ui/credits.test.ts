@@ -18,15 +18,15 @@ const models = (): ModelCredit[] => {
   return s.models;
 };
 
-test('model, texture, and audio credits cover third-party assets from CREDITS.md', () => {
-  // 33: the Zombie Walk mesh's credit moved to the animations (CREDITS.md "Animations"); the Benelli viewmodel added
-  // (ca83b52); the office and security crew bodies and the Juggernaut added and the lab sandbox dropped, as the usage
-  // check found (ep02-ending-and-credits 6.3).
-  assert.equal(models().length, 33);
+test('Episode 1: model credits are unique and complete, with texture and audio credits present', () => {
+  // creditsUsage.test.ts checks which assets belong in the roll against episode loads and CREDITS.md.
+  const seen = new Set<string>();
   // Accepted by name: a new licence has to be agreed and added here (Sketchfab Standard is the post-credits loft's).
   const licences = new Set(['CC BY 4.0', 'CC0', 'Sketchfab Standard']);
   for (const m of models()) {
     assert.ok(m.asset.length > 0);
+    assert.ok(!seen.has(m.asset), `Duplicate model credit: ${m.asset}`);
+    seen.add(m.asset);
     assert.ok(m.author.length > 0);
     assert.ok(licences.has(m.licence), m.licence);
     assert.ok(m.usedAs.length > 0);
