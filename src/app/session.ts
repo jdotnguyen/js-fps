@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sessionModules, sessions } from '#episode-world';
+import { sessionModules } from '#episode-world';
 import type { SessionServices } from './episodeSession.ts';
 import { EpisodeSessionRunner } from './episodeSessionRunner.ts';
 import { ENEMY_VARIANT_IDS, type EnemyVariantId } from '../ai/enemyData.ts';
@@ -892,8 +892,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     loading.setProgress(0.62, 'Generating navigation mesh…');
     await yieldFrame();
     const navPromise = level ? level.buildNavAsync() : Promise.resolve(world.navGraph());
-    // A level with a finale creature loads it now, so its textures and shaders are ready long before its scene.
-    const juggernautPromise = level?.anchor(JUGGERNAUT_REVEAL_ANCHOR) || level?.anchor('sl_breach')
+    // The episode session modules that apply to this level (episode-session-contract): selected now, wired below.
+    const episodeModules = EpisodeSessionRunner.select(sessionModules, level, launch);
+    // Load the finale creature in time for shader warm-up.
+    const juggernautPromise = level?.anchor(JUGGERNAUT_REVEAL_ANCHOR) || episodeModules.entries.some(e => e.creatureAnchor && level?.anchor(e.creatureAnchor))
       ? loadJuggernaut(import.meta.env.BASE_URL).then((j) => {
           if (disposed) j?.dispose(); // the load failed elsewhere while this was in flight
           else juggernaut = j;
@@ -924,8 +926,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const sequenceDefs = loadSequences(sessionEpisode);
     const validatedKills = validate(validateKillTable, killsJson, 'data/kills.json');
     const validatedRoomFoley = validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json');
-    // The episode session modules that apply to this level (episode-session-contract): selected now, wired below.
-    const episodeModules = EpisodeSessionRunner.select(sessionModules, level, launch);
     const restoring = intent.kind === 'load' && episodeModules.entries.some(e => e.ignoreJumpOnLoad);
     const entryJump = launch.debug.enabled && !restoring ? new URLSearchParams(location.search).get('jump') : null;
     await episodeModules.load({
@@ -1449,6 +1449,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         get npcs() { return npcs; },
         get score() { return score!; },
         get sceneEnemies() { return sceneEnemies; },
+        ui: uiRoot,
+        get creature() { return juggernaut; },
         rifleModel: weaponModels.rifle?.model,
         prepareCredits: () => shell.credits?.prepare(sessionEpisode),
         ending() {
@@ -1566,10 +1568,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       gameOver: () => player.damage(1e6),
     });
     scene.add(squad.group);
-    // Where the player is Okafor (Episode 3), the AI Okafor is left out of the level (ep03-stairwell-overhaul D2).
-    // South Line keeps the whole squad offstage until Jay leaves with them.
-    // Benching for the entire level would also remove Okafor from Kessler.
-    if (level?.source.id !== 'south_line') benchPlayerDouble(level?.source.acts, squad);
+    if (!episodeModules.entries.some(e => e.keepSquad)) benchPlayerDouble(level?.source.acts, squad);
     motionScene.flags = () => game.flags;
     const SQUAD_PROFILE: Record<string, string> = { engineer: 'giles', medic: 'okafor' };
     events.on('sequence:started', ({ id }) => motionScene.startSequence(id));
@@ -2572,25 +2571,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // The finale creature's CAM 10 entrance: loaded and hidden since the loading screen.
     const loadedCreature = juggernaut as Juggernaut | null; // assigned in the load's callback, which TS cannot follow
     if (services) episodeModules.wire(services, 'scenes');
-    const south = level?.source.id === 'south_line' ? (await sessions.south()).wireSouthLine({
-      level, game, events, interactions, player, camera, ui: uiRoot, speech: speech!, squad, npcs: npcs!,
-      creature: loadedCreature, hasLine: id => dialogue.hasLine(id),
-      excerpt: (id, offset, duration) => voicePlayer!.radioExcerpt(dialogue.line(id), offset, duration),
-      jump: launch.debug.enabled ? new URLSearchParams(location.search).get('jump') : null,
-      sound: (id, gain) => { audio.play(id, { bus: 'sfx', gain, reverb: 0.38 }); },
-      ending() {
-        const id = finishEpisode();
-        shell.credits?.startCarry(id, 1.2);
-        // As in gameHost, hand the canvas back once the credits cover it.
-        // The Tokyo scene prepares on that canvas while the names roll.
-        const covered = () => { if (game.mode !== 'title') game.quitToTitle(); };
-        void shell.showCredits({ instant: true, fromSlice: true, episode: id }).then(covered, covered);
-      },
-    }) : null;
-    if (south) cleanups.push(() => south.dispose());
-    // South Line begins on a radio call. A debug jump can start at any of the recordings.
     await episodeModules.preload();
-    if (south) await voicePlayer.loadLines([...dialogue.allLines()].filter(l => l.id.startsWith('sl_')), 3);
+    for (const { voicePrefix } of episodeModules.entries) {
+      if (voicePrefix) await voicePlayer.loadLines(dialogue.allLines().filter(l => l.id.startsWith(voicePrefix)), 3);
+    }
     if (loadedCreature) {
       scene.add(loadedCreature.root);
       // Its footfalls and knuckle thuds (openspec juggernaut-walk-and-roar D6, D8), heard through the CCTV feed like its roars.
@@ -3161,13 +3145,12 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           episodeModules.afterEnemies(dt);
           juggernaut?.update(dt);
           pacers?.update(dt, camera.position, camera);
-          if (!solo && (!south || south.squadReady())) squad!.update(dt, camera.position);
+          if (!solo && episodeModules.squadReady()) squad!.update(dt, camera.position);
           episodeModules.beforeActors(dt);
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
           episodeModules.afterActors();
           // After the director: it moves and animates held mates, and hides the ones out of range.
-          if (solo || (south && !game.flags.sl_done_south)) hideMates();
-          south?.update(dt);
+          if (solo || !episodeModules.squadVisible()) hideMates();
           episodeModules.update(dt);
           squad!.syncWeaponLights();
           syncAmbiencePhase();
@@ -3456,7 +3439,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const slot = saves.firstEmptySlot() ?? 0;
       // A developer URL plays its level as the episode that starts there, so its ending rolls that episode's credits
       // (ep02-ending-and-credits: `jump=jay_ending`); a test level stays Episode 1's.
-      game.newGame(slot, 'standard', south ? 'ep05' : sessionEpisode);
+      game.newGame(slot, 'standard', episodeModules.entries.find(e => e.debugEpisode)?.debugEpisode ?? sessionEpisode);
     }
     // Step sequence once at dt=0 so opening camera placement (e.g. intro_shift_change post_front) is active for warm.
     sequences.update(0);
@@ -3611,8 +3594,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     console.info(`[session] ready in ${(performance.now() - t0).toFixed(0)} ms (${stages.summary()})`);
 
     // Start throttled background VO decoding (prioritizing intro lines first) after session is ready.
+    const dedicated = sessionModules.flatMap(e => e.voicePrefix ?? []);
     void voicePlayer
-      .loadLines([...dialogue.allLines()].filter(l => !l.id.startsWith('sl_')), {
+      .loadLines(dialogue.allLines().filter(l => !dedicated.some(prefix => l.id.startsWith(prefix))), {
         concurrency: 2,
         idle: true,
         priority: (l) => l.id.startsWith('hurt_') || l.id.startsWith('bark_') || l.id.startsWith('intro_'),

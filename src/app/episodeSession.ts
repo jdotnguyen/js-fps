@@ -91,6 +91,13 @@ export interface SessionModuleEntry {
   readonly jumps?: SessionJumpTable;
   /** On Continue, ignore a stale debug URL and restore the saved checkpoint. */
   readonly ignoreJumpOnLoad?: boolean;
+  /** A developer-only level may not yet be the starting level in its episode manifest. */
+  readonly debugEpisode?: string;
+  /** This cast joins the player later, even if an earlier act uses one of their bodies. */
+  readonly keepSquad?: boolean;
+  readonly creatureAnchor?: string;
+  /** Decode these recordings only on entry, never in the shared background queue. */
+  readonly voicePrefix?: string;
   /** The checkpoint handlers must run after the cast is back in place. */
   readonly resetCastFirst?: boolean;
   /**
@@ -137,6 +144,8 @@ export interface SessionGates {
   sidearm?(): boolean;
   tutorials?(): boolean;
   markers?(): boolean;
+  squadReady?(): boolean;
+  squadVisible?(): boolean;
   /** False silences the station's background PA. */
   paFree?(): boolean;
   /** 'hidden' keeps the squad out of the level. Asked once, when the modules have been wired. */
@@ -206,6 +215,8 @@ export interface SessionServices {
   freeControl(): boolean;
   readonly score: import('../audio/scorePlayer.ts').ScorePlayer;
   readonly rifleModel: THREE.Object3D | undefined;
+  readonly ui: HTMLElement;
+  readonly creature: import('../render/fx/juggernaut.ts').Juggernaut | null;
   readonly sceneEnemies: import('../world/setpieces/types.ts').SetPieceEnemies;
   prepareCredits(): void;
   ending(): void;

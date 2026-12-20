@@ -13,7 +13,7 @@ import { roomContains, type LevelData } from '../data/types/level.ts';
 import { Game, type GameDeps } from '../game/game.ts';
 import { SaveStore } from '../game/save.ts';
 import { stationFlag, stations } from '../game/southLine.ts';
-import { wireSouthLine } from './southLine.ts';
+import { wireSouthLine } from './episodes/ep05/southLine.ts';
 
 const source = readLevel('south_line') as LevelData;
 const chapter = JSON.parse(readFileSync(contentFile('dialogue', 'south_line.json'), 'utf8')) as { lines: { id: string }[] };

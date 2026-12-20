@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import type { Interactions } from '../actors/interaction.ts';
-import type { NpcDirector } from '../ai/npcs.ts';
-import type { Squad } from '../ai/squad.ts';
-import { PLAYER_TUNING, type Player } from '../actors/player.ts';
-import type { EventBus } from '../core/events.ts';
-import type { SpeechManager } from '../dialogue/speech.ts';
-import type { Game } from '../game/game.ts';
-import { available, beforeRoom, complete, nextAction, optionalRooms, stationDoor, stationFlag, stations } from '../game/southLine.ts';
-import type { Juggernaut } from '../render/fx/juggernaut.ts';
-import type { Level } from '../world/level.ts';
-import type { SoundName } from '../audio/sounds.ts';
-import { createArrivalCameras } from './arrivalCameras.ts';
+import type { Interactions } from '../../../actors/interaction.ts';
+import type { NpcDirector } from '../../../ai/npcs.ts';
+import type { Squad } from '../../../ai/squad.ts';
+import { PLAYER_TUNING, type Player } from '../../../actors/player.ts';
+import type { EventBus } from '../../../core/events.ts';
+import type { SpeechManager } from '../../../dialogue/speech.ts';
+import type { Game } from '../../../game/game.ts';
+import { available, beforeRoom, complete, nextAction, optionalRooms, stationDoor, stationFlag, stations } from '../../../game/southLine.ts';
+import type { Juggernaut } from '../../../render/fx/juggernaut.ts';
+import type { Level } from '../../../world/level.ts';
+import type { SoundName } from '../../../audio/sounds.ts';
+import { createArrivalCameras } from '../../arrivalCameras.ts';
 
-declare module '../core/events.ts' {
+declare module '../../../core/events.ts' {
   interface EventMap {
     'south:shepherd': { line: 'sl_shepherd_01' | 'sl_shepherd_02' };
   }

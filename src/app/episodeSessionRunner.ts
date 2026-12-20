@@ -210,6 +210,14 @@ export class EpisodeSessionRunner {
     return this.hooks.some((h) => h.gates?.squad?.() === 'hidden') ? 'hidden' : 'with';
   }
 
+  squadReady(): boolean {
+    return this.hooks.every(h => h.gates?.squadReady?.() ?? true);
+  }
+
+  squadVisible(): boolean {
+    return this.hooks.every(h => h.gates?.squadVisible?.() ?? true);
+  }
+
   playerBody(): boolean {
     return this.hooks.every((h) => h.gates?.playerBody?.() ?? true);
   }
