@@ -44,6 +44,8 @@
     "sticky_notes": "assets/models/props/sticky_notes.glb",
     "tree_stump_01": "assets/models/props/tree_stump_01.glb",
     "tree_stump_02": "assets/models/props/tree_stump_02.glb",
-    "water_cooler": "assets/models/props/water_cooler.glb"
+    "trowel_01": "assets/models/props/trowel_01.glb",
+    "water_cooler": "assets/models/props/water_cooler.glb",
+    "watering_can_metal_01": "assets/models/props/watering_can_metal_01.glb"
   }
 }

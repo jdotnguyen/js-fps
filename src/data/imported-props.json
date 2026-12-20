@@ -384,14 +384,14 @@
       "url": "assets/models/props/island_tree_01.glb",
       "size": [
         6.35,
-        6.728,
+        6.738,
         6.115
       ],
-      "triangles": 5379,
+      "triangles": 8647,
       "materials": 3,
       "transparentMaterials": 1,
       "texturePixels": 37748736,
-      "bytes": 5228444,
+      "bytes": 5361876,
       "parts": [],
       "source": {
         "title": "Island Tree 01",
@@ -407,11 +407,11 @@
         6.197,
         7.333
       ],
-      "triangles": 5913,
+      "triangles": 8454,
       "materials": 3,
       "transparentMaterials": 1,
       "texturePixels": 37748736,
-      "bytes": 5041604,
+      "bytes": 5131440,
       "parts": [],
       "source": {
         "title": "Island Tree 02",
@@ -885,6 +885,26 @@
         "url": "https://polyhaven.com/a/tree_stump_02"
       }
     },
+    "trowel_01": {
+      "url": "assets/models/props/trowel_01.glb",
+      "size": [
+        0.097,
+        0.1,
+        0.338
+      ],
+      "triangles": 1799,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 786432,
+      "bytes": 195492,
+      "parts": [],
+      "source": {
+        "title": "Trowel 01",
+        "author": "Satyaki Mandal (Poly Haven)",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/trowel_01"
+      }
+    },
     "water_cooler": {
       "url": "assets/models/props/water_cooler.glb",
       "size": [
@@ -903,6 +923,26 @@
         "author": "tboiston",
         "licence": "CC BY 4.0",
         "url": "https://sketchfab.com/3d-models/water-cooler-4b88c4c4e94c497ca39f831f374e89fc"
+      }
+    },
+    "watering_can_metal_01": {
+      "url": "assets/models/props/watering_can_metal_01.glb",
+      "size": [
+        0.272,
+        0.28,
+        0.643
+      ],
+      "triangles": 4500,
+      "materials": 1,
+      "transparentMaterials": 0,
+      "texturePixels": 3145728,
+      "bytes": 827464,
+      "parts": [],
+      "source": {
+        "title": "Watering Can Metal 01",
+        "author": "Charles Nderitu (Poly Haven)",
+        "licence": "CC0",
+        "url": "https://polyhaven.com/a/watering_can_metal_01"
       }
     }
   }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { P3 } from '../../ai/nav.ts';
-import { BREAKERS, CALL_LINES, FriendFight, OPERATOR_CHANGES, OperatorWatch, pickWave, SignalsProgress, signalsStepIndex, waitingDoorShut, WAVE_SIZES, type BreakerId, type CallLine, type SignalsStep } from './signalsWing/steps.ts';
+import { BREAKERS, CALL_LINES, FriendFight, OFFICE_RISE_LIMIT, OPERATOR_CHANGES, OperatorWatch, pickWave, SignalsProgress, signalsStepIndex, waitingDoorShut, type BreakerId, type CallLine, type SignalsStep } from './signalsWing/steps.ts';
 import type { SetPiece, SetPieceActors, SetPieceInstance } from './types.ts';
 
 /**
@@ -88,6 +88,7 @@ declare module '../../core/events.ts' {
      * reached, not the breaker's surge; only the surge starts the flashlight scene.
      */
     'signals:dark': { dark: boolean; silent: boolean };
+    'signals:beam_return': Record<string, never>;
     /** The flashlight scene after the hall breaker is over (its sequence's last step): the dark Exchange's risen can come. */
     'signals:dark_ready': Record<string, never>;
   }
@@ -141,6 +142,22 @@ const BRIDGE_DARK = 0.16;
 
 const DUST = 70;
 
+/** Against the blue glass even a small point reads as a white square up close. */
+function bridgeDustMap(): THREE.DataTexture {
+  const size = 16;
+  const pixels = new Uint8Array(size * size * 4).fill(255);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+      pixels[4 * (y * size + x) + 3] = 255 * Math.max(0, 1 - r * r) ** 2;
+    }
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
 export const signalsWing: SetPiece = {
   id: 'signals_wing',
   attach(level) {
@@ -157,7 +174,8 @@ export const signalsWing: SetPiece = {
     let actors: SetPieceActors | null = null;
     const lying = new Set<string>(SIGNALS_STAFF);
     let operatorLies = true;
-    let waves = 0;
+    let officeEntered = false;
+    let officeRises = 0;
     let playing: CallLine | null = null;
     let playingT = 0;
     let knockT = 0;
@@ -171,7 +189,7 @@ export const signalsWing: SetPiece = {
     let darkT = -1;
     let waitingShut: boolean | null = null;
     let hale: SignalsRestorePayload['hale'] = 'shut';
-    let haleT = 0;
+    let releaseLeft = 0;
     let haleOpen = false;
     let ductT = -1;
     let disposed = false;
@@ -182,6 +200,8 @@ export const signalsWing: SetPiece = {
     const dustFall = new Float32Array(DUST);
     dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
     const dustMat = new THREE.PointsMaterial({ color: 0xb9c2c4, size: 0.035, transparent: true, opacity: 0.55, depthWrite: false });
+    const bridgeDust = dustMat.clone();
+    bridgeDust.map = bridgeDustMap();
     const dust = new THREE.Points(dustGeo, dustMat);
     dust.frustumCulled = false;
     dust.visible = false;
@@ -194,6 +214,7 @@ export const signalsWing: SetPiece = {
       dustLeft = dustOwed = dustNext = 0;
       dustPos.fill(-999);
       dust.visible = false;
+      dust.material = dustMat;
     };
 
     const board = (): void => {
@@ -245,8 +266,12 @@ export const signalsWing: SetPiece = {
 
     const setHale = (state: SignalsRestorePayload['hale'], silent: boolean): void => {
       hale = state;
-      haleT = 0;
-      if (state !== 'talk') stopDuct();
+      // The lock sequence spends the remainder of the conversation's deadline.
+      releaseLeft = state === 'talk' ? HALE_TALK_LIMIT_S : Math.min(releaseLeft, HALE_OPEN_LIMIT_S);
+      if (state !== 'talk' && ductT >= 0) {
+        stopDuct();
+        clearDust();
+      }
       haleOpen = state === 'open' && silent;
       events.emit('signals:door', { id: DOOR_HALE, state: haleOpen ? 'closed' : 'locked' });
       events.emit('signals:hale', { state, silent });
@@ -274,6 +299,8 @@ export const signalsWing: SetPiece = {
       doors(null);
       surgeT = 0;
       darkT = -1;
+      officeEntered = false;
+      officeRises = 0;
       lights();
       events.emit('signals:dark', { dark: progress.dark, silent: true });
       events.emit('signals:step', { step, silent });
@@ -299,21 +326,18 @@ export const signalsWing: SetPiece = {
       if (ids.length > 0) events.emit('signals:wake', { ids, stand: true });
     };
     /** On the crossing, into the front office: the nearest of those still lying out of sight get up behind him. */
-    const wake = (): void => {
-      const size = WAVE_SIZES[waves] ?? 0;
-      waves++;
-      const ids: string[] = [];
+    const wake = (player: Readonly<P3>): void => {
       const at = [...lying].flatMap((id) => {
         const p = actors?.feet(id);
-        return p ? [{ id, x: p.x, z: p.z, inView: level.onScreen?.({ x: p.x, y: p.y + 0.4, z: p.z }, 0.8) ?? false }] : [];
+        // The origin is at the boots. A prone hand can be over two metres away.
+        return p ? [{ id, x: p.x, z: p.z, inView: level.onScreen?.({ x: p.x, y: p.y + 0.4, z: p.z }, 2.3) ?? true }] : [];
       });
-      for (const id of pickWave(at, { x: feetNow.x, z: feetNow.z }, size)) {
-        lying.delete(id);
-        ids.push(id);
-      }
-      if (ids.length > 0) events.emit('signals:wake', { ids });
+      const ids = pickWave(at, player, OFFICE_RISE_LIMIT - officeRises);
+      if (!ids.length) return;
+      for (const id of ids) lying.delete(id);
+      officeRises += ids.length;
+      events.emit('signals:wake', { ids });
     };
-    const feetNow = { x: 4, y: 32, z: -72 };
 
     // Armed on the safe side. A hall crossing can span the whole approach in one update.
     let phoneArmed = false;
@@ -360,7 +384,6 @@ export const signalsWing: SetPiece = {
       lying.clear();
       for (const id of SIGNALS_STAFF) lying.add(id);
       operatorLies = true;
-      waves = 0;
       playing = null;
       flickerT = 0;
       waitingShut = null;
@@ -415,10 +438,9 @@ export const signalsWing: SetPiece = {
           events.emit('signals:dark', { dark: true, silent: false });
         }
       }),
-      // The crossing (ep03-rootworks-to-relay D5): some of the lying dead get up behind him as he comes into the office,
-      // and the bridge door completes the transfer. Neither waits on kills, rounds or the flashlight scene's end.
+      // Triggers run before the frame's feet arrive. Arm once, then look for safe openings during the crossing.
       events.on('signals:office_entered', () => {
-        if (progress.dark && surgeT <= 0 && waves < WAVE_SIZES.length) wake();
+        if (progress.dark) officeEntered = true;
       }),
       events.on('signals:office_exit', () => {
         if (!progress.reachExit()) return;
@@ -468,6 +490,7 @@ export const signalsWing: SetPiece = {
       events.on('signals:duct_start', () => {
         if (hale !== 'talk' || ductT >= 0) return;
         ductT = 0;
+        dust.material = bridgeDust;
         dustLeft = DUCT.seconds + 3;
       }),
       events.on('signals:restore', restore),
@@ -478,6 +501,7 @@ export const signalsWing: SetPiece = {
       if (dustLeft <= 0) return;
       dustLeft -= dt;
       dust.visible = dustLeft > 0;
+      if (dust.material === bridgeDust) bridgeDust.opacity = 0.46 * Math.min(1, Math.max(0, dustLeft));
       if (at) {
         dustOwed += dt * 16;
         while (dustOwed >= 1) {
@@ -505,7 +529,6 @@ export const signalsWing: SetPiece = {
         if (disposed) return;
         const dt = Math.min(Math.max(rawDt, 0), 0.1);
         stepT += dt;
-        if (playerFeet) Object.assign(feetNow, { x: playerFeet.x, y: playerFeet.y, z: playerFeet.z });
         if (flickerT > 0) {
           flickerT -= dt;
           if (flickerT <= 0) lights();
@@ -521,6 +544,9 @@ export const signalsWing: SetPiece = {
         if (darkT >= 0) {
           darkT += dt;
           if (darkT > DARK_SCENE_LIMIT_S && progress.dark) events.emit('signals:dark_ready', {});
+        }
+        if (dt > 0 && officeEntered && progress.dark && surgeT <= 0 && darkT < 0 && officeRises < OFFICE_RISE_LIMIT && playerFeet) {
+          wake(actors?.playerFeet?.() ?? playerFeet);
         }
         doors(playerFeet ?? null);
         const { step } = progress;
@@ -560,14 +586,11 @@ export const signalsWing: SetPiece = {
         }
         if (step === 'aftermath' && stepT > AFTERMATH_LIMIT_S) events.emit('signals:aftermath_over', {});
 
-        // The lock's own scene is a few seconds long; should it never end, the door opens all the same.
-        if (hale === 'open' && !haleOpen) {
-          haleT += dt;
-          if (haleT > HALE_OPEN_LIMIT_S) openHale();
-        }
-        if (hale === 'talk') {
-          haleT += dt;
-          if (haleT > HALE_TALK_LIMIT_S) events.emit('signals:hale_talk_over', {});
+        // Reserve time to show the release even if the conversation never finishes.
+        if (hale !== 'shut' && !haleOpen) {
+          releaseLeft -= dt;
+          if (hale === 'talk' && releaseLeft <= HALE_OPEN_LIMIT_S) events.emit('signals:hale_talk_over', {});
+          if (releaseLeft <= 1e-6) openHale();
         }
         if (phoneArmed && playerFeet && playerFeet.x < 3.4 && playerFeet.z < -70 && playerFeet.z > -74) ring();
         let ductAt: P3 | null = updatePhone(dt);
@@ -595,6 +618,8 @@ export const signalsWing: SetPiece = {
         stage?.remove(dust);
         dustGeo.dispose();
         dustMat.dispose();
+        bridgeDust.map?.dispose();
+        bridgeDust.dispose();
         actors = null;
       },
     };

@@ -15,7 +15,7 @@ export const CREDITS_SCENES = {
   kessler_call: { music: 'last shift at Kessler Deep, then silence before the incoming call', roll: 'last_shift', afterRoll: true },
   topside_call: { music: 'the last scene\'s score carried under the cards, then the menu theme around the Topside call' },
   security_room: { music: 'the office radio (tinny TAG FM 1) throughout, around the Security Room' },
-  relay_buoy: { music: 'pure deep-sea and Relay Dome ambient noise throughout (no music), around the buoy ascent' },
+  relay_buoy: { music: 'deep water and buoy pings through the roll, then a radio acknowledgement', afterRoll: true },
   surface_packets: { music: 'receiver hiss through the roll, then Nick’s phone after the roll', afterRoll: true },
 } as const satisfies Readonly<Record<string, CreditsStaging & { music: string }>>;
 

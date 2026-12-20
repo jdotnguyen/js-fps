@@ -18,6 +18,13 @@ test('a complete entry has no problems', () => {
   assert.deepEqual(entryProblems(good), []);
 });
 
+test('a material allocation must name the material and leave room in the total', () => {
+  const problems = (name: string, triangles: number) => entryProblems({ ...good, materialBudget: { name, triangles } });
+  assert.deepEqual(problems('trunk', 1000), []);
+  assert.ok(problems(' ', 1000).length);
+  for (const n of [0, 12.5, 4000, 5000]) assert.ok(problems('trunk', n).length);
+});
+
 test('an entry missing licence, author or height is refused with its id', () => {
   const { ok, refused } = readSources({ props: [good, { ...good, id: 'bad_box', licence: '', height: undefined }, { ...good, id: 'no_author', author: undefined }] });
   assert.deepEqual(ok.map((e) => e.id), ['power_box']);

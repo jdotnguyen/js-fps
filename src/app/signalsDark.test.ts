@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../core/events.ts';
 import type { DarkBeam } from '../world/setpieces/signalsWing/darkRisen.ts';
 import { wireSignalsWing, type SignalsEnemy } from './signalsWiring.ts';
+import type { EndReason } from '../dialogue/speech.ts';
 
 // openspec ep03-left-outside D8 revised: the wing's wiring stands the Exchange's dead in the dark, holds them, and lets each
 // go with a shriek once the rule starts it.
@@ -21,15 +22,18 @@ function rig() {
   const held = new Map<string, P3 | null>();
   const sounds: Array<{ name: string; at: P3 | undefined }> = [];
   const loops = new Set<string>();
+  const lines: Array<{ id: string; end: (reason: EndReason) => void }> = [];
+  const stopped: string[] = [];
   const gone: string[] = [];
+  const looks: P3[] = [];
   const view: { beam: DarkBeam | null; feet: P3; room: string | null } = { beam: null, feet: { x: -1, y: 32, z: -73 }, room: 'E01_signals_hall' };
   const wiring = wireSignalsWing({
     events,
     audio: { hasSound: () => true, play: (name, o) => void sounds.push({ name, at: o?.position }), loop: name => { loops.add(name); return { stop() { loops.delete(name); } }; } },
     isPlaying: () => true,
     flags: () => ({}),
-    say: () => ({ done: new Promise(() => {}) }),
-    stopLine: () => {},
+    say: id => ({ done: new Promise<EndReason>(end => lines.push({ id, end })) }),
+    stopLine: id => { stopped.push(id); },
     setDoor: () => {},
     anchor: (id) => (id === 'signals_breaker_hall' ? { pos: { x: -0.9, y: 32, z: -73 }, yaw: 0 } : null),
     npc: { command: () => Promise.resolve(), has: () => true, head: () => null, body: (id) => bodies[id] ?? null },
@@ -53,7 +57,7 @@ function rig() {
       },
     },
     giles: { post: () => {}, position: () => ({ x: 0, y: 32, z: -72 }), fireAt: () => {}, light: () => {}, beam: () => null },
-    player: { feet: () => view.feet, health: () => 1, place: () => {}, lookAt: () => {}, beam: () => view.beam },
+    player: { feet: () => view.feet, health: () => 1, place: () => {}, lookAt: at => { looks.push(at); }, beam: () => view.beam },
     rounds: () => 0,
     onScreen: () => false,
     blocked: () => false,
@@ -71,8 +75,58 @@ function rig() {
     const d = Math.hypot(e.x - o.x, e.y + 1.3 - o.y, e.z - o.z);
     return { origin: o, dir: { x: (e.x - o.x) / d, y: (e.y + 1.3 - o.y) / d, z: (e.z - o.z) / d } };
   };
-  return { events, wiring, loops, spawned, held, sounds, view, run, free, beamAt, list, gone };
+  return { events, wiring, loops, spawned, held, sounds, view, run, free, beamAt, list, gone, lines, stopped, looks };
 }
+
+test('the returning beam picks the nearest held survivor, without releasing the group or repeating the exit call', () => {
+  const r = rig();
+  r.events.emit('signals:step', { step: 'breakers', silent: false });
+  r.events.emit('signals:wake', { ids: ['signals_operator', 'signals_staff_1', 'signals_staff_2'], stand: true });
+  r.events.emit('signals:beam_return', {});
+  r.run(1);
+  const near = r.list[1]!.position;
+  assert.deepEqual(r.looks.map(p => [p.x, p.z]), [[near.x, near.z]]);
+  assert.deepEqual(r.free(), []);
+  r.events.emit('signals:dark_ready', {});
+  r.events.emit('signals:dark_ready', {});
+  assert.deepEqual(r.lines.map(l => l.id), ['sig_giles_run']);
+  r.wiring.dispose();
+});
+
+test('patching over the room reply cuts its voice and only the current call completes', async () => {
+  const r = rig();
+  const done: number[] = [];
+  r.events.on('signals:call_done', ({ line }) => done.push(line));
+  r.events.emit('signals:call', { line: 4 });
+  r.events.emit('signals:call', { line: 2 });
+  assert.deepEqual(r.stopped, ['sig_okafor_medbay']);
+  r.lines[0]!.end('stopped');
+  r.lines[1]!.end('finished');
+  await Promise.resolve();
+  assert.deepEqual(done, [2]);
+  r.wiring.dispose();
+});
+
+test('restoring and replaying 07 ignores stale completions and disposal stops its second speaker', async () => {
+  const r = rig();
+  const done: number[] = [];
+  r.events.on('signals:call_done', ({ line }) => done.push(line));
+  r.events.emit('signals:call', { line: 7 });
+  r.events.emit('signals:step', { step: 'calls', silent: true });
+  assert.ok(r.stopped.includes('sig_call_07'));
+  r.events.emit('signals:call', { line: 7 });
+  r.lines[0]!.end('finished');
+  await Promise.resolve();
+  assert.equal(r.lines.length, 2);
+  r.lines[1]!.end('finished');
+  await Promise.resolve();
+  assert.equal(r.lines[2]!.id, 'sig_call_07_elias');
+  r.wiring.dispose();
+  assert.ok(r.stopped.includes('sig_call_07_elias'));
+  r.lines[2]!.end('stopped');
+  await Promise.resolve();
+  assert.deepEqual(done, []);
+});
 
 test('the standing dead come up held where they lay, the operator out of his chair, all facing the way in', () => {
   const r = rig();
@@ -116,6 +170,8 @@ test('the one shot starts, and the power coming back clears every one still up, 
   assert.deepEqual(r.free(), ['signals_operator']);
   // ep03-rootworks-to-relay D5: reaching the office exit clears the danger, so Mina can come out.
   r.events.emit('signals:step', { step: 'powered', silent: false });
+  // Reaching the bridge immediately cannot cancel the outstanding cleanup.
+  r.events.emit('signals:hale', { state: 'talk', silent: false });
   r.run(2);
   assert.deepEqual([...r.gone].sort(), ['signals_operator', 'signals_staff_1']);
   assert.equal(r.list.filter((e) => e.alive).length, 0);

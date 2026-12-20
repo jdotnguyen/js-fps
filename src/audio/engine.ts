@@ -72,6 +72,8 @@ export interface VoiceOptions {
 }
 
 export interface LoopHandle {
+  /** Close an existing one-shot low-pass as the source becomes submerged. */
+  setCutoff?(hz: number): void;
   setGain(value: number, timeConstant?: number): void;
   /** Move a positional loop (a body wading, standing-water spec). No-op for a loop started without a position. */
   setPosition?(x: number, y: number, z: number): void;
@@ -693,12 +695,12 @@ export class AudioEngine {
   }
 
   /**
-   * Silence `buses` (a fullscreen scene that should carry only its own sound), or bring every bus back with
+   * Lower `buses` to a scene level (silent by default), or bring every bus back with
    * `hush([])`. Fades over about `seconds`.
    */
-  hush(buses: readonly BusName[], seconds = 0.5): void {
+  hush(buses: readonly BusName[], seconds = 0.5, level = 0): void {
     const tc = Math.max(0.01, seconds / 3);
-    for (const n of Object.keys(this.hushes) as BusName[]) this.hushes[n].gain.setTargetAtTime(buses.includes(n) ? 0 : 1, this.ctx.currentTime, tc);
+    for (const n of Object.keys(this.hushes) as BusName[]) this.hushes[n].gain.setTargetAtTime(buses.includes(n) ? level : 1, this.ctx.currentTime, tc);
   }
 
   /** Current hush gain of a bus (1 = not hushed). */
@@ -812,6 +814,7 @@ export class AudioEngine {
     const voice = this.voice(name, opts, false);
     if (!voice) return SILENT_HANDLE;
     const { source, gain, output } = voice;
+    const filter = voice.lowpass;
     let stopped = false;
     const finishStop = (): void => {
       if (stopped) return;
@@ -848,6 +851,9 @@ export class AudioEngine {
     }
 
     return {
+      setCutoff: hz => {
+        if (!stopped && filter) filter.frequency.setTargetAtTime(Math.min(hz, opts.cutoff ?? 650), this.ctx.currentTime, 0.025);
+      },
       setGain: (value, timeConstant = 0.03) => {
         if (stopped) return;
         gain.gain.setTargetAtTime(value, this.ctx.currentTime, timeConstant);
@@ -957,7 +963,7 @@ export class AudioEngine {
    * The nodes of one voice, or null when `name` has nothing loaded to play. That is silence and one warning, never a throw
    * (spec audio-assets): a throw inside a frame ends the game loop, and the picture freezes for good.
    */
-  private voice(name: SoundName, opts: VoiceOptions, loop: boolean): { source: AudioBufferSourceNode; gain: GainNode; output: AudioNode; panner: PannerNode | null } | null {
+  private voice(name: SoundName, opts: VoiceOptions, loop: boolean): { source: AudioBufferSourceNode; gain: GainNode; output: AudioNode; panner: PannerNode | null; lowpass: BiquadFilterNode | null } | null {
     const list = this.buffers.get(name);
     if (!list?.length) {
       // An empty list marks it as warned about, until a load fills it.
@@ -970,10 +976,11 @@ export class AudioEngine {
     const buffer = list[(opts.variant ?? this.rng.int(0, list.length - 1)) % list.length]!;
     const source = new AudioBufferSourceNode(this.ctx, { buffer, loop, playbackRate: opts.rate ?? 1 });
     let node: AudioNode = source;
+    let lowpass: BiquadFilterNode | null = null;
     if (opts.cutoff !== undefined || opts.muffled) {
-      const lp = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: opts.cutoff ?? 650, Q: 0.5 });
-      node.connect(lp);
-      node = lp;
+      lowpass = new BiquadFilterNode(this.ctx, { type: 'lowpass', frequency: opts.cutoff ?? 650, Q: 0.5 });
+      node.connect(lowpass);
+      node = lowpass;
     }
     if (opts.handset) {
       for (const [type, frequency] of [['highpass', 300], ['lowpass', 3400]] as const) {
@@ -1013,6 +1020,6 @@ export class AudioEngine {
       const send = new GainNode(this.ctx, { gain: opts.reverb });
       node.connect(send).connect(this.reverbIn);
     }
-    return { source, gain, output: node, panner };
+    return { source, gain, output: node, panner, lowpass };
   }
 }

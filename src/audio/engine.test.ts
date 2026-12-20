@@ -86,6 +86,20 @@ function playAndRead(engine: AudioEngine, opts: VoiceOptions, loop = false): Voi
 const behind = new THREE.Vector3(-6, 1.5, 0);
 const OPTS: VoiceOptions = { bus: 'sfx', position: behind, gain: 0.8, reverb: 0.2 };
 
+test('a playing one-shot can close its filter without reopening past world occlusion', () => {
+  const engine = occlusionEngine();
+  engine.setOccluder(() => 'wall');
+  const ctx = engine.ctx as unknown as FakeAudioContext;
+  const before = ctx.nodes.length;
+  const voice = engine.play(SOUND, OPTS);
+  const filter = ctx.nodes.slice(before).find(n => n.kind === 'biquad') as FakeNode & { frequency: { value: number } };
+  voice.setCutoff!(OCCLUDED_CUTOFF_HZ / 2);
+  assert.equal(filter.frequency.value, OCCLUDED_CUTOFF_HZ / 2);
+  voice.setCutoff!(20000);
+  assert.equal(filter.frequency.value, OCCLUDED_CUTOFF_HZ);
+  voice.stop();
+});
+
 test('an occluded positional sfx one-shot is low-passed, quieter and wetter', () => {
   const engine = occlusionEngine();
   const calls: Array<[THREE.Vector3, THREE.Vector3]> = [];

@@ -99,6 +99,7 @@ test('Giles keeps both rail contacts through squad updates and drops the lean ev
   const poses: string[] = [];
   const step: { pose: (() => void) | null } = { pose: null };
   const body = {
+    speed: 6.8, gaitRate: 1,
     handTargets: { L: null as THREE.Vector3 | null, R: null as THREE.Vector3 | null },
     handTargetWeights: { L: 1, R: 1 },
     aimTarget: null as THREE.Vector3 | null,
@@ -108,6 +109,16 @@ test('Giles keeps both rail contacts through squad updates and drops the lean ev
     events, audio: { hasSound: () => false, play() {} }, isPlaying: () => true, reducedFlashing: () => true,
     lead: { set() {}, move() {}, body: () => body, hold: (pose) => { step.pose = pose; } },
   });
+  events.emit('stairwell:state', { state: 'secured', silent: true });
+  step.pose?.();
+  assert.ok(body.gaitRate > 0 && body.gaitRate < 1);
+  assert.equal(body.speed, 6.8, 'the lead run keeps its ground speed');
+  events.emit('stairwell:giles_lead', { on: false });
+  assert.equal(body.gaitRate, 1);
+  events.emit('stairwell:state', { state: 'chase' });
+  step.pose?.();
+  events.emit('stairwell:state', { state: 'collapsed' });
+  assert.equal(body.gaitRate, 1, 'the walk to the rail uses normal steps');
   events.emit('stairwell:check_drop', { active: true });
   assert.ok(body.handTargets.R);
   body.handTargets.L = body.handTargets.R = null; // SquadMate.clearTaskRig()

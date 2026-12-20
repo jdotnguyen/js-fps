@@ -22,9 +22,14 @@ const NOT_IN_ROLL = new Set([
   'Location underground laboratory',
   // No clip in the mocap core or any character pack is baked from it (ep02-ending-and-credits 6.3, 2026-12-05).
   '100STYLE',
-  // Still registered imported props. The research spine no longer places either cart.
+  // Still registered imported props. The research spine no longer places either cart,
+  // and the Conservatory uses sanctuary_bench in place of the imported park bench.
   'area 9 golf cart',
   'Commercial Cart',
+  'Classic Park Bench (Low Poly)',
+  // The original imports remain in the catalogue. Both Signals desks use procedural equipment.
+  'Office Phone',
+  'Desk Lamp Arm 01, Office Notepads, Stationery Supplies',
 ]);
 
 interface Row {

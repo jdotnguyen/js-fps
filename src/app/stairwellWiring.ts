@@ -64,8 +64,8 @@ export interface StairwellWiringDeps {
   lead?: {
     set(on: boolean): void;
     move(move: StairwellGilesMove): void;
-    body?(): Pick<Humanoid, 'aimTarget' | 'setPose' | 'handTargets' | 'handTargetWeights'> | undefined;
-    /** Reassert the rail contacts after squad AI releases its task rig, before the director animates him. */
+    body?(): Pick<Humanoid, 'aimTarget' | 'setPose' | 'handTargets' | 'handTargetWeights' | 'speed' | 'gaitRate'> | undefined;
+    /** Adjust his stride or rail contacts after squad AI updates, before the director animates him. */
     hold?(pose: (() => void) | null): void;
   };
   /** Open the Deck 9 door (`D_S01_S02`) for Giles to hold. */
@@ -127,6 +127,23 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
   let intensity = 0.5;
   // The cue the chase last asked for: one asked for out of play (a jump's restore) starts with the chase's first tick.
   let wanted: StairwellMusicCue = 'stop';
+  // Giles's 1.6 m jog would play over eight footfalls a second at full sprint.
+  // Cap the clip near five, letting the contacts and footstep sounds follow it
+  // while his motor keeps its lead. Leave slower steps on the turns alone.
+  let sprinting = false;
+  const paceRun = (): void => {
+    const body = lead?.body?.();
+    if (body) body.gaitRate = body.speed > 4 ? 4 / body.speed : 1;
+  };
+  const setSprint = (active: boolean): void => {
+    if (active === sprinting) return;
+    sprinting = active;
+    lead?.hold?.(active ? paceRun : null);
+    if (!active) {
+      const body = lead?.body?.();
+      if (body) body.gaitRate = 1;
+    }
+  };
   // Giles's existing chest light tracks aimTarget. Plant both palms across the intact landing rail.
   const brace = { R: new THREE.Vector3(2.78, 33.068, -3.26), L: new THREE.Vector3(3.26, 33.068, -3.26) };
   const beam = new THREE.Vector3(4.64, 29.76, -1.8);
@@ -288,18 +305,23 @@ export function wireStairwellChase(deps: StairwellWiringDeps): () => void {
     events.on('stairwell:caught', ({ at }) => {
       if (isPlaying()) onCaught?.(at);
     }),
-    events.on('stairwell:giles_lead', ({ on }) => lead?.set(on)),
+    events.on('stairwell:giles_lead', ({ on }) => {
+      if (!on) setSprint(false);
+      lead?.set(on);
+    }),
     events.on('stairwell:check_drop', ({ active }) => checkDrop(active)),
     events.on('stairwell:giles_move', (move) => lead?.move(move)),
     events.on('stairwell:exit_open', () => openExit?.()),
     // The setting may have changed since the level loaded: the chase reads it again as it starts.
     events.on('stairwell:state', ({ state }) => {
+      setSprint(state === 'secured' || state === 'chase');
       if (state === 'assist' || state === 'chase') events.emit('stairwell:reduced_flashing', { enabled: reducedFlashing() });
     }),
   ];
 
   return () => {
     for (const off of unsubs) off();
+    setSprint(false);
     checkDrop(false);
     setAlarm(false);
     setBreaker(null);

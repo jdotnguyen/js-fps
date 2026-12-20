@@ -162,13 +162,15 @@ episode shows, and the third-party assets it uses (see above).
 - **WHEN** Episode 2's roll shows its 3D models
 - **THEN** it lists "Nathan Animated 003 - Walking 3D Man" by Renderpeople, and every other attributed model the episode loads
 
-### Requirement: Episode 3's credits play over pure ambient noise with its own scene
-At the end of Episode 3, no score SHALL carry under the credits and the title menu theme SHALL stay silent until the credits close. Episode 3's `credits.json` SHALL name its own unique `postCredits` scene (`relay_buoy`) registered in the shell, carrying pure deep-sea and Relay Dome ambient audio (no music) under the headline cards, buoy-ascent stillness shot, and roll while crediting exactly the attributed models and animations Episode 3 loads.
+### Requirement: Episode 3's buoy signal continues through the credits
+At the end of Episode 3, no score SHALL carry under the credits and the title menu theme SHALL stay silent until the credits close. Episode 3's `credits.json` SHALL name its own unique `postCredits` scene (`relay_buoy`) registered in the shell, carrying deep water and a repeating buoy ping under the ascent, headline cards and roll while crediting exactly the attributed models and animations Episode 3 loads.
 
 #### Scenario: Episode 3 credits satisfy episode uniqueness and asset attribution rules
 - **WHEN** `creditsEpisodes.test.ts` and `creditsUsage.test.ts` validate all playable episodes including `ep03`
 - **THEN** `ep03` names its own unique `relay_buoy` scene, shares no scene with Episodes 1 or 2, and credits every attributed 3D model and animation dataset it loads with zero missing or unused rows
 
-#### Scenario: Ambient-only audio treatment during Episode 3 credits
+#### Scenario: The radio answers after the names
 - **WHEN** Episode 3 finishes and opens its credits via browser playtest jump `?jump=relay_climax`
-- **THEN** deep-sea hull/dome ambience carries seamlessly underneath the headline cards, buoy-ascent scene, and credit roll with zero music and the title menu theme silent until the credits close (at which point ambience fades out and the menu theme returns cleanly)
+- **THEN** water and a steady ping carry through the roll even during fast-forward
+- **AND** once the last name clears, the water and ping fade, then an unidentified radio voice acknowledges all seven calls over black before the menu theme returns
+- **AND** closing early cancels the reply and its caption

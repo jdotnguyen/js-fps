@@ -189,6 +189,8 @@ export const BREACH_ROAR = 1.4;
 const BREACH_POINT = new THREE.Vector3(-5.2, 0, -1.6);
 const BULKHEAD: P3 = { x: -5.88, y: 1.4, z: -1.6 };
 const DECK_4_Y = 3 * DECK_HEIGHT;
+// The two wheels seat, then the animal takes another run at the door.
+const FIRST_RETURN_HIT = 3.2;
 // Leave room after the first crack to cross to the inspection rail before the door tears away.
 const SECOND_CRACK = 1.82;
 const DOOR_GIVES_WAY = 2.55;
@@ -556,6 +558,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
       const latches = new Set<'left_latched' | 'right_latched'>();
       let approachTime = 0;
       let failureClock = -1;
+      let nextHit = FIRST_RETURN_HIT;
+      let lastHit = -1;
       let climbLine = 0;
       let lastProgress = 0;
       let sprintTime = 0;
@@ -966,6 +970,19 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         pursuitLines.clear();
       };
 
+      // Keep the direct blow and its shaft echo on the same take. As Tomas goes up,
+      // the runs at the door get closer together, with room for an occasional double hit.
+      const hitBulkhead = (height: number): void => {
+        const high = THREE.MathUtils.clamp(height / DECK_4_Y, 0, 1);
+        lastHit = (lastHit + 1 + Math.floor(Math.random() * 2)) % 3;
+        level.events.emit('stairwell:sound', {
+          sound: 'stairwellBulkheadHit', at: BULKHEAD, variant: lastHit,
+          gain: 0.82 + 0.18 * high, rate: 0.86 + Math.random() * 0.16, refDistance: 13, reverb: 0.9,
+        });
+        level.events.emit('stairwell:blow', { resisted: true });
+        nextHit = (lastHit === 1 ? 2.1 : 3.8) + Math.random() * 0.8 - high;
+      };
+
       const failLock = (side: 'right' | 'left'): void => {
         const right = side === 'right';
         level.events.emit('stairwell:lock_failed', { side });
@@ -991,6 +1008,9 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
           failLock('right');
           return;
         }
+        // Losing earshot of Giles ends the exchange, never the pounding below.
+        nextHit -= dt;
+        if (nextHit <= 0) hitBulkhead(feet.y);
         if (climbLine > CLIMB_LINES.length) return;
         const giles = actors?.feet('giles');
         // Ignore a single fast sample at a turn. A sustained sprint or leaving Giles behind cuts the exchange.
@@ -1148,6 +1168,8 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
         fallout = 0;
         approachTime = 0;
         failureClock = -1;
+        nextHit = FIRST_RETURN_HIT;
+        lastHit = -1;
         climbLine = 0;
         lastProgress = 0;
         sprintTime = 0;
@@ -1217,7 +1239,7 @@ export function createStairwellChase(opts: StairwellChaseOptions = {}): SetPiece
 
       unsubs.push(
         level.events.on('stairwell:blow', ({ resisted }) => {
-          if (state !== 'assist') return;
+          if (state !== 'assist' && !(state === 'secured' && resisted)) return;
           shakeDebris(resisted ? 7 : 20);
           if (!resisted) fallout = 0.38;
         }),

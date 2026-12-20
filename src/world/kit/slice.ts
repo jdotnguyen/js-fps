@@ -12,11 +12,15 @@ import { createShaft } from '../../render/fx/shafts.ts';
 import { SUB_RADIUS, SUB_SAIL_TOP, SUB_LENGTH, createSubModel } from '../../render/fx/subModel.ts';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
 import { exteriorize } from '../../render/fx/exteriorLight.ts';
-import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
+import { at, cylinderBetween, pipe, rounded } from './geom.ts';
 import { RADIO } from './stationRadio.ts';
 import { PA_GRILLE_Y, PA_GRILLE_Z } from '../paSpeakers.ts';
 import { lathe, slab } from './shapes.ts';
+import { ventLeaf, ventHinge } from './ventHardware.ts';
 import { inFrame, panelWall, wallFrame } from './detail.ts';
+import { boundRug, fittedCarpet, insetTiles } from './floorFinishes.ts';
+import { timberWall } from './wallFinishes.ts';
+import { patina, wornWax } from './wornFinish.ts';
 import { createPaneCrackMaterial } from '../../render/glassCrack.ts';
 import { paneFractureLayout, VISIBLE_CRACK_STATES, type VisibleCrackState } from './glassCracks.ts';
 import { AoMergeBuilder } from './merge.ts';
@@ -24,7 +28,12 @@ import { TILE_FLOOR_KEYS, paletteFor, resolvePalette } from './palettes.ts';
 import { evaluateMisterCycle } from './misterCycle.ts';
 import { addDockSub } from './dockSub.ts';
 import { amberPendant } from './commonsHall.ts';
-import { breakfastFinish, diningGroup, loungeSeat, mugAt, readingShelf, windowBooth, windowBoothPaper } from './commonsBreakfast.ts';
+import { breakfastFinish, diningGroup, readingShelf, windowBooth, windowBoothPaper } from './commonsBreakfast.ts';
+import { coaster, mugAt } from './tableware.ts';
+import { loungeSeat } from './seating.ts';
+import { coffeeTable } from './coffeeTable.ts';
+import { dispenser } from './waterDispenser.ts';
+import { swivelChair } from './swivelChair.ts';
 import { finishWardCart } from './wardCart.ts';
 import { breakfastPass, galleyCounter } from './commonsGalley.ts';
 import { addArrivalPassage, addPassengerBerth, HALCYON_PLATING } from './halcyon.ts';
@@ -111,7 +120,6 @@ const MAT = {
   leafLight: () => plain('leafLight', 0x5c9a3a, 0.6, 0, { side: THREE.DoubleSide }),
   leafRed: () => plain('leafRed', 0x6a2a32, 0.65, 0, { side: THREE.DoubleSide }),
   soil: () => plain('soil', 0x24180f, 0.98),
-  clay: () => plain('clay', 0x9a5636, 0.85),
   potWhite: () => plain('potWhite', 0xcfcac0, 0.5),
   potDark: () => plain('potDark', 0x22262a, 0.5),
   plastic: () => plain('plastic', 0xd8dcd6, 0.45),
@@ -123,7 +131,6 @@ const MAT = {
   cork: () => plain('cork', 0x9b7448, 0.95),
   paper: () => plain('paper', 0xe6e0cf, 0.9),
   paperBlue: () => plain('paperBlue', 0x9fb8d0, 0.9),
-  paperPink: () => plain('paperPink', 0xd8a0a8, 0.9),
   fabric: () => plain('fabric', 0x3b4650, 0.95),
   fabricWarm: () => plain('fabricWarm', 0x6b4a3a, 0.95),
   blind: () => plain('blind', 0xd7bf96, 0.73, 0.12, { side: THREE.DoubleSide, vertexColors: true }),
@@ -158,7 +165,6 @@ const MAT = {
   cardiganKnit: () => plain('cardiganKnit', 0x5b7a72, 0.97),
   bootYellow: () => plain('bootYellow', 0xc49520, 0.45),
   ductLight: () => plain('ductLight', 0x8e999e, 0.45, 0.5),
-  book: (i: number) => plain(`book${i}`, [0x6b2a22, 0x22405a, 0x2f4a2a, 0x8a7a50, 0x3a2a4a][i % 5]!, 0.8),
 };
 
 /** Deep-water surface for the moon pool; one shared material and clock. */
@@ -448,8 +454,6 @@ function clump(pb: PieceBuilder, rng: Rng, mats: THREE.Material[], x: number, y:
   }
 }
 
-const potMat = (kind: string): THREE.Material => (kind === 'white' ? MAT.potWhite() : kind === 'dark' ? MAT.potDark() : MAT.clay());
-
 /** Canvas plane facing -Z (front of a wall prop). */
 function screenPlane(material: THREE.Material, w: number, h: number, x: number, y: number, z: number): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
@@ -583,7 +587,9 @@ const GEN: Record<string, Gen> = {
 
   mug(p, _rng, _m, pb) {
     const c = strParam(p, 'color', 'white');
-    mugAt(pb, c === 'teal' ? MAT.ceramicTeal() : c === 'red' ? MAT.ceramicRed() : MAT.ceramic(), 0, 0, 0, 0);
+    const glaze = c === 'teal' ? MAT.ceramicTeal() : c === 'red' ? MAT.ceramicRed() : MAT.ceramic();
+    const height = boolParam(p, 'coaster', false) ? coaster(pb) : 0;
+    mugAt(pb, glaze, 0, height, 0, 0, boolParam(p, 'coffee', false));
   },
 
   tray(p, rng, m, pb) {
@@ -1084,36 +1090,17 @@ const GEN: Record<string, Gen> = {
     for (const dz of [-s / 2, s / 2]) pb.add(rounded(s + 0.1, 0.04, 0.05, 0.01), m.steel, at(0, y - 0.01, dz));
     for (const dx of [-s / 2, s / 2]) pb.add(rounded(0.05, 0.04, s, 0.01), m.steel, at(dx, y - 0.01, 0));
     pb.add(slab(s - 0.02, 0.004, s - 0.02), m.black, at(0, ceiling - 0.004, 0));
+    for (const side of [-1, 1]) ventHinge(pb, at(-s / 2, y - 0.026, s * side * 0.3, 0, PI / 2), s * 0.16, m.steelBrushed, m.steelDark);
     // The grate swings about its hinge on the -X edge: the pivot sits there, the panel hangs off it toward +X.
     const pivot = new THREE.Group();
     pivot.name = 'vent-grate';
     pivot.position.set(-s / 2, y, 0);
     pivot.rotation.order = 'YXZ';
-    const panel = new THREE.Group();
-    const part = (g: THREE.BufferGeometry, mat: THREE.Material, mx: THREE.Matrix4): THREE.Mesh => {
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.applyMatrix4(mx);
-      return mesh;
-    };
-    if (boolParam(p, 'louvres', false)) {
-      // Broad tilted fins catch the lab strips when the panel swings down.
-      const frame = new MergeBuilder();
-      for (const x of [0.026, s - 0.026]) frame.add(slab(0.05, 0.028, s), m.steelBrushed, at(x, -0.014, 0));
-      for (const z of [-s / 2 + 0.026, s / 2 - 0.026]) frame.add(slab(s - 0.1, 0.028, 0.05), m.steelBrushed, at(s / 2, -0.014, z));
-      const count = Math.round(s / 0.09);
-      const pitch = (s - 0.1) / count;
-      for (let i = 0; i < count; i++) {
-        frame.add(slab(pitch * 0.68, 0.009, s - 0.1), m.steelBrushed, at(0.05 + (i + 0.5) * pitch, -0.023, 0, 0, 0, -0.52));
-      }
-      panel.add(frame.build('vent-louvres'));
-    } else {
-      const slats = Math.round(s / 0.06);
-      for (let i = 0; i <= slats; i++) {
-        const z = -s / 2 + 0.03 + (i / slats) * (s - 0.06);
-        panel.add(part(slab(s - 0.04, 0.012, 0.018), m.grating, at(s / 2, -0.012, z)));
-      }
-      for (const dz of [-s / 2 + 0.02, s / 2 - 0.02]) panel.add(part(slab(s - 0.02, 0.02, 0.03), m.steel, at(s / 2, -0.01, dz)));
-    }
+    const louvres = boolParam(p, 'louvres', false);
+    const panel = ventLeaf(s - 0.016, s - 0.016, louvres ? m.steelBrushed : m.steel, m.steelDark,
+      louvres ? 'flat' : 'slotted');
+    panel.position.set(s / 2, -0.001, 0);
+    panel.rotation.set(PI / 2, 0, louvres ? PI / 2 : 0);
     pivot.add(panel);
 
     let physics: LatchedPhysicsHandle | null = null;
@@ -1147,8 +1134,7 @@ const GEN: Record<string, Gen> = {
       pivot.position.copy(basePos());
       pivot.rotation.order = 'YXZ';
       pivot.rotation.set(0, baseYaw(), 0);
-      panel.position.set(0, 0, 0);
-      panel.rotation.set(0, 0, 0);
+      // Only the hinge moves. The grille retains its mounting offset and orientation within it.
     };
     const settle = (): void => {
       reset();
@@ -1256,28 +1242,11 @@ const GEN: Record<string, Gen> = {
     pivot.name = 'vent-grate';
     pivot.position.set(0, cy, panelZ);
     pivot.rotation.order = 'YXZ';
-    const part = (g: THREE.BufferGeometry, mat: THREE.Material, mx: THREE.Matrix4): THREE.Mesh => {
-      const mesh = new THREE.Mesh(g, mat);
-      mesh.applyMatrix4(mx);
-      return mesh;
-    };
     const pw = w - 0.04;
     const ph = h - 0.04;
-    // Outer frame rails of the removable panel.
-    for (const sy of [-1, 1]) pivot.add(part(slab(pw, 0.035, 0.024), m.steel, at(0, sy * (ph / 2 - 0.018), 0)));
-    for (const sx of [-1, 1]) pivot.add(part(slab(0.035, ph, 0.024), m.steel, at(sx * (pw / 2 - 0.018), 0, 0)));
-    // Louvered horizontal slats.
-    const slats = Math.max(5, Math.round(ph / 0.075));
-    for (let i = 0; i <= slats; i++) {
-      const ly = -ph / 2 + 0.05 + (i / slats) * (ph - 0.1);
-      pivot.add(part(slab(pw - 0.05, 0.024, 0.018), m.grating, at(0, ly, 0, 0.35, 0, 0)));
-    }
-    // Corner latch bolts.
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        pivot.add(part(new THREE.CylinderGeometry(0.014, 0.014, 0.028, 6), m.steel, at(sx * (pw / 2 - 0.045), sy * (ph / 2 - 0.045), -0.004, PI / 2)));
-      }
-    }
+    const panel = ventLeaf(pw, ph, m.steelBrushed, m.steelDark, 'flat');
+    panel.rotation.y = PI;
+    pivot.add(panel);
 
     let physics: LatchedPhysicsHandle | null = null;
     let physicsOwned = false;
@@ -1898,60 +1867,6 @@ const GEN: Record<string, Gen> = {
     pb.dynamic(photo);
   },
 
-  potted_plant(p, rng, _m, pb) {
-    const kind = strParam(p, 'kind', rng.pick(['fern', 'palm', 'shrub', 'tall', 'succulent']));
-    const s = numParam(p, 'size', 1);
-    const potR = 0.18 * s;
-    const potH = (kind === 'tall' || kind === 'palm' ? 0.42 : 0.3) * s;
-    const pm = potMat(strParam(p, 'pot', rng.pick(['clay', 'white', 'dark'])));
-    pb.add(lathe([[0, 0], [potR * 0.75, 0], [potR, potH], [potR * 1.08, potH], [potR * 1.08, potH + 0.03], [0, potH + 0.03]], 16), pm);
-    pb.add(new THREE.CylinderGeometry(potR * 0.98, potR * 0.98, 0.02, 16), MAT.soil(), at(0, potH + 0.02, 0));
-    const top = potH + 0.03;
-    const greens = [MAT.leaf(), MAT.leafLight(), MAT.leafDark()];
-    if (kind === 'fern') rosette(pb, rng, greens, 0, top, 0, 14, 0.55 * s, 0.12 * s, 1.0);
-    else if (kind === 'palm') {
-      const trunk = 0.9 * s;
-      pb.add(cylinderBetween(V(0, top, 0), V(0.05, top + trunk, 0.02), 0.035 * s, 8), MAT.woodDark());
-      rosette(pb, rng, greens, 0.05, top + trunk, 0.02, 9, 0.7 * s, 0.16 * s, 1.15);
-    } else if (kind === 'tall') {
-      for (let i = 0; i < 3; i++) {
-        const a = rng.range(0, PI * 2);
-        const h = rng.range(0.7, 1.3) * s;
-        const tip = V(Math.cos(a) * 0.12, top + h, Math.sin(a) * 0.12);
-        pb.add(cylinderBetween(V(0, top, 0), tip, 0.015 * s, 6), MAT.woodDark());
-        clump(pb, rng, greens, tip.x, tip.y - 0.1, tip.z, 0.18 * s, 3);
-      }
-    } else if (kind === 'succulent') {
-      rosette(pb, rng, [MAT.leafLight(), MAT.leaf()], 0, top, 0, 10, 0.16 * s, 0.07 * s, 0.5);
-      rosette(pb, rng, [MAT.leafRed()], 0, top, 0, 5, 0.1 * s, 0.05 * s, 0.25);
-    } else clump(pb, rng, greens, 0, top + 0.1 * s, 0, 0.26 * s, 5);
-    pb.solid(-potR, 0, -potR, potR, potH + 0.3 * s, potR, 'metal');
-  },
-
-  hanging_plant(p, rng, m, pb) {
-    const ceil = numParam(p, 'ceiling', 3.2);
-    const drop = numParam(p, 'drop', 0.8);
-    const y = ceil - drop;
-    for (let k = 0; k < 3; k++) {
-      const a = (k * 2 * PI) / 3;
-      pb.add(cylinderBetween(V(0, ceil, 0), V(Math.cos(a) * 0.15, y + 0.2, Math.sin(a) * 0.15), 0.004, 4), m.cable);
-    }
-    pb.add(lathe([[0, 0], [0.1, 0.01], [0.16, 0.12], [0.17, 0.2], [0, 0.2]], 14), potMat(strParam(p, 'pot', 'white')), at(0, y, 0));
-    const greens = [MAT.leaf(), MAT.leafLight()];
-    clump(pb, rng, greens, 0, y + 0.18, 0, 0.16, 3);
-    const vines = 6 + Math.floor(rng.range(0, 4));
-    for (let i = 0; i < vines; i++) {
-      const a = rng.range(0, PI * 2);
-      const len = rng.range(0.4, 1.2);
-      const pts = [V(Math.cos(a) * 0.15, y + 0.18, Math.sin(a) * 0.15), V(Math.cos(a) * 0.24, y - len * 0.4, Math.sin(a) * 0.24), V(Math.cos(a + 0.3) * 0.22, y - len, Math.sin(a + 0.3) * 0.22)];
-      pb.add(pipe(pts, 0.006, 1, 4), MAT.leafDark());
-      for (let j = 1; j < 5; j++) {
-        const q = pts[1]!.clone().lerp(pts[j < 3 ? 0 : 2]!, j < 3 ? 1 - j / 3 : (j - 2) / 3);
-        pb.add(leafBlade(0.07, 0.05, 0.4), rng.pick(greens), at(q.x, q.y, q.z, rng.range(1.5, 2.5), rng.range(0, PI * 2), 0));
-      }
-    }
-  },
-
   mister(p, rng, m, pb) {
     const L = numParam(p, 'length', 3.6);
     const ceil = numParam(p, 'ceiling', 3.2);
@@ -2452,20 +2367,16 @@ const GEN: Record<string, Gen> = {
     pb.solid(-w / 2, 0, -0.4, w / 2, 0.78, 0.4, 'metal');
   },
 
-  sofa(p, _rng, _m, pb) {
+  sofa(p, _rng, m, pb) {
     const w = numParam(p, 'width', 2);
-    if (boolParam(p, 'breakfast', false)) return loungeSeat(pb, _m, w);
-    const mat = strParam(p, 'tone', 'cool') === 'warm' ? MAT.fabricWarm() : MAT.fabric();
-    pb.add(rounded(w, 0.4, 0.85, 0.06), mat, at(0, 0.2, 0));
-    pb.add(rounded(w, 0.5, 0.2, 0.06), mat, at(0, 0.6, 0.33));
-    for (const s of [-1, 1]) pb.add(rounded(0.18, 0.55, 0.85, 0.06), mat, at(s * (w / 2 - 0.09), 0.3, 0));
-    const seats = Math.max(1, Math.round(w / 0.7));
-    for (let i = 0; i < seats; i++) {
-      const x = -w / 2 + 0.2 + ((w - 0.4) / seats) * (i + 0.5);
-      pb.add(rounded((w - 0.4) / seats - 0.02, 0.12, 0.6, 0.05), mat, at(x, 0.45, -0.06));
-      pb.spot('sit_sofa', x, 0, -0.04, 0, 0.51); // ADR-0029: hips back against the backrest, facing out
-    }
-    pb.solid(-w / 2, 0, -0.43, w / 2, 0.85, 0.43, 'rubber');
+    if (boolParam(p, 'breakfast', false)) return loungeSeat(pb, w, breakfastFinish(m));
+    const warm = strParam(p, 'tone', 'cool') === 'warm';
+    const fabric = warm ? MAT.fabricWarm() : MAT.fabric();
+    loungeSeat(pb, w, {
+      leather: boolParam(p, 'patina', false) ? patina(fabric, 'vinyl') : fabric,
+      timber: MAT.woodDark(),
+      seam: warm ? MAT.woodLight() : m.steelDark,
+    }, 0.85);
   },
 
   /** Non-full-height partition wall (waist-high divider with steel cap rail and matching collider). */
@@ -2489,74 +2400,9 @@ const GEN: Record<string, Gen> = {
     addDockSub(m, pb);
   },
 
-  /** Low lounge coffee table with steel frame and tabletop. */
-  coffee_table(p, _rng, m, pb) {
-    const w = numParam(p, 'width', 1.4);
-    const d = numParam(p, 'depth', 0.7);
-    const h = 0.44;
-    const top = boolParam(p, 'breakfast', false) ? breakfastFinish(m).timber : MAT.woodLight();
-    pb.add(rounded(w, 0.05, d, 0.015), top, at(0, h - 0.025, 0));
-    for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        pb.add(cylinderBetween(V(sx * (w / 2 - 0.08), 0, sz * (d / 2 - 0.08)), V(sx * (w / 2 - 0.08), h - 0.05, sz * (d / 2 - 0.08)), 0.022, 8), m.steel);
-      }
-    }
-    pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'metal');
-  },
-
-  /**
-   * Tall shelf of files, back to the wall (open face toward -Z). `seed` fixes the books so one shelf can be placed twice
-   * (standing, then `fallen` behind a flag) and match. `fallen: true` lays it on its back, open shelves up, reaching out
-   * from the wall: about a third of the books stay in it, the rest lie flat and askew on the floor within a metre. Its
-   * one solid is 0.4 m high, a low obstacle to walk round (spec level-kit, openspec ep02-w4-story-archives D2).
-   */
-  bookshelf(p, rng0, _m, pb) {
-    const w = numParam(p, 'width', 1.2);
-    const h = numParam(p, 'height', 2);
-    const d = 0.35;
-    const fallen = boolParam(p, 'fallen', false);
-    const seed = Math.round(numParam(p, 'seed', 1));
-    const rng = p['seed'] !== undefined ? new Rng(seed) : rng0;
-    const spill = new Rng(seed + 7919);
-    // A shelf swapped as a unit skips the static room merge. Keep each state
-    // to one draw per finish, including the books that spill onto the floor.
-    const batch = boolParam(p, 'batch', false) ? new MergeBuilder() : null;
-    const parts = batch ?? pb;
-    // Shelf space -> piece space. Standing: as is. Fallen: x flips, up becomes -Z, the back panel lies on the floor.
-    const base = fallen ? new THREE.Matrix4().makeBasis(V(-1, 0, 0), V(0, 0, -1), V(0, -1, 0)).setPosition(0, d / 2, d / 2) : new THREE.Matrix4();
-    const put = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rz = 0): void => {
-      parts.add(g, mat, base.clone().multiply(at(x, y, z, 0, 0, rz)));
-    };
-    for (const x of [-w / 2 + 0.02, w / 2 - 0.02]) put(slab(0.04, h, d), MAT.woodDark(), x, h / 2, 0);
-    put(slab(w, h, 0.02), MAT.woodDark(), 0, h / 2, d / 2 - 0.01);
-    const shelves = Math.max(2, Math.round(h / 0.4));
-    for (let s = 0; s <= shelves; s++) {
-      const y = 0.04 + (s * (h - 0.08)) / shelves;
-      put(slab(w - 0.04, 0.03, d - 0.02), MAT.woodDark(), 0, y, 0);
-      if (s === shelves) break;
-      let x = -w / 2 + 0.06;
-      while (x < w / 2 - 0.1) {
-        const bw = rng.range(0.025, 0.06);
-        const bh = rng.range(0.22, 0.32);
-        if (rng.chance(0.85)) {
-          const bd = rng.range(0.18, 0.26);
-          const color = Math.floor(rng.range(0, 5));
-          const lean = rng.chance(0.1) ? 0.2 : 0;
-          if (!fallen || spill.chance(0.34)) put(slab(bw, bh, bd), MAT.book(color), x + bw / 2, y + 0.015 + bh / 2, 0, lean);
-          else {
-            // Spilled: flat on the floor, turned any way, within a metre of the lying shelf (never inside it).
-            const sx = spill.range(-w / 2 - 0.9, w / 2 + 0.9);
-            const sz = spill.range(d / 2 - h - 0.95, d / 2 - h * 0.3);
-            const inside = sz > d / 2 - h - 0.1 && Math.abs(sx) < w / 2 + 0.1;
-            if (!inside) parts.add(slab(bh, bw, bd), MAT.book(color), at(sx, bw / 2 + 0.002, sz, 0, spill.range(0, PI), 0));
-          }
-        }
-        x += bw + 0.004;
-      }
-    }
-    if (batch) pb.object.add(batch.build('bookshelf'));
-    if (fallen) pb.solid(-w / 2, 0, d / 2 - h, w / 2, 0.4, d / 2, 'metal');
-    else pb.solid(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'metal');
+  coffee_table(p, _rng, _m, pb) {
+    const finish = boolParam(p, 'patina', false) ? 'worn' : boolParam(p, 'breakfast', false) ? 'honey' : 'walnut';
+    coffeeTable(pb, numParam(p, 'width', 1.4), numParam(p, 'depth', 0.7), finish);
   },
 
   security_monitor(p, rng, m, pb) {
@@ -2786,35 +2632,6 @@ const GEN: Record<string, Gen> = {
   },
 
   // ---------------------------------------------------------------- walls: boards, posters, maps
-
-  notice_board(p, rng, m, pb) {
-    const w = numParam(p, 'width', 1.4);
-    const h = 0.9;
-    const y = 1.55;
-    pb.add(rounded(w + 0.08, h + 0.08, 0.04, 0.01), MAT.woodDark(), at(0, y, -0.02));
-    pb.add(slab(w, h, 0.02), MAT.cork(), at(0, y, -0.045));
-    const pm = [MAT.paper(), MAT.paperBlue(), MAT.paperPink(), MAT.paper()];
-    for (let i = 0; i < 7; i++) {
-      const pw = rng.range(0.14, 0.24);
-      pb.add(slab(pw, pw * 1.3, 0.003), rng.pick(pm), at(rng.range(-w / 2 + 0.15, w / 2 - 0.15), y + rng.range(-0.28, 0.28), -0.058, 0, 0, rng.range(-0.15, 0.15)));
-    }
-    const text = strParam(p, 'text', 'QUARANTINE NOTICE');
-    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.56), noticeMat(text, strParam(p, 'detail', 'LAB B - ROUTINE')));
-    notice.position.set(-w / 2 + 0.32, y + 0.05, -0.062);
-    notice.rotation.set(0, PI, 0.03);
-    pb.dynamic(notice);
-    pb.add(new THREE.SphereGeometry(0.012, 6, 4), m.steelBrushed, at(-w / 2 + 0.32, y + 0.31, -0.065));
-    pb.solid(-w / 2 - 0.04, y - h / 2, -0.07, w / 2 + 0.04, y + h / 2, 0);
-  },
-
-  tag_poster(p, _rng, m, pb) {
-    const w = numParam(p, 'width', 0.9);
-    const h = w * 1.4;
-    const y = numParam(p, 'y', 1.6);
-    pb.add(rounded(w + 0.06, h + 0.06, 0.03, 0.008), m.steel, at(0, y, -0.015));
-    const poster = screenPlane(posterMat(strParam(p, 'slogan', 'DEEPER. FURTHER. TOGETHER.')), w, h, 0, y, -0.032);
-    pb.dynamic(poster);
-  },
 
   map_station(p, _rng, m, pb) {
     const area = strParam(p, 'area', 'STATION');
@@ -3150,11 +2967,8 @@ const GEN: Record<string, Gen> = {
     }
     pb.add(slab(0.56, 0.04, 0.01), glow('dispenser', 0xcfefff, 1.6), at(dx, h + 0.66, -0.145));
     pb.add(slab(0.52, 0.012, 0.2), m.grating, at(dx, h + 0.006, -0.12));
-    // Water cooler: base and an upturned jug.
     const wx = w / 2 - 0.26;
-    pb.add(rounded(0.3, 0.32, 0.3, 0.03), MAT.plastic(), at(wx, h + 0.16, 0.06));
-    pb.add(lathe([[0, 0], [0.13, 0.02], [0.14, 0.28], [0.06, 0.36], [0.03, 0.4], [0, 0.4]], 16), MAT.waterJug(), at(wx, h + 0.72, 0.06, PI, 0, 0));
-    pb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 8), m.paintTeal, at(wx - 0.05, h + 0.2, -0.1, PI / 2, 0, 0));
+    dispenser(pb, at(wx, h, 0.06), true);
     // Cup stacks, trays, cutlery caddy, napkins.
     for (let i = 0; i < 3; i++) {
       const n = 4 + Math.floor(rng.range(0, 4));
@@ -3183,14 +2997,12 @@ const GEN: Record<string, Gen> = {
     pb.solid(-W / 2, 0, -0.28, W / 2, 1.0, 0.28, 'metal');
   },
 
-  /** Floor rug: border band, woven field, two stripes. Sits on the floor (no collider); soft footsteps. */
-  rug(p, _rng, _m, pb) {
+  /** Floor rug with bound edges and a woven field. Sits on the floor (no collider); soft footsteps. */
+  rug(p, _rng, m, pb) {
     const w = numParam(p, 'width', 3);
     const d = numParam(p, 'depth', 2);
     const field = strParam(p, 'tone', 'teal') === 'warm' ? MAT.rugWarm() : MAT.rugTeal();
-    pb.add(slab(w, 0.008, d), MAT.carpetBorder(), at(0, 0.004, 0));
-    pb.add(slab(w - 0.24, 0.011, d - 0.24), field, at(0, 0.0055, 0));
-    for (const s of [-1, 1]) pb.add(slab(w - 0.5, 0.014, 0.06), MAT.rugStripe(), at(0, 0.007, s * (d / 2 - 0.3)));
+    boundRug(pb, w, d, m.carpet, field, MAT.carpetBorder(), MAT.rugStripe());
     pb.surfaces.push({ box: { min: [-w / 2, -0.05, -d / 2], max: [w / 2, 0.014, d / 2] }, material: 'rubber' });
   },
 
@@ -3218,15 +3030,7 @@ const GEN: Record<string, Gen> = {
     const endEast = boolParam(p, 'endEast', true);
     const placeChair = (x: number, z: number, yaw: number): void => {
       const f = at(x, 0, z, 0, yaw, 0);
-      // Local -Z faces the table; backrest sits on +Z behind the seated torso so it never clips.
-      pb.add(rounded(0.48, 0.07, 0.46, 0.03), MAT.deskDark(), inFrame(f, 0, 0.455, 0));
-      pb.add(rounded(0.46, 0.52, 0.06, 0.025), MAT.deskDark(), inFrame(f, 0, 0.78, 0.22, -0.1, 0, 0));
-      for (const sx of [-0.25, 0.25]) pb.add(rounded(0.04, 0.03, 0.34, 0.01), m.steelBrushed, inFrame(f, sx, 0.63, 0.03));
-      pb.add(cylinderBetween(V(x, 0.07, z), V(x, 0.43, z), 0.028, 8), m.steelBrushed);
-      for (let k = 0; k < 5; k++) {
-        const a = (k * 2 * PI) / 5 + yaw;
-        pb.add(cylinderBetween(V(x, 0.07, z), V(x + Math.cos(a) * 0.26, 0.03, z + Math.sin(a) * 0.26), 0.016, 6), m.steelBrushed);
-      }
+      swivelChair(pb, m.steelBrushed, f, MAT.deskDark());
       pb.solid(x - 0.26, 0, z - 0.26, x + 0.26, 1.04, z + 0.26, 'rubber');
       pb.spot('sit_chair', x, 0, z, yaw, 0.49);
     };
@@ -3900,76 +3704,6 @@ function menuMat(title: string, aspect: number): THREE.MeshStandardMaterial {
   return mat;
 }
 
-const noticeCache = new Map<string, THREE.MeshStandardMaterial>();
-function noticeMat(title: string, detail: string): THREE.MeshStandardMaterial {
-  const key = `${title}|${detail}`;
-  let mat = noticeCache.get(key);
-  if (!mat) {
-    mat = paintedDecal(
-      (ctx, w, h) => {
-        ctx.fillStyle = '#ece6d4';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#b8231c';
-        ctx.fillRect(0, 0, w, h * 0.16);
-        ctx.fillStyle = '#f4efe2';
-        ctx.font = `700 ${Math.round(h * 0.07)}px "Arial Narrow", Arial, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText(title, w / 2, h * 0.11);
-        ctx.fillStyle = '#2a2a26';
-        ctx.font = `700 ${Math.round(h * 0.055)}px Arial, sans-serif`;
-        ctx.fillText(detail, w / 2, h * 0.26);
-        ctx.font = `${Math.round(h * 0.03)}px Arial, sans-serif`;
-        ctx.textAlign = 'left';
-        const lines = ['Access to Lab B is restricted', 'until further notice. This is a', 'routine precaution. Report any', 'unusual symptoms to Medical.', '', 'Thank you for your cooperation.', '- Office of the Director'];
-        lines.forEach((l, i) => ctx.fillText(l, w * 0.1, h * 0.36 + i * h * 0.05));
-        drawTagMark(ctx, w * 0.82, h * 0.88, h * 0.06, { ink: '#2a2a26', accent: '#3f8f82' });
-      },
-      256,
-      340,
-      `notice-${key}`,
-      false,
-    );
-    mat.transparent = false;
-    noticeCache.set(key, mat);
-  }
-  return mat;
-}
-
-const posterCache = new Map<string, THREE.MeshStandardMaterial>();
-function posterMat(slogan: string): THREE.MeshStandardMaterial {
-  let mat = posterCache.get(slogan);
-  if (!mat) {
-    mat = paintedDecal(
-      (ctx, w, h) => {
-        const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, '#0d2a33');
-        g.addColorStop(1, '#03090c');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-        // A stylised station silhouette rising from the deep.
-        ctx.fillStyle = '#123c46';
-        for (let i = 0; i < 9; i++) ctx.fillRect(w * 0.1 + i * w * 0.09, h * (0.62 - (i % 3) * 0.06), w * 0.06, h * 0.4);
-        ctx.fillStyle = '#4fd6d0';
-        for (let i = 0; i < 30; i++) ctx.fillRect(w * 0.12 + ((i * 37) % 80) * w * 0.0095, h * 0.66 + ((i * 53) % 25) * h * 0.01, 2, 2);
-        drawTagLockup(ctx, w * 0.1, h * 0.08, w * 0.8);
-        ctx.fillStyle = '#cfe8f0';
-        ctx.font = `700 ${Math.round(w * 0.075)}px "Arial Narrow", Arial, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText(slogan, w / 2, h * 0.5);
-        ctx.font = `${Math.round(w * 0.04)}px Arial, sans-serif`;
-        ctx.fillText('THALASSA DEEP RESEARCH STATION', w / 2, h * 0.56);
-      },
-      360,
-      504,
-      `poster-${slogan}`,
-      false,
-    );
-    mat.transparent = false;
-    posterCache.set(slogan, mat);
-  }
-  return mat;
-}
-
 function drawBoardroomDeck(ctx: CanvasRenderingContext2D, t: number, w: number, h: number): void {
   const slide = Math.floor(t / 12) % 3;
   const g = ctx.createLinearGradient(0, 0, 0, h);
@@ -4380,12 +4114,7 @@ const STRUCT: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceB
     const d = z1 - z0;
     const mx = (x0 + x1) / 2;
     const mz = (z0 + z1) / 2;
-    pb.add(slab(w, 0.08, d), m.carpet, at(mx, -0.04, mz));
-    // Border all round the carpet: along the walls as before, and along the seam with the bare band.
-    pb.add(slab(w, 0.081, 0.12), MAT.carpetBorder(), at(mx, -0.04, z0 + 0.06));
-    pb.add(slab(w, 0.081, 0.12), MAT.carpetBorder(), at(mx, -0.04, z1 - 0.06));
-    pb.add(slab(0.12, 0.081, d), MAT.carpetBorder(), at(x0 + 0.06, -0.04, mz));
-    pb.add(slab(0.12, 0.081, d), MAT.carpetBorder(), at(x1 - 0.06, -0.04, mz));
+    fittedCarpet(pb, mx, mz, w, d, m.carpet, MAT.carpetBorder());
     pb.solid(x0, -0.2, z0, x1, 0, z1, 'rubber');
     pb.nav(0, 0, 0);
   },
@@ -4435,10 +4164,14 @@ const STRUCT: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceB
   floor_tiles(p, rng, m, pb) {
     const wet = boolParam(p, 'wet', false);
     pb.add(slab(4, 0.1, 4), m.paintDark, at(0, -0.17, 0));
-    // One metre-UV slab: the photo tile texture carries its own grout lines (manifest metersPerTile).
+    // Photo tiles carry their own grout. Waxed concrete has a separate joint profile.
     const pal = resolvePalette(p, m);
     const tileMat = pal.overridden || TILE_FLOOR_KEYS.some((k) => m[k] === pal.floor) ? pal.floor : m.labTile;
-    pb.add(slab(4, 0.08, 4), tileMat, at(0, -0.04, 0));
+    const waxed = boolParam(p, 'waxed', false);
+    const finish = waxed ? wornWax(tileMat) : tileMat;
+    const surface = boolParam(p, 'patina', false) ? patina(finish, 'floor') : finish;
+    if (waxed && tileMat === m.concretePainted) insetTiles(pb, surface);
+    else pb.add(slab(4, 0.08, 4), surface, at(0, -0.04, 0));
     if (wet) {
       const puddle = cached('puddle', () => new THREE.MeshStandardMaterial({ color: 0x0a1416, roughness: 0.02, metalness: 0.2, transparent: true, opacity: 0.55, depthWrite: false }));
       for (let i = 0; i < 2; i++) {
@@ -4455,12 +4188,7 @@ const STRUCT: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceB
   wall_wood(p, _rng, m, pb) {
     const h = numParam(p, 'height', 3.2);
     const f = wallBack(pb, m, h, MAT.woodDark());
-    pb.add(slab(4, 0.14, 0.04), MAT.woodDark(), inFrame(f, 0, 0.07, 0.02));
-    pb.add(slab(4, 0.06, 0.05), MAT.woodDark(), inFrame(f, 0, Math.min(2.6, h - 0.3), 0.025));
-    for (let i = 0; i < 4; i++) {
-      const x = -1.5 + i;
-      pb.add(rounded(0.96, Math.min(2.6, h - 0.3) - 0.24, 0.03, 0.006), m.woodPanel, inFrame(f, x, (Math.min(2.6, h - 0.3) + 0.14) / 2, 0.015));
-    }
+    timberWall(pb, f, Math.min(2.6, h - 0.3), patina(m.woodPanel, 'wood'), MAT.woodDark());
     if (h > 2.95) pb.add(slab(4, h - 2.66, 0.02), MAT.wallPlaster(), inFrame(f, 0, (h + 2.66) / 2, 0.01));
   },
 

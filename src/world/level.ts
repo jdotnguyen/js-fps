@@ -40,7 +40,7 @@ import { LightPool, type PooledSlot } from './lightPool.ts';
 import { ShadowPool, type ShadowAtlasBudget } from './shadowPool.ts';
 import { FogVolumeState, type FogLightInput, type VolumetricFogQuality } from '../render/volumetricFog.ts';
 import { SmokeLayers } from '../render/smokeLayers.ts';
-import { roomExposure } from '../render/eyeAdaptation.ts';
+import { roomExposure, roomWarmth } from '../render/eyeAdaptation.ts';
 import { CharredMaterials, charPiece } from './kit/charred.ts';
 import { doorCaster, RigidCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import type { LightBudget } from './world.ts';
@@ -164,6 +164,7 @@ export interface AmbientLook {
   keyColor: number;
   keyIntensity: number;
   exposure?: number;
+  warmth?: number;
   ownCircuit?: boolean;
 }
 
@@ -178,6 +179,8 @@ export const AMBIENT: Record<AmbientPreset, AmbientLook> = {
   dock: { sky: 0x9ec0d2, ground: 0x182128, intensity: 0.34, keyColor: 0x9ec2d4, keyIntensity: 0.32 },
   commons: { sky: 0xffe8cc, ground: 0x2a2018, intensity: 0.44, keyColor: 0xffdfba, keyIntensity: 0.34 },
   admin: { sky: 0xffebd6, ground: 0x241d17, intensity: 0.42, keyColor: 0xffe4c4, keyIntensity: 0.34 },
+  // The waiting room's lamps run on backup. The transfer switches their bounce and grade to dark together.
+  waiting: { sky: 0xfbd8b6, ground: 0xb7896d, intensity: 0.2, keyColor: 0xffd4a1, keyIntensity: 0.12, warmth: 1, ownCircuit: true },
   hydro: { sky: 0xe6f2ea, ground: 0x1c2520, intensity: 0.42, keyColor: 0xf2faf4, keyIntensity: 0.34 },
   // Observation gallery: dim and neutral, so its lamps and two ceiling pools carry the room and the lab beyond its glass glows through.
   gallery: { sky: 0x9ea6ab, ground: 0x0d0f11, intensity: 0.12, keyColor: 0xa4adb3, keyIntensity: 0.16 },
@@ -186,7 +189,7 @@ export const AMBIENT: Record<AmbientPreset, AmbientLook> = {
   // The dome's grow lights and climate plant run on their own circuit, so the station's backup power (Episode 3 starts
   // on it) leaves this ambient as it is; its own exposure keeps eye adaptation from pulling the sanctuary back down
   // to the station's neutral grey (playtest bug 5).
-  conservatory: { sky: 0xffefd0, ground: 0x8a8752, intensity: 1.7, keyColor: 0xffe4b8, keyIntensity: 0, exposure: 3.9, ownCircuit: true },
+  conservatory: { sky: 0xd4e8fc, ground: 0xca9b62, intensity: 1.75, keyColor: 0xffda91, keyIntensity: 0.63, exposure: 3.1, ownCircuit: true },
   // The same dome with its grow lights cut (ep03-conservatory-blackout D2): cool and dim, only enough to leave the trees
   // standing against the sea. Its low exposure keeps eye adaptation from lifting the dark back up to grey.
   conservatory_dark: { sky: 0x6a93ad, ground: 0x0a1517, intensity: 1.2, keyColor: 0x7aa0ba, keyIntensity: 1.6, exposure: 0.95, ownCircuit: true },
@@ -199,6 +202,7 @@ function applyAmbient(to: RoomRuntime['ambient'], preset: AmbientLook): void {
   to.keyColor.setHex(preset.keyColor);
   to.keyIntensity = preset.keyIntensity;
   to.exposure = ambientExposure(preset);
+  to.warmth = preset.warmth ?? 0;
   to.ownCircuit = preset.ownCircuit === true;
 }
 /** Ambient under backup power (station-power spec): darker than `emergency`, with no red. */
@@ -248,7 +252,7 @@ interface RoomRuntime {
   ticks: Array<(t: number, dt: number, eye?: THREE.Vector3) => void>;
   staticMeshes: THREE.Mesh[];
   merger: AoMergeBuilder;
-  ambient: { sky: THREE.Color; ground: THREE.Color; intensity: number; keyColor: THREE.Color; keyIntensity: number; exposure: number; ownCircuit: boolean };
+  ambient: { sky: THREE.Color; ground: THREE.Color; intensity: number; keyColor: THREE.Color; keyIntensity: number; exposure: number; warmth: number; ownCircuit: boolean };
   fog: THREE.Color;
   fogDensity: number;
   visible: boolean;
@@ -393,7 +397,7 @@ export interface LevelNpc {
   /** Composite dark-crimson blood splatters onto the body's materials. */
   blood?: boolean;
   /** An [E] prompt on the body that emits `event` (the room's `talk`). */
-  talk?: { prompt: string; event: string };
+  talk?: { prompt: string; event: string; requires?: string | undefined };
   /** Its spot and pose are a post it returns to (the room's `post`). */
   post?: boolean;
   room: string;
@@ -674,6 +678,7 @@ export class Level implements World, CaptureHost {
     keyColor: new THREE.Color(BACKUP_AMBIENT.keyColor),
     keyIntensity: BACKUP_AMBIENT.keyIntensity,
     exposure: 1,
+    warmth: 0,
     ownCircuit: false,
   };
   /** Eye adaptation key scale, eased toward the current room's (`AmbientLook.exposure`) with the rest of its ambient. */
@@ -904,7 +909,7 @@ export class Level implements World, CaptureHost {
           ...(n.visualKey ? { visualKey: n.visualKey } : {}),
           ...(n.dead ? { dead: true } : {}),
           ...(n.blood ? { blood: true } : {}),
-          ...(n.talk ? { talk: { prompt: n.talk.prompt, event: n.talk.event } } : {}),
+          ...(n.talk ? { talk: n.talk } : {}),
           ...(n.post ? { post: true } : {}),
           room: r.id,
         });
@@ -1173,6 +1178,7 @@ export class Level implements World, CaptureHost {
         keyColor: new THREE.Color(preset.keyColor),
         keyIntensity: preset.keyIntensity,
         exposure: ambientExposure(preset),
+        warmth: preset.warmth ?? 0,
         ownCircuit: preset.ownCircuit === true,
       },
       fog: new THREE.Color(r.atmosphere?.fog ?? DEFAULT_FOG),
@@ -2373,10 +2379,13 @@ export class Level implements World, CaptureHost {
    * Arm a one-shot trigger again, so it fires the next time the player enters it (openspec ep02-wing-pacing D1: a held
    * scene whose flag was set while the player was elsewhere). Returns false for an unknown trigger.
    */
-  rearmTrigger(id: string): boolean {
+  rearmTrigger(id: string, options?: { afterRelocation?: boolean }): boolean {
     const t = this.triggers.find((x) => x.data.id === id);
     if (!t) return false;
     t.fired = false;
+    // A checkpoint can put the player back inside the very box they loaded from.
+    // Ordinary script retries still require a real exit and re-entry.
+    if (options?.afterRelocation) t.inside = false;
     return true;
   }
 
@@ -3730,6 +3739,7 @@ export class Level implements World, CaptureHost {
       this.keyFill.intensity += (amb.keyIntensity - this.keyFill.intensity) * k;
       this.exposure += (amb.exposure - this.exposure) * k;
       roomExposure.value = this.exposure;
+      roomWarmth.value += (amb.warmth - roomWarmth.value) * k;
     }
 
     // Light pool: slots of visible rooms, current room first; shadow lights to what is in view.
@@ -3918,6 +3928,7 @@ export class Level implements World, CaptureHost {
     // The exterior whiteout is shared with every exterior shader (a cutscene's sea too): clear it with the level.
     exteriorUniforms.uMistDensity.value = 0;
     roomExposure.value = 1; // shared with the post chain, like the whiteout
+    roomWarmth.value = 0;
     for (const src of this.highlightSources.values()) for (const part of src.parts) part.geometry.dispose();
     this.highlightSources.clear();
     for (const piece of this.setPieces) piece.dispose();

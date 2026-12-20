@@ -5,6 +5,20 @@ import { sealedCommonsDoor, sharedPendant } from './upperCommons.ts';
 import { accessHatch } from './upperOpening.ts';
 import { COMMONS_WINDOW } from './commonsWindow.ts';
 import { PROP_PIECES } from './props.ts';
+import { waitingChair } from './seating.ts';
+import { waterDispenser } from './waterDispenser.ts';
+import { houseplants } from './houseplants.ts';
+import { officeSupplies } from './officeSupplies.ts';
+import { receptionDesk } from './serviceDesk.ts';
+import { deskEquipment } from './deskEquipment.ts';
+import { bookshelf } from './bookshelf.ts';
+import { noticeBoard } from './noticeBoard.ts';
+import { venetianBlindProp } from './venetianBlind.ts';
+import { privacyWindowProp } from './privacyWindow.ts';
+import { lampPieces } from './lamps.ts';
+import { liftEntranceProp } from './liftEntrance.ts';
+import { stationDirectory, tagPoster } from './stationSigns.ts';
+import { filingCabinet } from './filingCabinet.ts';
 import { STRUCTURE_PIECES } from './structure.ts';
 import { TUNNEL_PIECES } from './tunnel.ts';
 import { DOCUMENT_PIECES } from './documents.ts';
@@ -19,7 +33,9 @@ import type { PieceDef } from './types.ts';
 
 /** Pieces available in every episode and in the shared test levels. */
 export const SHARED_PIECES: readonly PieceDef[] = [
-  ...STATION_PROPS, accessHatch, sharedPendant, sealedCommonsDoor,
+  ...STATION_PROPS, accessHatch, sharedPendant, sealedCommonsDoor, waitingChair, waterDispenser, ...houseplants,
+  receptionDesk, ...deskEquipment, ...lampPieces, ...officeSupplies, bookshelf, filingCabinet,
+  noticeBoard, tagPoster, stationDirectory, venetianBlindProp, privacyWindowProp, liftEntranceProp,
   tile('floor_cafe', (_p, _rng, m) => commonsFloor(m, true)),
   ...STRUCTURE_PIECES, ...TUNNEL_PIECES, ...PROP_PIECES, ...SLICE_STRUCTURE, ...SLICE_PROPS, COMMONS_WINDOW,
   ...DIVE_BAY_PROPS, ...LAB_WING_PROPS, ...DOCUMENT_PIECES, ...FIRE_PIECES,

@@ -5,6 +5,7 @@ import { PieceBuilder, numParam, strParam, type PieceDef } from './types.ts';
 import { drapeJacket } from './sanctuaryJacket.ts';
 import { IMPORTED_PROPS, standInSize } from './importedProps.ts';
 import type { Rng } from '../../core/rng.ts';
+import type { Materials } from '../../render/materials.ts';
 
 /**
  * Pieces that dress Episode 3's Conservatory beside the dome itself (openspec ep03-conservatory-overhaul D15): the PA
@@ -59,19 +60,65 @@ function benchWood(rng: Rng): THREE.MeshStandardMaterial {
   return mat;
 }
 
-/** The clearing's two foreground seats. +Z faces the path. Same stand-in envelope as park_bench,
+const ARM = 0.787;
+const FEET = [-0.243, 0.253] as const;
+const SHADE_WIDTH = 2.8;
+const SHADE_DEPTH = 1.6;
+
+/** The sun casts the slats and rails. Add the soft occlusion under the seat and
+ * the much tighter contact at each foot, also visible on Low without shadow maps.
+ * One transparent batch for the clearing, with the same local +Z as the seat. */
+function benchShade(): THREE.MeshBasicMaterial {
+  const w = 224, h = 128;
+  const data = new Uint8Array(w * h * 2);
+  for (let j = 0; j < h; j++) {
+    const z = (0.5 - (j + 0.5) / h) * SHADE_DEPTH;
+    for (let i = 0; i < w; i++) {
+      const x = Math.abs(((i + 0.5) / w - 0.5) * SHADE_WIDTH);
+      const dx = Math.max(x - 0.71, 0);
+      const dz = Math.max(Math.abs(z - 0.045) - 0.16, 0);
+      const seat = 0.73 * Math.exp(-((dx / 0.29) ** 2 + (dz / 0.27) ** 2));
+      const u = Math.max(Math.abs(x - ARM) - 0.046, 0);
+      const v = Math.max(Math.min(Math.abs(z - FEET[0]), Math.abs(z - FEET[1])) - 0.0765, 0);
+      const r2 = u * u + v * v;
+      const foot = 0.58 * Math.exp(-r2 / 0.0016) + 0.27 * Math.exp(-r2 / 0.026);
+      data[2 * (j * w + i) + 1] = Math.round(255 * (seat + (1 - seat) * foot));
+    }
+  }
+  const map = new THREE.DataTexture(data, w, h, THREE.RGFormat);
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return new THREE.MeshBasicMaterial({
+    name: 'bench_contact', color: 0x000000, alphaMap: map, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  });
+}
+
+const finishes = new WeakMap<Materials, { wood: THREE.MeshStandardMaterial; shade: THREE.MeshBasicMaterial }>();
+
+/** Seat slats in bench space, from the leading edge towards the backrest. */
+export const seatSlats = Array.from({ length: 6 }, (_, i) => {
+  const edge = (i - 2.5) / 2.5;
+  return { y: 0.419 + 0.015 * edge * edge, z: 0.067 + 0.084 * (2.5 - i), tilt: -Math.PI / 2 + edge * 0.104 };
+});
+
+/** The clearing's seats. +Z faces into the clearing. Same stand-in envelope as park_bench,
  * including under the jacket, so changing the finish does not change walk-past clearance. */
 export const sanctuaryBenchPiece: PieceDef = {
   id: 'sanctuary_bench',
   family: 'prop',
   footprint: [0, 0],
-  generate(params, rng) {
+  generate(params, rng, materials) {
     const b = new PieceBuilder();
     const iron = new THREE.MeshStandardMaterial({ color: 0x293637, metalness: 0.56, roughness: 0.38 });
     const brass = new THREE.MeshStandardMaterial({ color: 0xc08850, metalness: 0.68, roughness: 0.36 });
     iron.userData.flat = brass.userData.flat = true;
-    const wood = benchWood(rng);
-    const arm = 0.787;
+    let finish = finishes.get(materials);
+    if (!finish) finishes.set(materials, finish = { wood: benchWood(rng), shade: benchShade() });
+    const { wood, shade } = finish;
+    const arm = ARM;
     const [width, height, depth] = standInSize(IMPORTED_PROPS['park_bench']!.size);
     const FACE = Math.PI / 2;
     const board = (width: number, row: number, y: number, z: number, tilt: number) => {
@@ -90,10 +137,7 @@ export const sanctuaryBenchPiece: PieceDef = {
         b.add(screw, brass, mounting.clone().multiply(at(x, 0, 0.018)));
       }
     };
-    for (let i = 0; i < 6; i++) {
-      const edge = (i - 2.5) / 2.5;
-      board(0.072, i, 0.419 + 0.015 * edge * edge, 0.067 + 0.084 * (2.5 - i), -FACE + edge * 0.104);
-    }
+    seatSlats.forEach(({ y, z, tilt }, i) => board(0.072, i, y, z, tilt));
     for (let i = 0; i < 4; i++) board(0.076, 6 + i, 0.534 + 0.092 * i, -0.173 - 0.026 * i, -0.27);
 
     // Curved castings with bolted foot pads and a rounded return below the hand rest.
@@ -110,7 +154,7 @@ export const sanctuaryBenchPiece: PieceDef = {
       rail(0.024, [0.788, -0.29], [0.702, -0.189], [0.695, 0.11], [0.671, 0.226],
         [0.602, 0.268], [0.508, 0.216], [0.44, 0.242], [0.38, 0.277]);
       b.add(rounded(0.077, 0.026, 0.337, 0.012, 1), iron, at(x, 0.707, -0.012, 0.022));
-      for (const z of [-0.243, 0.253]) {
+      for (const z of FEET) {
         b.add(rounded(0.092, 0.035, 0.153, 0.01, 1), iron, at(x, 0.0175, z));
         for (const dz of [-0.053, 0.053]) b.add(new THREE.CylinderGeometry(0.01, 0.011, 0.01, 6), brass, at(x, 0.038, z + dz));
       }
@@ -121,7 +165,14 @@ export const sanctuaryBenchPiece: PieceDef = {
     }
     b.add(new THREE.CylinderGeometry(0.025, 0.025, arm * 2, 10), iron, at(0, 0.289, -0.151, 0, 0, FACE));
     if (params['jacket'] === true) drapeJacket(b, arm);
-    b.solid(-width / 2, 0, -depth / 2, width / 2, height, depth / 2, 'metal');
+    b.add(new THREE.PlaneGeometry(SHADE_WIDTH, SHADE_DEPTH), shade, at(0, 0.001, 0, -FACE));
+    // The level encloses each rotated box in a world AABB. Short sections
+    // keep that box out of the legroom in front of a diagonal seat.
+    const sections = 5;
+    for (let i = 0; i < sections; i++) {
+      const x = (i / sections - 0.5) * width;
+      b.solid(x, 0, -depth / 2, x + width / sections, height, depth / 2, 'metal');
+    }
     return b.build();
   },
 };

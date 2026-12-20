@@ -390,7 +390,7 @@ test('a save at the removed mid-climb checkpoint restarts at the foot of the sta
 // ep03-rootworks-to-relay D6: a manual save holds the live position, which the rebuilt route may have turned into a wall.
 test('loading a manual save from a remapped beat puts the player at its checkpoint and saves nothing', () => {
   const h = setup();
-  for (const cp of ['cp_conservatory_entry', 'cp_conservatory_stealth', 'cp_conservatory_dark', 'cp_rootworks', 'cp_rootworks_filter', 'cp_conservatory_tank', 'cp_conservatory_clear', 'cp_signals_entry', 'cp_signals_breakers', 'cp_signals_powered', 'cp_relay_post_flood']) {
+  for (const cp of ['cp_conservatory_entry', 'cp_conservatory_stealth', 'cp_conservatory_dark', 'cp_rootworks', 'cp_rootworks_filter', 'cp_conservatory_tank', 'cp_conservatory_clear', 'cp_signals_entry', 'cp_signals_breakers', 'cp_signals_powered', 'cp_relay_door', 'cp_relay_gallery', 'cp_relay_post_flood']) {
     h.game.newGame(0, 'standard', 'ep03');
     h.events.emit('checkpoint:reached', { id: cp });
     h.feet.set(99, 1, 99);

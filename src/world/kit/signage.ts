@@ -6,6 +6,7 @@ import { THALASSA_CYAN, type Materials } from '../../render/materials.ts';
 import { SIGN_GLYPHS } from '../../render/signLetters.ts';
 import { at } from './geom.ts';
 import { slab } from './shapes.ts';
+import { displayFrame } from './wallDisplay.ts';
 import { PieceBuilder, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 
 /**
@@ -84,11 +85,16 @@ export function doorSignLayout(title: string, sub: string, leastWidth: number, h
     const half = Math.ceil(words.length / 2);
     titles = [words.slice(0, half).join(' '), words.slice(half).join(' ')];
   }
-  const block = titles.length * DOOR_TITLE_CAP + (titles.length - 1) * DOOR_LINE_GAP + (sub ? DOOR_LINE_GAP + DOOR_SUB_CAP : 0);
+  // Short two-line plates divide their remaining space between the margins and line gap.
+  const caps = titles.length * DOOR_TITLE_CAP + (sub ? DOOR_SUB_CAP : 0);
+  const gap = Math.max(0, Math.min(DOOR_LINE_GAP, (height - caps) / 3));
+  const block = caps + (titles.length - 1 + (sub ? 1 : 0)) * gap;
   let top = (height - block) / 2;
   const lines: SignLine[] = titles.map((text) => {
-    const line = { text, cap: DOOR_TITLE_CAP, y: top + DOOR_TITLE_CAP / 2, gap: TITLE_GAP, sub: false };
-    top += DOOR_TITLE_CAP + DOOR_LINE_GAP;
+    // Tighten tracking on long headers to clear the wall returns of a 4 m bay.
+    const tracking = signTextWidth(text, DOOR_TITLE_CAP, TITLE_GAP) > 3.14 ? 8 : TITLE_GAP;
+    const line = { text, cap: DOOR_TITLE_CAP, y: top + DOOR_TITLE_CAP / 2, gap: tracking, sub: false };
+    top += DOOR_TITLE_CAP + gap;
     return line;
   });
   if (sub) lines.push({ text: sub, cap: DOOR_SUB_CAP, y: top + DOOR_SUB_CAP / 2, gap: SUB_GAP, sub: true });
@@ -185,7 +191,7 @@ export function cleanSignMaterial(title: string, sub: string, accent: string, la
   return signMaterial(key, canvas, 0.34);
 }
 
-export type DoorSignStyle = 'dark' | 'light';
+export type DoorSignStyle = 'dark' | 'light' | 'painted';
 
 /** Canvas pixels per metre of a `door_sign`. */
 const PX_PER_M = 640;
@@ -196,6 +202,7 @@ export function doorSignMaterial(title: string, sub: string, style: DoorSignStyl
   const cached = signMatCache.get(key);
   if (cached) return cached;
   const dark = style === 'dark';
+  const painted = style === 'painted';
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(layout.width * PX_PER_M);
   canvas.height = Math.round(height * PX_PER_M);
@@ -203,14 +210,29 @@ export function doorSignMaterial(title: string, sub: string, style: DoorSignStyl
   if (ctx) {
     const W = canvas.width;
     const H = canvas.height;
-    ctx.fillStyle = dark ? DARK_PANEL : '#f4f7f8';
+    ctx.fillStyle = painted ? '#173333' : dark ? DARK_PANEL : '#f4f7f8';
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = dark ? 'rgba(47, 211, 255, 0.55)' : 'rgba(5, 6, 7, 0.7)';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(10, 10, W - 20, H - 20);
-    drawLines(ctx, layout, PX_PER_M, dark ? THALASSA_CYAN : '#050607', dark ? '#e8f2f7' : '#050607');
+    ctx.strokeStyle = painted ? '#706c53' : dark ? 'rgba(47, 211, 255, 0.55)' : 'rgba(5, 6, 7, 0.7)';
+    ctx.lineWidth = H * 0.012;
+    const first = layout.lines[0]!;
+    const inset = Math.min(H * 0.034, (first.y - first.cap / 2) * PX_PER_M * 0.5);
+    ctx.strokeRect(inset, inset, W - 2 * inset, H - 2 * inset);
+    // Fine edge reflections and register marks stay inside the lettering's clear margin.
+    ctx.fillStyle = 'rgba(255,255,255,0.09)';
+    ctx.fillRect(0, 0, W, H * 0.017);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(0, H * 0.98, W, H * 0.02);
+    ctx.fillStyle = painted ? '#aba38a' : dark ? THALASSA_CYAN : '#165957';
+    for (const x of [inset, W - inset]) {
+      for (const y of [0.23, 0.63]) ctx.fillRect(x - H * 0.012, H * y, H * 0.024, H * 0.14);
+    }
+    if (painted) {
+      ctx.translate(W * 0.135, H * 0.135);
+      ctx.scale(0.73, 0.73);
+      drawLines(ctx, layout, PX_PER_M, '#928e79', '#c8c5ae');
+    } else drawLines(ctx, layout, PX_PER_M, dark ? THALASSA_CYAN : '#050607', dark ? '#e8f2f7' : '#050607');
   }
-  return signMaterial(key, canvas, dark ? 0.5 : 0.4);
+  return signMaterial(key, canvas, painted ? 0 : dark ? 0.5 : 0.4);
 }
 
 /** `freight_sign` (Episode 2): a steel-backed slate panel. Its params and look are unchanged by the move. */
@@ -231,6 +253,7 @@ export function freightSign(p: PieceParams, _rng: Rng, m: Materials): PieceOutpu
   face.rotation.y = Math.PI;
   frame.add(backing, face);
   pb.dynamic(frame);
+  displayFrame(pb, w, h, y, -0.028, 0.04);
   return pb.build();
 }
 
@@ -239,14 +262,15 @@ export const DOOR_SIGN = { width: 2.1, height: 0.62, y: 3.08 } as const;
 
 /**
  * `door_sign`: a wall-mounted panel above a door. Its `title` and `sub` come from the level at build (the far room's
- * wing and name, `data/doorSigns.ts`); `style` is `dark` (cyan on slate, the default) or `light` (black on white).
+ * wing and name, `data/doorSigns.ts`); `painted` panels rely on room lighting instead of a backlight.
  * Place it on the wall face with its back to the wall, turned so local -z faces into the room.
  */
 export function doorSign(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   const pb = new PieceBuilder();
   const title = strParam(p, 'title', 'DOOR');
   const sub = strParam(p, 'sub', '');
-  const style: DoorSignStyle = strParam(p, 'style', 'dark') === 'light' ? 'light' : 'dark';
+  const finish = strParam(p, 'style', 'dark');
+  const style = finish === 'light' || finish === 'painted' ? finish : 'dark';
   const h = numParam(p, 'height', DOOR_SIGN.height);
   const layout = doorSignLayout(title, sub, numParam(p, 'width', DOOR_SIGN.width), h);
   const w = layout.width;
@@ -256,6 +280,7 @@ export function doorSign(p: PieceParams, _rng: Rng, m: Materials): PieceOutput {
   face.position.set(0, y, -0.002);
   face.rotation.y = Math.PI;
   pb.dynamic(face);
+  displayFrame(pb, w, h, y, -0.002, 0.03);
   return pb.build();
 }
 

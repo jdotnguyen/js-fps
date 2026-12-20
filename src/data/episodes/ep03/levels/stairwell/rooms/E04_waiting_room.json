@@ -10,7 +10,7 @@
   "atmosphere": {
     "fog": "#14110d",
     "fogDensity": 0.012,
-    "ambient": "admin",
+    "ambient": "waiting",
     "reverb": "small_office",
     "ambience": "admin_reception",
     "capture": [
@@ -41,52 +41,68 @@
     "deck": 8,
     "open": ["-3,-19,n", "-2,-19,n"],
     "floor": "floor_tiles",
-    "floorMaterial": "concretePainted",
-    "wallMaterial": "cleanWall",
+    "ceilingParams": {
+      "-3,-19": { "patina": true },
+      "-2,-19": { "patina": true },
+      "-3,-18": { "patina": true },
+      "-2,-18": { "patina": true }
+    },
+    "floorParams": {
+      "-3,-19": { "material": "concretePainted", "waxed": true, "patina": true },
+      "-2,-19": { "material": "concretePainted", "waxed": true, "patina": true },
+      "-3,-18": { "material": "concretePainted", "waxed": true, "patina": true },
+      "-2,-18": { "material": "concretePainted", "waxed": true, "patina": true }
+    },
+    "wallParams": {
+      "-3,-19,w": { "material": "cleanWall", "worn": true, "patina": true },
+      "-3,-18,w": { "material": "cleanWall", "worn": true, "patina": true },
+      "-3,-18,s": { "material": "cleanWall", "worn": true, "patina": true },
+      "-2,-18,s": { "material": "cleanWall", "worn": true, "patina": true },
+      "-2,-19,e": { "material": "cleanWall", "worn": true, "patina": true },
+      "-2,-18,e": { "material": "cleanWall", "worn": true, "patina": true }
+    },
     "walls": [
       "wall_plain"
     ],
-    "fixtures": [
-      [
-        -2,
-        -18
-      ]
-    ]
+    "fixtures": []
   },
   "lights": [
-    { "id": "signals_wait_glass", "slot": "wall", "pattern": "steady", "color": "#ffe2b7", "intensity": 3.9, "range": 3.3, "shadow": false, "backupScale": 1, "ownColor": true },
+    { "id": "signals_wait_glass", "slot": "wall", "pattern": "steady", "color": "#ffbf80", "intensity": 1.6, "range": 3.3, "shadow": false, "backupScale": 1, "ownColor": true },
     {
       "id": "signals_wait_l0",
       "slot": "wall",
       "pattern": "steady",
-      "color": "#ffb05f",
-      "intensity": 16,
-      "range": 7,
-      "shadow": true,
+      "color": "#ffc281",
+      "intensity": 5.1,
+      "range": 6.1,
+      "shadow": false,
       "backupScale": 1,
       "ownColor": true
     },
     {
       "id": "signals_wait_l1",
-      "slot": 0,
+      "slot": "ceiling",
       "pattern": "steady",
-      "color": "#cde4df",
-      "intensity": 24,
-      "range": 10,
+      "color": "#ffe5ce",
+      "intensity": 6.8,
+      "emissive": 0.11,
+      "shaft": 0,
+      "range": 6.8,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true
     }
   ],
   "props": [
-    { "kit": "signals_glass_lamp", "pos": [-11, 32, -77.84] },
+    { "kit": "signals_glass_lamp", "pos": [-11.16, 32, -77.88] },
     { "kit": "signals_blind", "pos": [-10.255, 32, -70.298] },
+    { "kit": "signals_exam_light", "pos": [-11.48, 32, -74.61] },
     { "kit": "signals_print", "pos": [-13.68, 32, -74.67], "rot": 270 },
     { "kit": "signals_print", "pos": [-13.68, 32, -73.46], "rot": 270, "params": { "sail": true } },
     { "kit": "signals_papers", "pos": [-10.25, 32, -72.71] },
     {
       "id": "signals_mina_chair",
-      "kit": "signals_seat",
+      "kit": "waiting_chair",
       "pos": [
         -13.25,
         32,
@@ -112,7 +128,7 @@
     },
     {
       "id": "signals_elias_chair",
-      "kit": "signals_seat",
+      "kit": "waiting_chair",
       "pos": [
         -9,
         32,
@@ -135,7 +151,7 @@
       }
     },
     {
-      "kit": "signals_seat",
+      "kit": "waiting_chair",
       "pos": [
         -10.1,
         32,
@@ -146,7 +162,7 @@
       }
     },
     {
-      "kit": "signals_seat",
+      "kit": "waiting_chair",
       "pos": [
         -13.25,
         32,
@@ -167,7 +183,8 @@
       "rot": 180,
       "params": {
         "width": 2,
-        "tone": "warm"
+        "tone": "warm",
+        "patina": true
       }
     },
     {
@@ -179,7 +196,8 @@
       ],
       "params": {
         "width": 1.1,
-        "depth": 0.55
+        "depth": 0.55,
+        "patina": true
       }
     },
     {
@@ -190,9 +208,9 @@
         -77.2
       ],
       "params": {
-        "kind": "palm",
+        "kind": "fern",
         "pot": "white",
-        "size": 1.1
+        "size": 1.34
       }
     },
     {
@@ -323,7 +341,7 @@
       }
     },
     {
-      "kit": "signals_seat",
+      "kit": "waiting_chair",
       "pos": [
         -11.2,
         32,
@@ -354,7 +372,7 @@
       }
     },
     {
-      "kit": "water_cooler",
+      "kit": "station_water_cooler",
       "pos": [
         -6.45,
         32,
@@ -385,6 +403,7 @@
       "params": {
         "doc": "ep03_waiting_signin",
         "look": "clipboard",
+        "form": "sign-in",
         "prompt": "Read the sign-in sheet"
       }
     },
@@ -394,7 +413,8 @@
         -9.13,
         32.44,
         -74.87
-      ]
+      ],
+      "params": { "coffee": true }
     },
     {
       "kit": "mug",
@@ -404,7 +424,8 @@
         -74.52
       ],
       "params": {
-        "color": "teal"
+        "color": "teal",
+        "coffee": true
       }
     },
     {
@@ -431,6 +452,7 @@
       ],
       "yaw": 90
     },
+    { "id": "signals_mina_approach", "pos": [-12.52, 32, -74.6], "yaw": -90 },
     {
       "id": "signals_mina_seat",
       "pos": [
@@ -443,11 +465,11 @@
     {
       "id": "signals_mina_glass",
       "pos": [
-        -11.4,
+        -11.38,
         32,
-        -77.55
+        -77.7
       ],
-      "yaw": 0
+      "yaw": -19
     },
     {
       "id": "signals_elias_seat",

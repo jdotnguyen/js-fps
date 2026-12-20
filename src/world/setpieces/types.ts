@@ -133,6 +133,8 @@ export interface SetPieceActors {
   playerEye?(out: THREE.Vector3): THREE.Vector3;
   /** Where a named NPC or squadmate (`giles`) stands, or null when there is none. */
   feet(id: string): P3 | null;
+  /** Current pose of a visible actor, for dressing that depends on contact. */
+  pose?(id: string): string | null;
 }
 
 /**

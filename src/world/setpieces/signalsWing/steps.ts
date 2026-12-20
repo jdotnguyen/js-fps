@@ -46,7 +46,7 @@ export const FRIEND_EMPTY_S = 1.2;
  * How many of the staff still lying get up behind the player on the crossing: as he comes into the front office in the
  * dark. The operator and the Exchange's own dead are already on their feet by then, standing in the dark (D8 revised).
  */
-export const WAVE_SIZES: readonly number[] = [2];
+export const OFFICE_RISE_LIMIT = 2;
 /** No one gets up closer to the player than this. */
 export const WAKE_CLEAR_M = 3;
 
@@ -113,16 +113,12 @@ export interface LyingStaff {
   inView: boolean;
 }
 
-/**
- * Who gets up with the next breaker: staff out of the player's sight and near, so they come from behind. Those in view or
- * too close are only taken when nobody else is left.
- */
+/** Leave a slot open until someone is safely out of sight and clear of the player. */
 export function pickWave(lying: readonly LyingStaff[], player: { x: number; z: number }, count: number): string[] {
-  const rank = (s: LyingStaff): number => {
-    const d = Math.hypot(s.x - player.x, s.z - player.z);
-    return d + (d < WAKE_CLEAR_M ? 200 : 0) + (s.inView ? 100 : 0);
-  };
-  return [...lying].sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1)).slice(0, Math.max(0, count)).map((s) => s.id);
+  const distance = (s: LyingStaff) => Math.hypot(s.x - player.x, s.z - player.z);
+  return lying.filter(s => !s.inView && distance(s) >= WAKE_CLEAR_M)
+    .sort((a, b) => distance(a) - distance(b) || a.id.localeCompare(b.id))
+    .slice(0, Math.max(0, count)).map(s => s.id);
 }
 
 /** The wing's progress. Every method answers false to an action its step does not allow, and changes nothing. */

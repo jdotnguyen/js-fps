@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { hanger } from './ceilingServices.ts';
+import { applyWorldUvs } from '../../render/uvTiling.ts';
 import { makeHeldWand } from '../../actors/heldProps.ts';
 import type { Rng } from '../../core/rng.ts';
 import { fixtureMaterial, type Materials } from '../../render/materials.ts';
 import { CanvasScreen, SCREEN_FONT } from '../../render/screens.ts';
 import { stencilDecal } from '../../render/decals.ts';
 import { drawTagMark } from '../../render/logo.ts';
-import { at, cylinderBetween, pipe, rounded } from './geom.ts';
+import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
+import { swivelChair } from './swivelChair.ts';
 import { lathe, slab } from './shapes.ts';
-import { bolts, cableTray, inFrame, pipeRun } from './detail.ts';
+import { bolts, cableTray, pipeRun } from './detail.ts';
 import { resolvePalette } from './palettes.ts';
 import { wardBed } from './wardBeds.ts';
 import { PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams, newJolt, swingAngle } from './types.ts';
@@ -106,46 +108,18 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     const id = strParam(p, 'id', '');
     const tipped = boolParam(p, 'tipped', false) && id === '';
     const ry = boolParam(p, 'fixed', false) || boolParam(p, 'seat', false) || id !== '' ? 0 : rng.range(-0.5, 0.5);
-    const f = at(0, 0, 0, 0, ry, 0);
+    const frame = at(0, 0, 0, 0, ry);
     if (id) {
-      // Controllable chair (dock-checkpoint): stays dynamic as one group (2 draw calls) so mesh and collider move together.
-      const grp = new THREE.Group();
-      grp.name = `prop:${id}`;
-      grp.userData['propId'] = id;
-      const toFlat = (g: THREE.BufferGeometry, mat4?: THREE.Matrix4): THREE.BufferGeometry => {
-        if (mat4) g.applyMatrix4(mat4);
-        const flat = g.index ? g.toNonIndexed() : g;
-        if (flat !== g) g.dispose();
-        if (!flat.getAttribute('normal')) flat.computeVertexNormals();
-        flat.deleteAttribute('uv');
-        return flat;
-      };
-      const rubberParts = [
-        toFlat(rounded(0.48, 0.08, 0.46, 0.03), inFrame(f, 0, 0.5, 0)),
-        toFlat(rounded(0.46, 0.5, 0.06, 0.03), inFrame(f, 0, 0.82, 0.22, 0.12, 0, 0)),
-      ];
-      const steelParts: THREE.BufferGeometry[] = [toFlat(cylinderBetween(V(0, 0.08, 0), V(0, 0.48, 0), 0.03))];
-      for (let k = 0; k < 5; k++) {
-        const a = (k * 2 * PI) / 5 + ry;
-        steelParts.push(toFlat(cylinderBetween(V(0, 0.08, 0), V(Math.cos(a) * 0.3, 0.04, Math.sin(a) * 0.3), 0.018)));
-      }
-      const rubberGeo = mergeGeometries(rubberParts, false);
-      const steelGeo = mergeGeometries(steelParts, false);
-      for (const g of [...rubberParts, ...steelParts]) g.dispose();
-      if (rubberGeo) grp.add(new THREE.Mesh(rubberGeo, m.rubber));
-      if (steelGeo) grp.add(new THREE.Mesh(steelGeo, m.steel));
-      pb.dynamic(grp);
+      // Keep the whole chair movable in two draws, with the same metre-scale UVs as static seats.
+      const parts = new MergeBuilder();
+      swivelChair(parts, m.steel, frame);
+      const group = parts.build(`prop:${id}`);
+      for (const mesh of group.children) if (mesh instanceof THREE.Mesh) applyWorldUvs(mesh.geometry);
+      group.userData.propId = id;
+      pb.dynamic(group);
     } else {
-      // `tipped: true` (level-kit "A tipped chair", openspec ep02-jay-pass D10): knocked over onto its back.
-      const tip = tipped ? at(0, 0.27, 0, PI / 2, 0, 0) : null;
-      const place = (mat4?: THREE.Matrix4): THREE.Matrix4 | undefined => (tip ? tip.clone().multiply(mat4 ?? new THREE.Matrix4()) : mat4);
-      pb.add(rounded(0.48, 0.08, 0.46, 0.03), m.rubber, place(inFrame(f, 0, 0.5, 0)));
-      pb.add(rounded(0.46, 0.5, 0.06, 0.03), m.rubber, place(inFrame(f, 0, 0.82, 0.22, 0.12, 0, 0)));
-      pb.add(cylinderBetween(V(0, 0.08, 0), V(0, 0.48, 0), 0.03), m.steel, place());
-      for (let k = 0; k < 5; k++) {
-        const a = (k * 2 * PI) / 5 + ry;
-        pb.add(cylinderBetween(V(0, 0.08, 0), V(Math.cos(a) * 0.3, 0.04, Math.sin(a) * 0.3), 0.018), m.steel, place());
-      }
+      if (tipped) frame.premultiply(at(0, 0.27, 0, PI / 2));
+      swivelChair(pb, m.steel, frame);
     }
     if (tipped) pb.solid(-0.3, 0, -0.1, 0.3, 0.5, 1.05, 'rubber');
     else pb.solid(-0.28, 0, -0.28, 0.28, 1.07, 0.28, 'rubber');
@@ -359,7 +333,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     if (boolParam(p, 'hung', false)) {
       const ceiling = numParam(p, 'ceiling', 3.2);
       for (let x = -L / 2 + 0.4; x < L / 2; x += 1.5) {
-        pb.add(cylinderBetween(V(x, y, 0), V(x, ceiling, 0), 0.01, 6), m.steel);
+        hanger(pb, V(x, y, 0), ceiling, r, m.steel);
         pb.add(new THREE.TorusGeometry(r + 0.012, 0.01, 6, 14), m.steel, at(x, y, 0, 0, PI / 2, 0));
       }
       pb.solid(-L / 2, y - r, -r, L / 2, y + r, r, 'metal');

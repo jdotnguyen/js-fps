@@ -3,7 +3,7 @@
   "name": "Director's Relay Booth",
   "area": "relay",
   "palette": "admin",
-  "height": 5,
+  "height": 3.2,
   "visibleFrom": ["H01_relay_gallery"],
   "water": {
     "level": 31.85,
@@ -15,40 +15,37 @@
     "ambient": "gallery",
     "reverb": "corridor",
     "ambience": "hull_hum",
-    "capture": [14, 34, -104]
+    "capture": [9, 34, -103]
   },
   "layout": {
-    "cells": [[3, -27], [4, -27], [3, -26], [4, -26], [3, -25], [4, -25]],
+    "cells": [[2, -26]],
     "deck": 8,
-    "open": ["3,-27,w", "3,-26,w", "3,-25,w"],
-    "wallOverride": { "3,-27,n": "wall_window", "4,-27,n": "wall_window", "4,-26,e": "wall_window" },
+    "open": ["2,-26,w"],
+    "wallOverride": { "2,-26,n": "wall_window" },
     "floor": "floor_tiles",
     "floorMaterial": "concretePainted",
     "walls": ["wall_panel", "wall_plain"],
     "ceiling": "ceiling_pipes",
-    "fixtures": [[3, -26], [4, -26]]
+    "fixtures": [[2, -26]]
   },
   "lights": [
-    { "id": "hale_booth_l0", "slot": 0, "pattern": "steady", "color": "#ffd8a6", "intensity": 18, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "hale_booth_l1", "slot": 1, "pattern": "steady", "color": "#a8d2ea", "intensity": 19, "range": 13, "shadow": true, "backupScale": 1, "ownColor": true },
-    { "id": "hale_booth_lamp", "slot": "wall", "pattern": "steady", "color": "#ffd2a0", "intensity": 5, "range": 5, "shadow": false, "backupScale": 1, "ownColor": true }
+    { "id": "hale_booth_l0", "slot": 0, "pattern": "steady", "color": "#ffd8a6", "intensity": 8, "range": 5, "shadow": true, "backupScale": 1, "ownColor": true },
+    { "id": "hale_booth_lamp", "slot": "wall", "pattern": "steady", "color": "#ffd2a0", "intensity": 11, "range": 5, "shadow": false, "backupScale": 1, "ownColor": true }
   ],
   "props": [
-    { "kit": "relay_ocean_pane", "pos": [12, 32, -109.77], "rot": 0 },
-    { "kit": "relay_intercom_station", "pos": [11.1, 32, -108.48], "rot": 142 },
-    { "kit": "relay_booth_vent", "pos": [15.8, 35.6, -109.78], "rot": 0 },
-    { "kit": "glass_cracks", "pos": [12, 32, -109.785], "rot": 180, "params": { "id": "h02_ocean_window", "seed": 31, "width": 3.72, "height": 1.39, "y": 1.65 } },
-    { "kit": "glass_cracks", "pos": [16, 32, -109.785], "rot": 180, "params": { "id": "h02_ocean_window_e", "seed": 37, "width": 3.72, "height": 1.39, "y": 1.65 } }
+    { "kit": "relay_ocean_pane", "params": { "id": "h02_ocean_window" }, "pos": [8, 32, -105.77], "rot": 0 },
+    { "kit": "relay_intercom_station", "pos": [7.03, 32, -104.21], "rot": 146 },
+    { "kit": "chair", "pos": [7.41, 32, -104.77], "rot": 146, "params": { "fixed": true } }
   ],
   "npcs": [
     { "id": "hale", "look": "hale", "at": "hale_booth_stand", "pose": "hale_intercom" }
   ],
   "walks": [
-    { "id": "hale_to_glass", "points": [[11.45, 32, -108.9], [12.3, 32, -108.75], [12.25, 32, -107.0], [10.62, 32, -105.4]], "speed": 2.6 }
+    { "id": "hale_to_glass", "points": [[7.41, 32, -104.77], [8.13, 32, -104.06], [7.53, 32, -103.04], [6.76, 32, -103.05]], "speed": 2.6 }
   ],
   "anchors": [
-    { "id": "hale_booth_stand", "pos": [11.45, 32, -108.9], "yaw": 142 },
-    { "id": "hale_booth_glass", "pos": [10.62, 32, -105.4], "yaw": 90 },
-    { "id": "hale_booth_swept", "pos": [10.9, 32, -100.8], "yaw": 0 }
+    { "id": "hale_booth_stand", "pos": [7.41, 32, -104.77], "yaw": 146 },
+    { "id": "hale_booth_glass", "pos": [6.76, 32, -103.05], "yaw": 90 },
+    { "id": "hale_booth_swept", "pos": [8.91, 32, -102.65], "yaw": 0 }
   ]
 }

@@ -6,7 +6,7 @@
     "steps": [
       { "do": "npcFollow", "npc": "giles", "stay": true },
       { "do": "npcAnim", "npc": "giles", "anim": "idle" },
-      { "do": "npcMoveTo", "npc": "giles", "to": "anchor:cons_bench", "via": "giles_to_bench", "speed": 1.76, "wait": false },
+      { "do": "npcMoveTo", "npc": "giles", "to": "anchor:cons_bench", "via": "giles_to_bench", "speed": 1.76, "settle": "sit_giles_bench", "wait": false },
       { "do": "wait", "s": 0.3 },
       { "do": "say", "line": "cons_giles_01" },
       { "do": "wait", "s": 0.5 },

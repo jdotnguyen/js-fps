@@ -4,7 +4,13 @@ import { canvasTex, hash } from './conservatory.ts';
 import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { servicePhone } from './servicePhone.ts';
+import { liftCallPlate, liftEntrance } from './liftEntrance.ts';
+import { conduitFerrule } from './ceilingServices.ts';
+import { ventHinge, ventLeaf, ventRim } from './ventHardware.ts';
+import { railDownlight } from './lightFixtures.ts';
 import { signalsInteriors } from './signalsInteriors.ts';
+import { displayFrame } from './wallDisplay.ts';
+import { wornPaint } from './wornFinish.ts';
 import { PieceBuilder, type PieceDef, type PieceParams } from './types.ts';
 
 /**
@@ -78,11 +84,65 @@ const COL = 0.5;
 const colX = (line: number): number => (4 - line) * COL;
 const SOCKET_Y = 1.62;
 
+/** The engraved contact plate repeats behind each set of jacks. Its marks live in
+ * the paint, so the metal stays readable under a torch with the desk power off. */
+function switchPlate(): THREE.MeshStandardMaterial {
+  const map = canvasTex(384, 752, ctx => {
+    // Millimetres from the top left of the plate as seen from the aisle.
+    ctx.scale(384 / 426, 752 / 836);
+    const finish = ctx.createLinearGradient(0, 0, 70, 836);
+    finish.addColorStop(0, '#504e3d');
+    finish.addColorStop(0.38, '#364547');
+    finish.addColorStop(1, '#2c3838');
+    ctx.fillStyle = finish;
+    ctx.fillRect(0, 0, 426, 836);
+    ctx.strokeStyle = '#9c9176';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 10, 406, 816);
+    ctx.fillStyle = '#bfae89';
+    ctx.fillRect(23, 412, 380, 2);
+    ctx.fillRect(23, 204, 380, 2);
+    ctx.font = 'bold 20px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('RX', 74, 317);
+    ctx.fillText('TX', 352, 317);
+    ctx.fillText('RETURN', 304, 766);
+    // The dial climbs clockwise from seven o'clock to five o'clock.
+    for (let i = -6; i <= 6; i++) {
+      ctx.save();
+      ctx.translate(121, 563);
+      ctx.rotate(i * Math.PI / 7.2);
+      ctx.fillRect(-2, -85, 4, i % 3 === 0 ? 14 : 7);
+      ctx.restore();
+    }
+    // The hanging lead sweeps through this arc below the socket.
+    for (let i = 0; i < 96; i++) {
+      ctx.beginPath();
+      ctx.strokeStyle = i % 3 ? '#b799602a' : '#19151442';
+      ctx.lineWidth = 0.5 + hash(i + 45) * 2;
+      ctx.arc(213, 146, 112 + hash(i) * 53, 0.9 + hash(i + 33) * 0.6, 1.7 + hash(i + 87) * 0.5);
+      ctx.stroke();
+    }
+    // Worn lacquer at the rims, fine scratches along the two service edges.
+    for (let i = 0; i < 900; i++) {
+      const x = hash(i + 31) * 426;
+      const y = hash(i + 754) * 836;
+      const worn = x < 14 || x > 412 || Math.abs(Math.hypot(x - 213, y - 146) - 110) < 7;
+      ctx.fillStyle = worn ? '#b19b6a' : 'rgba(197,175,128,.17)';
+      ctx.fillRect(x, y, 1 + 3 * hash(i + 98), 1 + hash(i) * (worn ? 12 : 3));
+    }
+  }, [54, 69, 71]);
+  const plate = face('signals-switch-plate', map);
+  plate.roughness = 0.45;
+  plate.metalness = 0.32;
+  return plate;
+}
+
 function patchBoard(): ReturnType<PieceBuilder['build']> {
   const b = new PieceBuilder();
-  const body = paint('board-body', 0x34494a, 0.43, 0.35);
+  const body = wornPaint(paint('board-body', 0x455d5e, 0.43, 0.35));
   const trim = paint('board-trim', 0x23292a, 0.5, 0.5);
-  const brass = paint('brass', 0xca9159, 0.33, 0.63);
+  const brass = paint('board-brass', 0xc79559, 0.42, 0.6);
   const wood = paint('board-shelf', 0x795239, 0.39, 0.05);
   const rubber = paint('board-rubber', 0x17191a, 0.85, 0.05);
 
@@ -108,7 +168,8 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
         new THREE.Vector3(s * (1.35 - n * 0.088), y - 0.16, -0.15),
         new THREE.Vector3(s * 1.67, y, -0.185), new THREE.Vector3(s * 3.06, y - 0.07, -0.2),
         new THREE.Vector3(s * (3.77 + n * 0.085), y - 0.05, -0.18),
-        new THREE.Vector3(s * (3.91 + n * 0.085), 2.7, -0.1)], 0.029, 1, 7), n === 1 ? orange : n === 4 ? brass : rubber);
+        new THREE.Vector3(s * (3.91 + n * 0.085), 2.7, -0.1)], 0.029, 1, 12), n === 1 ? orange : n === 4 ? brass : rubber);
+      conduitFerrule(b, at(s * 3.06, y - 0.07, -0.2, 0, 0, Math.PI / 2), 0.029, brass, rubber);
     }
     for (const x of [1.95, 2.98, 3.6]) b.add(slab(0.064, 0.55, 0.063), body, at(s * x, 2.976, -0.24));
   }
@@ -118,22 +179,22 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
   const downlight = lampMaterial('signals-board-cones', 0xffb562);
   const bulbs = new MergeBuilder();
   for (const x of [-1.5, -0.5, 0.5, 1.5]) {
-    b.add(new THREE.CylinderGeometry(0.065, 0.124, 0.079, 16), trim, at(x, 2.344, -0.439));
-    b.add(new THREE.CylinderGeometry(0.123, 0.123, 0.013, 16), brass, at(x, 2.304, -0.439));
-    bulbs.add(new THREE.CylinderGeometry(0.112, 0.104, 0.017, 16), downlight, at(x, 2.292, -0.439));
+    railDownlight(b, bulbs, at(x, 2.274, -0.454), trim, brass, downlight);
   }
   b.dynamic(bulbs.build('signals-board-shades'));
 
   // The strip over the sockets: the queue's name, and each line's number, origin and time.
   const strip = canvasTex(1792, 224, (ctx) => {
-    ctx.fillStyle = '#1a2524';
+    ctx.fillStyle = '#151c1c';
     ctx.fillRect(0, 0, 1792, 224);
     for (const l of CALL_LINES) {
       const x = (l - 1) * 256;
-      ctx.fillStyle = '#b59668';
-      ctx.fillRect(x + 6, 7, 244, 209);
-      ctx.fillStyle = l === 7 ? '#efc38f' : '#e2d8b9';
-      ctx.fillRect(x + 12, 14, 232, 195);
+      const paper = ctx.createLinearGradient(0, 90, 0, 210);
+      paper.addColorStop(0, '#846441');
+      paper.addColorStop(0.13, l === 7 ? '#d0975d' : '#cfc29d');
+      paper.addColorStop(1, l === 7 ? '#bd854d' : '#b6a77e');
+      ctx.fillStyle = paper;
+      ctx.fillRect(x + 9, 90, 238, 119);
     }
     for (let i = 0; i < 240; i++) {
       ctx.fillStyle = `rgba(70,58,34,${0.03 + hash(i) * 0.05})`;
@@ -142,19 +203,25 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
     ctx.textAlign = 'center';
     for (const l of CALL_LINES) {
       const cx = (l - 0.5) * 256;
-      ctx.strokeStyle = '#675941';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(cx - 122, 8, 244, 208);
-      ctx.fillStyle = '#262a26';
+      ctx.fillStyle = '#eccd8b';
       ctx.font = 'bold 74px "Arial Narrow", Arial, sans-serif';
-      ctx.fillText(String(l).padStart(2, '0'), cx, 78);
+      ctx.fillText(String(l).padStart(2, '0'), cx, 71);
+      ctx.fillRect(cx - 94, 44, 29, 3);
+      ctx.fillRect(cx + 65, 44, 29, 3);
+      ctx.fillStyle = '#111613';
       ctx.font = 'bold 34px "Arial Narrow", Arial, sans-serif';
-      ctx.fillText(LINE_LABELS[l][0], cx, 132, 228);
-      ctx.font = '40px ui-monospace, Consolas, monospace';
-      ctx.fillText(LINE_LABELS[l][1], cx, 190);
+      ctx.fillText(LINE_LABELS[l][0], cx, 141, 216);
+      ctx.font = 'bold 39px ui-monospace, Consolas, monospace';
+      ctx.fillText(LINE_LABELS[l][1], cx, 188);
     }
   }, [217, 210, 189]);
-  const stripMat = face('signals-board-strip', strip, 0.28);
+  const stripGlow = 0.18;
+  const stripMat = face('signals-board-strip', strip, stripGlow);
+  // Matte card behind a brass channel. A glossy strip reflects the board light
+  // straight back at eye height and washes out the destination on line 04.
+  stripMat.roughness = 1;
+  stripMat.metalness = 0;
+  stripMat.color.setHex(0xaca8a0);
   b.dynamic(b.add(new THREE.PlaneGeometry(COL * 7, 0.4375), stripMat, at(0, 2.02, -0.237, 0, Math.PI)));
   const head = canvasTex(1024, 72, (ctx) => {
     ctx.fillStyle = '#191d1e';
@@ -164,9 +231,10 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
     ctx.font = 'bold 42px "Arial Narrow", Arial, sans-serif';
     ctx.fillText('SIGNALS EXCHANGE  ·  CALLS HELD FOR SURFACE RELEASE', 512, 51, 980);
   }, [25, 29, 30]);
-  const headerMat = face('signals-board-head', head, 0.45);
-  b.dynamic(b.add(new THREE.PlaneGeometry(2.56, 0.18), headerMat, at(0, 2.5, -0.16, 0, Math.PI)));
-  b.add(rounded(2.64, 0.24, 0.12, 0.02), trim, at(0, 2.5, -0.095));
+  const headerGlow = 0.26;
+  const headerMat = face('signals-board-head', head, headerGlow);
+  b.dynamic(b.add(new THREE.PlaneGeometry(2.56, 0.18), headerMat, at(0, 2.59, -0.16, 0, Math.PI)));
+  b.add(rounded(2.64, 0.24, 0.12, 0.02), trim, at(0, 2.59, -0.095));
 
   // The speaker the calls come from, on the wall side of line 07.
   b.add(rounded(0.18, 0.5, 0.03, 0.012), trim, at(-1.75, 1.3, -0.23));
@@ -178,12 +246,20 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
   const lamps = new Map<CallLine, { ring: THREE.MeshStandardMaterial; lamp: THREE.MeshStandardMaterial }>();
   const cords = new Map<CallLine, { home: THREE.Object3D; in: THREE.Object3D }>();
   const charcoal = paint('board-charcoal', 0x252e31, 0.49, 0.1);
+  const plate = switchPlate();
   let dark = false;
 
   for (const line of CALL_LINES) {
     const x = colX(line);
+    b.add(slab(0.487, 0.435, 0.016), trim, at(x, 2.02, -0.228));
+    for (const y of [1.819, 2.068]) {
+      b.add(slab(0.475, 0.018, 0.027), brass, at(x, y, -0.247));
+    }
+    for (const s of [-1, 1]) {
+      b.add(slab(0.012, 0.238, 0.02), brass, at(x + s * 0.229, 1.943, -0.246));
+    }
     b.add(rounded(0.459, 0.87, 0.032, 0.01, 1), trim, at(x, 1.348, -0.233));
-    b.add(slab(0.426, 0.836, 0.012), body, at(x, 1.348, -0.251));
+    label(b, 0.426, 0.836, x, 1.348, -0.254, plate);
     b.add(rounded(0.432, 0.586, 0.026, 0.011, 1), trim, at(x, 0.414, -0.409));
     for (let n = 0; n < 6; n++) b.add(slab(0.287, 0.014, 0.015), rubber, at(x, 0.243 + 0.035 * n, -0.427));
     for (const s of [-1, 1]) {
@@ -193,8 +269,9 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
     b.add(slab(0.13, 0.021, 0.022), brass, at(x, 0.594, -0.484));
     const mount = (dx: number, y: number, r: number, z: number, mat: THREE.Material) =>
       b.add(new THREE.CylinderGeometry(r, r, 0.034, 16), mat, at(x + dx, y, z, Math.PI / 2));
-    mount(0, SOCKET_Y, 0.108, -0.269, rubber);
-    mount(0, SOCKET_Y, 0.096, -0.279, brass);
+    mount(0, SOCKET_Y, 0.11, -0.269, rubber);
+    mount(0, SOCKET_Y, 0.1, -0.279, brass);
+    mount(0, SOCKET_Y, 0.089, -0.282, rubber);
     mount(0, SOCKET_Y, 0.052, -0.286, rubber);
     mount(0, SOCKET_Y, 0.041, -0.294, brass);
     mount(0, SOCKET_Y, 0.028, -0.297, rubber);
@@ -217,12 +294,16 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
     }
     mount(0.092, 1.203, 0.069, -0.268, porcelain);
     mount(0.092, 1.203, 0.056, -0.302, rubber);
-    b.add(slab(0.009, 0.034, 0.008), porcelain, at(x + 0.085, 1.224, -0.322, 0, 0, 0.27));
+    const angle = (hash(127 + line) - 0.5) * 3;
+    b.add(slab(0.009, 0.038, 0.008), porcelain, at(x + 0.092 - 0.03 * Math.sin(angle), 1.203 + 0.03 * Math.cos(angle), -0.322, 0, 0, angle));
     mount(-0.095, 1.203, 0.04, -0.271, brass);
     b.add(new THREE.CylinderGeometry(0.016, 0.01, 0.089, 8), porcelain, at(x - 0.095, 1.222, -0.313, -1.1));
     mount(0, 1.014, 0.052, -0.27, brass);
     mount(0, 1.014, 0.035, -0.279, rubber);
     const color = line % 2 ? orange : charcoal;
+    const dx = (line % 2 === 0 ? 1 : -1) * (0.074 + hash(line) * 0.049);
+    // The other end stays fixed in a ferrule under the timber shelf.
+    b.add(new THREE.CylinderGeometry(0.037, 0.037, 0.045, 12), brass, at(x - dx, 0.802, -0.569, Math.PI / 2));
     const cord = (inserted: boolean) => {
       const mb = new MergeBuilder();
       const y = inserted ? SOCKET_Y : 1.014;
@@ -232,7 +313,6 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
       for (const offset of [0.014, 0.036, length - 0.009]) {
         mb.add(new THREE.CylinderGeometry(0.025, 0.025, 0.009, 12), brass, at(x, y, z - offset, Math.PI / 2));
       }
-      const dx = (line % 2 === 0 ? 1 : -1) * (0.074 + hash(line) * 0.049);
       const low = (inserted ? 0.643 : 0.362) - 0.14 * hash(100 + line);
       const loop = new THREE.CatmullRomCurve3([
         new THREE.Vector3(x, y, z - length), new THREE.Vector3(x + dx * 0.15, y - 0.038, -0.553),
@@ -281,13 +361,13 @@ function patchBoard(): ReturnType<PieceBuilder['build']> {
   b.on('signals:dark', (p) => { dark = (p as { dark: boolean }).dark; });
   // Amber is an available socket. The green pilot stays on once the plug is seated.
   b.tick((t) => {
-    downlight.emissiveIntensity = dark ? 0 : 2.45;
-    stripMat.emissiveIntensity = dark ? 0 : 0.28;
-    headerMat.emissiveIntensity = dark ? 0 : 0.45;
+    downlight.emissiveIntensity = dark ? 0 : 1.35;
+    stripMat.emissiveIntensity = dark ? 0 : stripGlow;
+    headerMat.emissiveIntensity = dark ? 0 : headerGlow;
     for (const line of CALL_LINES) {
       const { lamp, ring } = lamps.get(line)!;
-      ring.emissiveIntensity = !dark && lit.has(line) ? 1.78 + 0.36 * Math.sin(t * 2.1 + line * 0.74) : 0;
-      lamp.emissiveIntensity = dark ? 0 : playing === line ? 3.2 : patched.has(line) ? 1.36 : 0;
+      ring.emissiveIntensity = !dark && lit.has(line) ? 1.48 + 0.18 * Math.sin(t * 2.1 + line * 0.74) : 0;
+      lamp.emissiveIntensity = dark ? 0 : playing === line ? 2.2 : patched.has(line) ? 1.18 : 0;
     }
   });
   draw();
@@ -331,9 +411,13 @@ function breaker(p: PieceParams): ReturnType<PieceBuilder['build']> {
   const arm = new THREE.Mesh(rounded(0.05, 0.3, 0.035, 0.01), steel);
   arm.position.set(0, 0.15, -0.03);
   const grip = new THREE.Mesh(rounded(0.3, 0.07, 0.07, 0.025), red);
+  grip.name = 'signals-transfer-grip';
   grip.position.set(0, 0.31, -0.06);
   lever.add(arm, grip);
-  b.dynamic(lever);
+  // Level.attach bakes the wall yaw into the dynamic root. Keep the hinge in panel space.
+  const mount = new THREE.Group();
+  mount.add(lever);
+  b.dynamic(mount);
   const waiting = lampMaterial(`signals-breaker-red-${id}`, 0xff3a22);
   const live = lampMaterial(`signals-breaker-green-${id}`, 0x5dff8a);
   for (const [x, m] of [[0.2, waiting], [-0.2, live]] as const) {
@@ -389,15 +473,8 @@ function breaker(p: PieceParams): ReturnType<PieceBuilder['build']> {
 function liftDoor(): ReturnType<PieceBuilder['build']> {
   const b = new PieceBuilder();
   const brass = paint('lift-brass', 0x8f7238, 0.32, 0.85);
-  const steel = paint('lift-door', 0x565d60, 0.38, 0.7);
   const dark = paint('lift-dark', 0x0c0e0f, 0.7, 0.2);
-  b.add(rounded(1.02, 2.3, 0.08, 0.012), dark, at(0, 1.15, -0.04));
-  for (const s of [-1, 1]) {
-    b.add(rounded(0.44, 2.18, 0.05, 0.01), steel, at(s * 0.224, 1.1, -0.085));
-    b.add(rounded(0.1, 2.4, 0.14, 0.015), brass, at(s * 0.56, 1.2, -0.07));
-    b.add(rounded(0.022, 2.0, 0.012, 0.004), brass, at(s * 0.06, 1.1, -0.114));
-  }
-  b.add(rounded(1.22, 0.14, 0.16, 0.015), brass, at(0, 2.42, -0.08));
+  liftEntrance(b);
   const plate = canvasTex(640, 160, (ctx) => {
     const g = ctx.createLinearGradient(0, 0, 640, 160);
     g.addColorStop(0, '#8f7238');
@@ -415,16 +492,15 @@ function liftDoor(): ReturnType<PieceBuilder['build']> {
   }, [160, 130, 70]);
   label(b, 0.72, 0.18, 0, 2.63, -0.052, face('signals-lift-plate', plate, 0.06));
   b.add(rounded(0.78, 0.22, 0.04, 0.01), brass, at(0, 2.63, -0.028));
-  // The call plate: one dead button.
-  b.add(rounded(0.13, 0.22, 0.03, 0.01), brass, at(-0.78, 1.2, -0.02));
-  b.add(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 16), dark, at(-0.78, 1.2, -0.042, Math.PI / 2, 0, 0));
+  displayFrame(b, 0.72, 0.18, 2.63, -0.052, 0.02, brass, dark);
+  liftCallPlate(b, -0.745, 1.2);
   b.solid(-0.62, 0, -0.15, 0.62, 2.5, 0, 'metal');
   b.interact({
     id: 'signals_lift',
     prompt: 'Call the lift',
     box: { min: [-0.95, 0.5, -0.5], max: [0.62, 2.2, 0] },
     use: (emit) => {
-      b.soundAt('signalsDeadButton', [-0.78, 1.2, -0.05], { gain: 0.7, maxDist: 8 });
+      b.soundAt('signalsDeadButton', [-0.745, 1.2, -0.05], { gain: 0.7, maxDist: 8 });
       emit('signals:use', { what: 'lift' });
     },
   });
@@ -434,7 +510,7 @@ function liftDoor(): ReturnType<PieceBuilder['build']> {
 /** The dead guard's pistol, on the floor by his hand until Okafor takes it, and where he puts it down at the end. */
 function guardPistol(): ReturnType<PieceBuilder['build']> {
   const b = new PieceBuilder();
-  const slide = paint('pistol-slide', 0x1d2022, 0.36, 0.75);
+  const slide = paint('pistol-slide', 0x6b7477, 0.31, 0.64);
   const frame = paint('pistol-frame', 0x121415, 0.7, 0.2);
   const gun = new THREE.Group();
   gun.name = 'prop:signals_pistol';
@@ -510,27 +586,18 @@ function bentVent(): ReturnType<PieceBuilder['build']> {
   const inside = paint('vent-inside', 0x020202, 1, 0);
   const w = 1.0;
   const h = 0.56;
-  for (const s of [-1, 1]) {
-    b.add(rounded(w + 0.16, 0.08, 0.07, 0.012), steel, at(0, s * (h / 2 + 0.04), -0.035));
-    b.add(rounded(0.08, h, 0.07, 0.012), steel, at(s * (w / 2 + 0.04), 0, -0.035));
-  }
+  ventRim(b, at(0, 0, -0.035, 0, Math.PI), w + 0.16, h + 0.16, 0.08, 0.07, steel, inside);
   b.add(new THREE.PlaneGeometry(w, h), inside, at(0, 0, -0.006, 0, Math.PI, 0));
-  // The louvred cover, hinged along its bottom edge.
+  for (const s of [-1, 1]) {
+    ventHinge(b, at(0.32 * s, -h / 2, -0.074), 0.175, steel, inside);
+    b.add(slab(0.073, 0.019, 0.012), inside, at(s * 0.32, h / 2 + 0.035, -0.075));
+  }
   const cover = new THREE.Group();
   const leaf = new THREE.Group();
-  for (const s of [-1, 1]) {
-    const rail = new THREE.Mesh(rounded(w - 0.02, 0.05, 0.025, 0.006), steel);
-    rail.position.y = h / 2 + s * (h / 2 - 0.035);
-    const stile = new THREE.Mesh(rounded(0.05, h - 0.02, 0.025, 0.006), steel);
-    stile.position.set(s * (w / 2 - 0.035), h / 2, 0);
-    leaf.add(rail, stile);
-  }
-  for (let i = 1; i <= 6; i++) {
-    const slat = new THREE.Mesh(rounded(w - 0.1, 0.045, 0.008, 0.003), steel);
-    slat.position.y = (h * i) / 7;
-    slat.rotation.x = 0.7;
-    leaf.add(slat);
-  }
+  const panel = ventLeaf(w - 0.02, h - 0.02, steel, inside, 'deep');
+  panel.position.y = h / 2;
+  panel.rotation.y = Math.PI;
+  leaf.add(panel);
   cover.add(leaf);
   cover.position.set(0, -h / 2, -0.06);
   b.dynamic(cover);

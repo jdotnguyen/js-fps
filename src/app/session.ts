@@ -451,7 +451,7 @@ function resolveEntryAudioState(
       if (upto >= 0) {
         Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true });
         for (const [, , add] of DEBUG_JUMPS.slice(0, upto + 1)) Object.assign(flags, add);
-        pendingScenes.push('action_restore');
+        if (level.source.id === 'slice01') pendingScenes.push('action_restore');
         const into = DEBUG_JUMPS[upto]![3];
         if (into) pendingScenes.push(into.seq);
         if (jump === 'r10_ambush') pendingScenes.push('flood_alarm_restore');
@@ -1545,6 +1545,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     if (level) {
       await episodeModules.load();
       const services: SessionServices = {
+        npcBody: id => npcs?.actor(id, false)?.body ?? null,
+        get ragdollWorld() { return physics.switches.ragdoll ? physicsWorld : null; },
         events, audio, level, camera, player, game, hud, settings, interactions, flashlight, collisionWorld, physicsProps,
         debugJump: launch.debug.enabled ? new URLSearchParams(location.search).get('jump') : null,
         get input() { return input; },
@@ -1612,7 +1614,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         wireStairwellCheckpoints({
           events,
           flags: () => game.flags,
-          rearmTrigger: (id) => void level!.rearmTrigger(id),
+          rearmTrigger: (id) => void level!.rearmTrigger(id, { afterRelocation: true }),
           placeAtCheckpoint: (id) => {
             const spot = level!.checkpointSpot(id);
             if (spot) player.placeAtEye(spot.position, spot.yaw);
@@ -1678,6 +1680,17 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // On a checkpoint load or jump the squad can still be at the foot of the stairs
       // when the sanctuary walk takes control. Keep a live arrival through the lock.
       cleanups.push(events.on('conservatory:sanctuary', ({ beat }) => {
+        if (beat === 'leave_bench') {
+          const clearing = level!.anchor('cons_clearing');
+          const actor = npcs?.actor('giles', false);
+          actor?.benchRadio('stow');
+          if (clearing) actor?.leaveBench(clearing.pos);
+          return;
+        }
+        if (beat === 'radio_up' || beat === 'radio_down') {
+          npcs?.actor('giles', false)?.benchRadio(beat === 'radio_up' ? 'draw' : 'stow');
+          return;
+        }
         if (beat !== 'walk') return;
         const giles = npcs?.actor('giles');
         const entry = level!.anchor('cons_giles_entry');
@@ -1688,6 +1701,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         const airlock = level!.anchor('signals_air_giles');
         if (airlock) npcs?.actor('giles')?.place(airlock.pos, airlock.yaw);
       }));
+      const cancelBenchRadio = () => npcs?.actor('giles', false)?.benchRadio('cancel');
+      cleanups.push(events.on('conservatory:restore', cancelBenchRadio));
       const offConservatory = wireConservatory({
         events,
         audio,
@@ -1704,6 +1719,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         lineSeconds: (lineId) => (dialogue.hasLine(lineId) ? subtitleDuration(dialogue.line(lineId).text, dialogue.line(lineId).minDuration) : 0),
         npc: (action, step) => npcs?.command(action, step),
         hasNpc: (id) => npcs?.has(id) ?? false,
+        actor: id => {
+          const actor = npcs?.actor(id, false);
+          return actor ? { x: actor.position.x, z: actor.position.z, pose: actor.body.poseName, moving: actor.moving } : null;
+        },
+        player: () => player.body,
         // Okafor's notebook in Mina's hand (ep03-left-outside D10).
         carry: (id, item, held) => {
           const body = npcs?.actor(id, false)?.body;
@@ -2044,6 +2064,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       squad,
       player: () => ({ feet: npcFeet.set(player.body.x, player.body.y, player.body.z), head: player.eyePosition(npcHead), wish: player.wish }),
       interact: (item) => interactions.add(item),
+      flag: (name) => !!game.flags[name],
       emit: (name, payload) => events.emit(name as never, payload as never),
       sequenceRunning: () => (sequences?.running().length ?? 0) > 0,
       ...(bodyStreaming ? { bodyReady: bodyStreaming.bodyReady } : {}),
@@ -2099,6 +2120,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     level?.setSetPieceActors({
       playerFeet: () => player.body,
       playerEye: (out) => player.eyePosition(out),
+      pose: (id) => {
+        const body = npcs?.actor(id, false)?.body;
+        return body?.group.visible ? body.poseName : null;
+      },
       feet: (id) => {
         if (npcs?.isSquad(id)) return npcs.squadFeet(id === 'engineer' ? 'giles' : id === 'medic' ? 'okafor' : (id as 'giles' | 'okafor'));
         const p = npcs?.actor(id, false)?.position;
@@ -3569,7 +3594,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               hud.setFade(0, 0.4);
               Object.assign(game.flags, base);
               for (const [, , add] of steps.slice(0, upto + 1)) Object.assign(game.flags, add);
-              sequences?.start('action_restore');
+              // The stairwell has its own checkpoint restore below. Episode 1's scene also moves Priya in Medbay.
+              if (level!.source.id === 'slice01') sequences?.start('action_restore');
               // A jump into a scene starts it at its tag before Jay is placed, so the landing wins over any place the
               // fast-forwarded steps put him.
               const into = steps[upto]![3];

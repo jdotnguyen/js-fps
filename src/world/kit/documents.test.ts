@@ -29,6 +29,14 @@ test('no document, no interaction', () => {
   assert.equal(build({ look: 'sheet' }).interactions?.length ?? 0, 0);
 });
 
+test('sign-in stationery keeps its own document id and does not add an interaction for the pencil', () => {
+  const out = build({ doc: 'visitor_log', look: 'clipboard', form: 'sign-in' });
+  assert.equal(out.interactions?.length, 1);
+  const emitted: unknown[] = [];
+  out.interactions[0]!.use((event, data) => emitted.push([event, data]));
+  assert.deepEqual(emitted, [['document:open', { id: 'visitor_log' }]]);
+});
+
 // readable-documents "Badges, vials and screens are readable too" (openspec ep02-jay-pass D9).
 for (const look of ['badge', 'vial']) {
   test(`a ${look} lies on the floor and opens its document`, () => {

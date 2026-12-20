@@ -10,7 +10,7 @@ import { SAMPLE_URLS, TOPSIDE_CROWD, type SampleName } from '../audio/sounds.ts'
 import type { Settings } from '../core/settings.ts';
 import { validate } from '../core/validate.ts';
 import sceneJson from '../data/episodes/ep01/cinematic/topside_call.json' with { type: 'json' };
-import chapterJson from '../data/episodes/ep01/dialogue/topside_call.json' with { type: 'json' };
+import chapterJson from '../data/dialogue/topside_call.json' with { type: 'json' };
 import speakersJson from '../data/dialogue/speakers.json' with { type: 'json' };
 import { posesJson } from '../data/poseFiles.ts';
 import { validateTopsideCall, type TopsideCallScene } from '../data/types/cinematic.ts';
@@ -51,7 +51,7 @@ const TOPSIDE = 'topside';
 
 /** The scene's data, validated (data/episodes/ep01/cinematic and dialogue). */
 function loadData(): SceneData & { scene: TopsideCallScene } {
-  const chapter = validate(validateChapter, chapterJson, 'data/episodes/ep01/dialogue/topside_call.json');
+  const chapter = validate(validateChapter, chapterJson, 'data/dialogue/topside_call.json');
   const lines = new Map(chapter.lines.map((l) => [l.id, l]));
   const check = validateTopsideCall({ lines: new Map(chapter.lines.map((l) => [l.id, l.speaker])), poses: new Set(Object.keys(posesJson.poses)), sounds: new Set(Object.keys(SAMPLE_URLS)) });
   const scene = validate(check, sceneJson, 'data/episodes/ep01/cinematic/topside_call.json');

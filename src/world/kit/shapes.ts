@@ -42,6 +42,19 @@ export function lathe(profile: Array<[number, number]>, segments = 24): THREE.La
   );
 }
 
+/** Closed profile for window reveals. The dimensions are half extents. */
+export function roundedOutline(p: THREE.Path, x: number, y: number, r: number): void {
+  p.moveTo(-x + r, y);
+  p.lineTo(x - r, y);
+  p.quadraticCurveTo(x, y, x, y - r);
+  p.lineTo(x, -y + r);
+  p.quadraticCurveTo(x, -y, x - r, -y);
+  p.lineTo(-x + r, -y);
+  p.quadraticCurveTo(-x, -y, -x, -y + r);
+  p.lineTo(-x, y - r);
+  p.quadraticCurveTo(-x, y, -x + r, y);
+}
+
 /** Flat plate extruded from a rounded rectangle with a bevel (wall plates, hatches). */
 export function plate(w: number, h: number, depth: number, corner = 0.04, bevel = 0.012): THREE.ExtrudeGeometry {
   const s = new THREE.Shape();

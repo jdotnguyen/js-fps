@@ -3,15 +3,16 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { getSignalLock } from '../../game/signalLock.ts';
 import { numParam, PieceBuilder, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
-import { buildPressureTube } from './skybridgeTube.ts';
+import { bridgeLampPositions, buildPressureTube } from './skybridgeTube.ts';
 import { buildBridgeOcean } from './skybridgeOcean.ts';
+import { dressPressureSeal } from './relayAftermath.ts';
 import { RELAY_STATION_PROPS } from './relayStation.ts';
 
 /**
  * Episode 3 Ocean Glass Skybridge & Surface Relay kit pieces (openspec ep03-skybridge-and-relay D1):
  * - `skybridge_tube`: arched 270-degree ocean-glass skybridge spanning B01_skybridge (24 m unless `length`; Episode 03
  *   uses 20 m, its south cell being the front office, height `4.4m`).
- * - `relay_booth_partition`: 12 m laminated observation-glass divider separating H01_relay_gallery and H02_hale_booth, with
+ * - `relay_booth_partition`: 4 m laminated observation-glass divider separating H01_relay_gallery and H02_hale_booth, with
  *   depth gauges on its booth face and the local interlock switch and lamp on its gallery face.
  * - `relay_signal_console`: Surface Relay oscilloscope console gated by Hale's booth flood interlock.
  * - `relay_buoy_rig`: exterior abyssal distress buoy launch cradle & ascending blinking beacon outside H01's north glass.
@@ -46,7 +47,7 @@ export function skybridgeTubeCollision(length = SKYBRIDGE_LENGTH): SkybridgeColl
     { min: [-2.1, 0, -halfL], max: [-1.62, SKYBRIDGE_HEIGHT, halfL], surface: 'metal', tag: 'skybridge:wall_w' },
     { min: [1.62, 0, -halfL], max: [2.1, SKYBRIDGE_HEIGHT, halfL], surface: 'metal', tag: 'skybridge:wall_e' },
     // Mid-bridge structural schematic console plinth tucked flush on the East curb
-    { min: [1.1, 0, -0.65], max: [1.62, 1.25, 0.65], surface: 'metal', tag: 'skybridge:map_pedestal' },
+    { min: [1.1, 0, -0.51], max: [1.62, 1.38, 0.51], surface: 'metal', tag: 'skybridge:map_pedestal' },
   ];
 }
 
@@ -139,24 +140,48 @@ function makeRelayConsoleTexture(status: 'locked' | 'ready' | 'flushed'): THREE.
 
 function makeSkybridgeMapScreenTexture(): THREE.Texture {
   return makeCanvasTex(512, 256, (ctx) => {
-    ctx.fillStyle = '#07151c';
+    ctx.fillStyle = '#041921';
     ctx.fillRect(0, 0, 512, 256);
-    ctx.strokeStyle = '#48b8d8';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(6, 6, 500, 244);
-    ctx.fillStyle = '#bfefff';
-    ctx.font = 'bold 22px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('B01 SKYBRIDGE // HULL TELEMETRY', 22, 42);
-    ctx.fillStyle = '#7cd4ea';
-    ctx.font = '18px ui-monospace, Menlo, Consolas, monospace';
-    ctx.fillText('DEPTH: 3,808M  EXT PRESSURE: 38.4 MPa', 22, 84);
-    ctx.fillText('SOUTH: C01 CONSERVATORY DOME', 22, 122);
-    ctx.fillText('NORTH: H01 RELAY GALLERY / H02 BOOTH', 22, 156);
-    ctx.fillStyle = '#f2b852';
-    ctx.fillText('NOTICE: H02 BOOTH SEALED · MANUAL LOCK', 22, 198);
-    ctx.fillStyle = '#d4eef7';
-    ctx.fillText('PRESS [E] TO INSPECT FULL SCHEMATIC', 22, 232);
+    ctx.fillStyle = '#98e5f6';
+    ctx.font = 'bold 25px monospace';
+    ctx.fillText('09   /   SKYBRIDGE', 20, 39);
+    ctx.font = '18px monospace';
+    ctx.fillText('38.4 MPa EXT', 353, 38);
+    ctx.fillRect(20, 55, 472, 2);
+    // Facing east, the relay is to the left. Match the view through the tube.
+    ctx.fillRect(66, 110, 380, 5);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 24px monospace';
+    for (const [x, id, label] of [[66, 'H01', 'RELAY'], [256, 'B01', 'YOU ARE HERE'], [446, 'E03', 'SIGNALS']] as const) {
+      ctx.fillStyle = x === 256 ? '#ffbc58' : '#98e5f6';
+      ctx.fillRect(x - 10, 102, 20, 20);
+      ctx.fillText(id, x, 91);
+      ctx.fillText(label, x, 157);
+    }
+    ctx.fillStyle = '#123d49';
+    ctx.fillRect(0, 184, 512, 72);
+    ctx.fillStyle = '#beeff8';
+    ctx.fillText('INSPECT DECK SCHEMATIC', 256, 230);
+    ctx.fillStyle = 'rgba(0, 9, 12, 0.24)';
+    for (let y = 0; y < 256; y += 4) ctx.fillRect(0, y, 512, 1);
   });
+}
+
+function routePlate(north: boolean): THREE.Mesh {
+  const map = makeCanvasTex(384, 256, ctx => {
+    ctx.fillStyle = '#0b1d26';
+    ctx.fillRect(0, 0, 384, 256);
+    ctx.fillStyle = '#e3f1e8';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 128px monospace';
+    ctx.fillText(north ? 'H01' : 'E03', 192, 123);
+    ctx.fillStyle = north ? '#ffc161' : '#86d4e1';
+    ctx.fillRect(0, 154, 384, 102);
+    ctx.fillStyle = '#10202a';
+    ctx.font = 'bold 55px monospace';
+    ctx.fillText(north ? 'RELAY' : 'SIGNALS', 192, 224);
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.558, 0.372), new THREE.MeshBasicMaterial({ map }));
 }
 
 const skybridgeTubePiece: PieceDef = {
@@ -171,26 +196,29 @@ const skybridgeTubePiece: PieceDef = {
     if (length < 12 || length % 4 !== 0) throw new Error(`skybridge_tube: length is a whole number of 4 m cells from 12 m, not ${length}`);
     const lampAt = length / 2 - 4;
 
-    const steelDark = new THREE.MeshStandardMaterial({ color: 0x1e2930, roughness: 0.6, metalness: 0.7 });
     const sea = buildBridgeOcean();
     g.add(buildPressureTube(length), sea.root);
     b.tick(t => sea.update(t));
 
     // Mid-bridge hull telemetry pedestal on the East curb (paired with `ep03_skybridge_map` document screen)
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.08, 0.96), steelDark);
-    ped.position.set(1.36, 0.54, 0);
-    ped.castShadow = true;
-    ped.receiveShadow = true;
     const mapScreenMat = new THREE.MeshBasicMaterial({ map: makeSkybridgeMapScreenTexture() });
     const mapScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.44), mapScreenMat);
-    mapScreen.position.set(1.12, 1.12, 0);
+    mapScreen.name = 'skybridge:schematic';
+    mapScreen.position.set(1.1, 1.12, 0);
     mapScreen.rotation.y = -Math.PI / 2;
-    mapScreen.rotation.z = 0;
-    g.add(ped, mapScreen);
+    g.add(mapScreen);
+    for (const end of [-1, 1]) {
+      const plate = routePlate(end < 0);
+      plate.position.set(-1.395 * end, 2.285, end * (length / 2 - 0.4));
+      plate.rotation.y = end < 0 ? 0 : Math.PI;
+      g.add(plate);
+    }
 
-    // Overhead light slots along the spine beam
-    for (const lz of [-lampAt, 0, lampAt]) {
-      b.light([0, 3.48, lz], 'ceiling', 0, undefined, { aim: [0, -1, 0], cone: 65, embedded: true });
+    // Keep the crew readable on Low and when the adjacent rooms own the shadow pool.
+    for (const z of bridgeLampPositions(length)) {
+      b.light([0, 3.48, z], 'ceiling', 0, undefined, {
+        aim: [0, -1, Math.sign(z) * 0.38], cone: 65, fill: { share: 0.55, ahead: 0.52 }, embedded: true,
+      });
     }
 
     g.traverse((o) => {
@@ -225,7 +253,7 @@ const skybridgeTubePiece: PieceDef = {
 };
 
 /** Where the partition's local interlock (switch and lamp) sits on its gallery face, piece space (ep03-relay-finale-polish D3). */
-export const PARTITION_INTERLOCK_Z = 2.1;
+export const PARTITION_INTERLOCK_Z = -1.8;
 
 const relayBoothPartitionPiece: PieceDef = {
   id: 'relay_booth_partition',
@@ -247,42 +275,41 @@ const relayBoothPartitionPiece: PieceDef = {
       roughness: 0.06,
       metalness: 0.1,
       transparent: true,
-      opacity: 0.09,
+      opacity: 0.052,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     const lampMat = new THREE.MeshStandardMaterial({ color: 0xff6b52, emissive: 0xff3b24, emissiveIntensity: 2.4, roughness: 0.25 });
 
     const rail = new THREE.MeshStandardMaterial({ color: 0xa07438, roughness: 0.43, metalness: 0.62 });
-    const spanZ = 12.0;
-    const height = 5.0;
-    const sillH = 0.96;
+    const spanZ = 4.0;
+    const height = 3.5;
+    const sillH = 0.80;
     // Lower knee wall with its bolted cap, and the upper transom header
     b.add(new THREE.BoxGeometry(0.24, sillH, spanZ), steelMat, new THREE.Matrix4().makeTranslation(0, sillH / 2, 0));
     b.add(new THREE.BoxGeometry(0.4, 0.08, spanZ), trimMat, new THREE.Matrix4().makeTranslation(0, sillH + 0.04, 0));
     b.add(new THREE.BoxGeometry(0.28, 1.25, spanZ), steelMat, new THREE.Matrix4().makeTranslation(0, height - 0.625, 0));
     b.add(new THREE.BoxGeometry(0.4, 0.1, spanZ), trimMat, new THREE.Matrix4().makeTranslation(0, height - 1.25 - 0.05, 0));
-    for (let z = -spanZ / 2 + 0.25; z < spanZ / 2; z += 0.5) {
+    for (let z = -1.75; z < 2; z += 0.5) {
       for (const x of [-0.16, 0.16]) b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 8), boltMat, new THREE.Matrix4().makeTranslation(x, sillH + 0.095, z));
     }
 
     // Scuffed handrail on the dry side, with two returns around the interlock.
-    for (const [start, stop] of [[-5.83, 1.69], [2.51, 5.83]] as const) {
-      b.add(new THREE.CylinderGeometry(0.027, 0.027, stop - start, 12), rail, at(-0.172, 0.79, (start + stop) / 2, Math.PI / 2));
+    for (const [start, stop] of [[-1.63, 1.83]] as const) {
+      b.add(new THREE.CylinderGeometry(0.027, 0.027, stop - start, 12), rail, at(-0.172, 0.61, (start + stop) / 2, Math.PI / 2));
       for (const z of [start, (start + stop) / 2, stop]) {
-        b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.085, 8), rail, at(-0.145, 0.79, z, 0, 0, Math.PI / 2));
+        b.add(new THREE.CylinderGeometry(0.022, 0.022, 0.085, 8), rail, at(-0.145, 0.61, z, 0, 0, Math.PI / 2));
       }
     }
-    for (const z of [-4, 0, 4]) {
+    for (const z of [0]) {
       b.add(rounded(0.041, 0.364, 0.86, 0.019, 1), trimMat, at(-0.126, 0.367, z));
       for (let i = 0; i < 7; i++) b.add(new THREE.BoxGeometry(0.038, 0.021, 0.73), steelMat, at(-0.144, 0.244 + i * 0.04, z, 0, 0, 0.38));
     }
 
-    // 4 heavy vertical pressure mullions framing three wide observation bays, each with a depth gauge on its booth face
-    for (const mz of [-5.88, -2.0, 2.0, 5.88]) {
+    // Two pressure mullions framing a single observation bay, each with a depth gauge on its booth face
+    for (const mz of [-1.88, 1.88]) {
       b.add(new THREE.BoxGeometry(0.26, height, 0.22), trimMat, new THREE.Matrix4().makeTranslation(0, height / 2, mz));
-      if (Math.abs(mz) > 5) continue;
-      for (let i = 0; i <= 11; i++) {
+      for (let i = 0; i <= 4; i++) {
         const y = sillH + 0.1 + i * 0.25;
         const long = i % 4 === 0;
         b.add(new THREE.BoxGeometry(0.012, long ? 0.03 : 0.018, long ? 0.2 : 0.11), markMat, new THREE.Matrix4().makeTranslation(0.136, y, mz + (long ? 0 : -0.045)));
@@ -290,14 +317,33 @@ const relayBoothPartitionPiece: PieceDef = {
     }
 
     const paneH = height - 1.25 - sillH;
-    for (const x of [-0.035, 0.035]) {
+    for (const x of [0.085]) {
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(spanZ - 0.2, paneH), glassMat);
       pane.position.set(x, sillH + paneH / 2, 0);
-      pane.rotation.y = Math.PI / 2;
+      pane.rotation.set(0, Math.PI / 2, -0.058, 'ZXY');
       pane.renderOrder = 3;
       g.add(pane);
     }
 
+    // Sloping pressure gasket, bolted kick panels and a boxed return beside the door.
+    const gasket = new THREE.MeshStandardMaterial({ color: 0x10171c, roughness: 0.81 });
+    for (const y of [sillH + 0.1, height - 1.36]) {
+      b.add(new THREE.BoxGeometry(0.25, 0.06, 3.96), gasket, at(0.04, y, 0));
+      b.add(new THREE.BoxGeometry(0.044, 0.028, 3.96), rail, at(-0.155, y - 0.045, 0));
+    }
+    for (const z of [-1.88, 1.88]) {
+      b.add(new THREE.BoxGeometry(0.36, 1.32, 0.12), gasket, at(0.085, 1.52, z, 0, 0, -0.058));
+      for (let i = 0; i < 5; i++) b.add(new THREE.CylinderGeometry(0.024, 0.024, 0.05, 6), boltMat, at(-0.136, 0.98 + 0.283 * i, z, 0, 0, Math.PI / 2));
+    }
+    for (let i = 0; i < 4; i++) {
+      const z = i - 1.5;
+      b.add(rounded(0.06, 0.67, 0.95, 0.025), trimMat, at(-0.124, 0.39, z));
+      b.add(new THREE.BoxGeometry(0.03, 0.042, 0.94), rail, at(-0.165, 0.67, z));
+    }
+    const downlight = new THREE.MeshStandardMaterial({ color: 0xffdeb1, emissive: 0xffba6b, emissiveIntensity: 1.6 });
+    b.add(rounded(0.48, 0.112, 1.08, 0.044), steelMat, at(-0.04, 2.29, 0.22));
+    b.add(rounded(0.32, 0.024, 0.94, 0.008), downlight, at(-0.04, 2.224, 0.22));
+    b.light([-0.02, 2.18, 0.22], 'wall', 0, undefined, { aim: [0.14, -1, 0.5], cone: 68, embedded: true, emissive: downlight });
     // Local interlock on the gallery face: a switch box with its release lever and the lamp above it.
     b.add(new THREE.BoxGeometry(0.12, 0.42, 0.3), steelMat, new THREE.Matrix4().makeTranslation(-0.19, 1.3, PARTITION_INTERLOCK_Z));
     b.add(new THREE.BoxGeometry(0.02, 0.5, 0.36), trimMat, new THREE.Matrix4().makeTranslation(-0.13, 1.3, PARTITION_INTERLOCK_Z));
@@ -321,22 +367,33 @@ const relayBoothPartitionPiece: PieceDef = {
     });
     b.dynamic(g);
 
+    dressPressureSeal(b);
     // Full solid barrier sealing H02_hale_booth off from H01_relay_gallery
-    b.solid(-0.18, 0, -spanZ / 2, 0.18, height, spanZ / 2, 'metal');
+    b.solid(-0.18, 0, -2, 0.18, height, 2, 'metal');
 
+    let ready = false;
     let released = false;
     let leverAngle = 0;
-    const setReleased = (on: boolean, instant: boolean): void => {
-      released = on;
-      lampMat.color.setHex(on ? 0x5cf5c8 : 0xff6b52);
-      lampMat.emissive.setHex(on ? 0x2ad9a6 : 0xff3b24);
+    const setStatus = (status: string, instant: boolean): void => {
+      ready = status === 'ready';
+      released = ready || status === 'flushed';
+      lampMat.color.setHex(ready ? 0x5cf5c8 : released ? 0x72baff : 0xff6b52);
+      lampMat.emissive.setHex(ready ? 0x2ad9a6 : released ? 0x3988cb : 0xff3b24);
       if (instant) {
-        leverAngle = on ? -1.2 : 0;
+        leverAngle = released ? -1.2 : 0;
         lever.rotation.z = leverAngle;
       }
     };
-    b.on('relay:interlock_state', (payload) => setReleased(Boolean((payload as { unlocked?: boolean } | undefined)?.unlocked), false));
-    b.on('level:reset', () => setReleased(false, true));
+    // The green switch and the scope operate the same latch and retain the same dial settings.
+    b.interact({
+      id: 'relay_wall_switch',
+      prompt: 'Operate Surface Relay Signal Lock',
+      box: { min: [-0.54, 1.04, PARTITION_INTERLOCK_Z - 0.21], max: [-0.12, 1.79, PARTITION_INTERLOCK_Z + 0.21] },
+      enabled: () => ready,
+      use: (emit) => emit('signal:open', { id: 'relay_signal_console', lockId: relayLock.id }),
+    });
+    b.on('relay:console_state', (payload) => setStatus((payload as { status: string }).status, false));
+    b.on('level:reset', () => setStatus('locked', true));
     b.tick((_t, dt) => {
       // The lever drops as the interlock releases.
       const target = released ? -1.2 : 0;
@@ -610,13 +667,15 @@ const relayBuoyRigPiece: PieceDef = {
         openClamps(1);
       }
     });
-    b.on('level:reset', () => {
+    const resetLaunch = (): void => {
       launched = false;
       launchAge = 0;
       buoy.position.set(0, 1.9, 0);
       openClamps(0);
       beaconMat.emissiveIntensity = 1.2;
-    });
+    };
+    b.on('level:reset', resetLaunch);
+    b.on('relay:clear', resetLaunch);
 
     b.tick((t, dt) => {
       if (launched) {

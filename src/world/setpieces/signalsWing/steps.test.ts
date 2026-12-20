@@ -168,7 +168,7 @@ test('Giles comes in on an empty pistol or after 20 s, once', () => {
   assert.ok(fight.update(0.1, 12, true), 'badly hurt: he does not wait for the clock');
 });
 
-test('each wave takes the nearest staff out of sight first, and never runs short while any lie there', () => {
+test('office rises never fill empty slots with visible or nearby staff', () => {
   const lying = [
     { id: 'near_seen', x: 4, z: 0, inView: true },
     { id: 'near_behind', x: -5, z: 0, inView: false },
@@ -176,6 +176,6 @@ test('each wave takes the nearest staff out of sight first, and never runs short
     { id: 'far_behind', x: -12, z: 0, inView: false },
   ];
   assert.deepEqual(pickWave(lying, { x: 0, z: 0 }, 2), ['near_behind', 'far_behind']);
-  assert.deepEqual(pickWave(lying, { x: 0, z: 0 }, 3), ['near_behind', 'far_behind', 'near_seen']);
-  assert.equal(pickWave(lying, { x: 0, z: 0 }, 9).length, 4);
+  assert.deepEqual(pickWave(lying, { x: 0, z: 0 }, 9), ['near_behind', 'far_behind']);
+  assert.deepEqual(pickWave(lying, { x: -2, z: 0 }, 1), ['near_behind']);
 });

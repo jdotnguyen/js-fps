@@ -230,6 +230,35 @@ test('only the north Deck 4 landing starts two failures, even if the player paus
   inst.dispose();
 });
 
+test('the secured door keeps taking blows out of earshot of Giles until the locks fail', () => {
+  const { level, events } = fakeLevel();
+  const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;
+  inst.setActors?.({ feet: () => ({ x: 4.8, y: 32, z: -4.3 }) });
+  let hits = 0;
+  let locks = 0;
+  events.on('stairwell:lock_failed', () => locks++);
+  events.on('stairwell:sound', cue => {
+    if (cue.sound !== 'stairwellBulkheadHit') return;
+    hits++;
+    assert.equal(locks, 0, 'pounding yields to the lock failures');
+    assert.ok(cue.at && cue.at.y < DECK_HEIGHT && cue.at.x < 0);
+    assert.ok(cue.refDistance && cue.refDistance >= DECK_HEIGHT * 2, 'the blows carry up the shaft');
+  });
+  secureDoor(events);
+  for (const y of [4, 8, 4, 8]) {
+    const before = hits;
+    for (let i = 0; i < 100; i++) inst.update?.(0.1, { ...deck4, y });
+    assert.ok(hits > before);
+  }
+  assert.equal(locks, 0);
+  inst.update?.(0.1, deck4);
+  for (let i = 0; i < 80; i++) inst.update?.(0.1, { ...deck4, y: 8 });
+  assert.equal(locks, 2);
+  events.emit('stairwell:restore', { state: 'inspect' });
+  for (let i = 0; i < 100; i++) inst.update?.(0.1, { ...deck4, y: 0 });
+  inst.dispose();
+});
+
 test('secured restore cancels an unfinished failure, returns Giles to the stairs and permits one fresh breach', () => {
   const { level, events } = fakeLevel();
   const inst = createStairwellChase({ loadModel: async () => null }).attach(level)!;

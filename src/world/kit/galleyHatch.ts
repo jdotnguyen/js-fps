@@ -54,22 +54,6 @@ export const galleyHatch: PieceDef = {
   },
 };
 
-/** Brass reading light with a pleated linen shade on the lounge table. */
-export const readingLamp: PieceDef = {
-  id: 'commons_reading_lamp', family: 'prop', footprint: [0, 0],
-  generate(_p, _rng, m) {
-    const pb = new PieceBuilder();
-    const { amber, glow } = commonsFinish(m);
-    pb.add(lathe([[0.132, 0], [0.132, 0.025], [0.057, 0.054], [0.028, 0.09], [0.014, 0.11],
-      [0.014, 0.5], [0.053, 0.55], [0.053, 0.61]], 20), amber, at(0, 0, 0));
-    pb.add(new THREE.CylinderGeometry(0.13, 0.221, 0.275, 24), glow, at(0, 0.6, 0));
-    for (const [r, y] of [[0.131, 0.736], [0.221, 0.463]] as const) {
-      pb.add(new THREE.TorusGeometry(r, 0.006, 6, 24), amber, at(0, y, 0, Math.PI / 2));
-    }
-    return pb.build();
-  },
-};
-
 /** Cork board with pinned mess photographs and shift slips. Faces local -Z. */
 export const crewBoard: PieceDef = {
   id: 'commons_pinboard', family: 'prop', footprint: [0, 0],

@@ -325,16 +325,15 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
   stencil.position.set(0.055, 2.87, -5.823);
   root.add(stencil);
 
-  // Broken sheen on the worn concrete between the drain and lift. Each damp patch
-  // reflects the actual lamps through a mottled roughness mask.
+  // The repeating texture carries only the fine grain of the painted concrete.
   const damp = m.texture(1024, 1024, (ctx) => {
     ctx.fillStyle = '#8f9390';
     ctx.fillRect(0, 0, 1024, 1024);
     for (let i = 0; i < 3100; i++) {
       const x = random() * 1024, y = random() * 1024;
-      const r = 4 + random() ** 4 * 86;
+      const r = 4 + random() ** 4 * 38;
       const gradient = ctx.createRadialGradient(x, y, 0, x, y, r);
-      gradient.addColorStop(0, i % 2 === 0 ? '#162531cf' : '#fcf8ea9b');
+      gradient.addColorStop(0, i % 2 === 0 ? '#16253178' : '#fcf8ea61');
       gradient.addColorStop(1, '#6d726c00');
       ctx.fillStyle = gradient;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -347,17 +346,30 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
   damp.wrapS = damp.wrapT = THREE.RepeatWrapping;
   damp.repeat.set(3, 4);
   damp.anisotropy = 8;
-  const sheen = new THREE.Mesh(new THREE.PlaneGeometry(12, 16), m.own(new THREE.MeshStandardMaterial({
-    color: 0x657176, map: damp, roughnessMap: damp, roughness: 0.39, metalness: 0.22,
-    bumpMap: damp, bumpScale: 0.006, transparent: true, opacity: 0.56, depthWrite: false,
+  // Weight the film once in lobby metres. The channel stays damp along its
+  // length and the service valves leave a smaller trace at the wall.
+  const lane = new THREE.PlaneGeometry(12, 16, 48, 32);
+  const vertices = lane.getAttribute('position');
+  const film = new THREE.BufferAttribute(new Float32Array(vertices.count * 4), 4);
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), z = 2 - vertices.getY(i);
+    const width = 0.85 + 0.21 * Math.sin(z * 1.6) + 0.14 * Math.sin(z * 3.5);
+    const channel = 1 - THREE.MathUtils.smoothstep(Math.abs(x - 0.69), 0.14, width);
+    const valves = 1 - THREE.MathUtils.smoothstep(Math.hypot(x + 5.72, (z + 1.6) * 0.54), 0.2, 1.55);
+    film.setXYZW(i, 1, 1, 1, 0.4 * Math.max(channel, valves));
+  }
+  lane.setAttribute('color', film);
+  const sheen = new THREE.Mesh(lane, m.own(new THREE.MeshStandardMaterial({
+    color: 0x657176, map: damp, roughnessMap: damp, roughness: 0.68, metalness: 0.06,
+    bumpMap: damp, bumpScale: 0.004, transparent: true, vertexColors: true, depthWrite: false,
   })));
   sheen.rotation.x = -Math.PI / 2;
   sheen.position.set(0, 0.004, 2);
   sheen.receiveShadow = true;
   root.add(sheen);
 
-  // Diffuse splash from the fixed task lights on the wet lane, broken up by
-  // the same roughness variation as the floor. Only the gloss follows the eye.
+  // Broad, low-contrast spill from the fixed task lights. Only the narrow
+  // damp areas beside the drain and valves catch a moving highlight.
   const spill = m.texture(512, 512, (ctx) => {
     const falloff = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
     falloff.addColorStop(0, '#ffffffed');
@@ -368,7 +380,7 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
     ctx.fillRect(0, 0, 512, 512);
     ctx.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 7000; i++) {
-      ctx.fillStyle = i % 2 ? '#000000cd' : '#00000046';
+      ctx.fillStyle = i % 2 ? '#00000032' : '#00000014';
       ctx.fillRect(random() * 512, random() * 512, 5 + random() * 40, 1 + random() * 2);
     }
   });
@@ -381,12 +393,12 @@ export function buildLobbyDetail(root: THREE.Group, leaf: THREE.Group, m: Return
     m.circuit.push(mat);
     return mat;
   };
-  const amber = reflected(spill, 0xff912d, 0.71);
-  const cool = reflected(spill, 0x88e2ee, 0.52);
+  const amber = reflected(spill, 0xff912d, 0.086);
+  const cool = reflected(spill, 0x88e2ee, 0.09);
   for (const [x, z, w, h, mat] of [
-    [-4.47, 1.96, 1.12, 4.85, amber], [-2, -1.95, 1.29, 7.63, amber],
-    [-0.37, -3.23, 0.78, 4.6, amber], [-4.3, -3.05, 0.84, 4.2, cool],
-    [-4.95, -1.98, 0.66, 3.01, cool], [1.14, -3.65, 0.59, 3.7, cool],
+    [-4.47, 1.96, 1.65, 3.1, amber], [-2, -1.95, 2.18, 4.5, amber],
+    [-0.37, -3.23, 1.36, 2.6, amber], [-4.3, -3.05, 1.52, 2.7, cool],
+    [-4.95, -1.98, 1.15, 2.22, cool], [1.14, -3.65, 1.06, 2.4, cool],
   ] as const) {
     const bounce = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     bounce.rotation.x = -Math.PI / 2;

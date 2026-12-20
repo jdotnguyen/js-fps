@@ -84,6 +84,33 @@ test('porthole is ignored on kits other than the pressure door', () => {
   assert.equal(build(true, 'bulkhead').porthole, false);
 });
 
+test('the reader stays accessible from either side and the slide hardware clears the open passage', () => {
+  for (const kit of ['pressure_slide', 'glass_slide'] as const) {
+    const door = buildDoor(kit, 3.6, () => 'locked', new Rng(1), mats, { front: 'gallery', back: 'admin' });
+    const frame = door.frame.object;
+    frame.updateMatrixWorld(true);
+    for (const fraction of [0, 0.42, 1, 0]) {
+      door.setOpen(fraction);
+      door.leaves.updateMatrixWorld(true);
+      for (const child of door.leaves.children) {
+        if (child instanceof THREE.Mesh) {
+          const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(child.quaternion);
+          for (const dx of [-0.088, 0, 0.088]) {
+            const origin: THREE.Vector3 = child.position.clone().add(normal);
+            origin.x += dx;
+            const ray: THREE.Raycaster = new THREE.Raycaster(origin, normal.clone().negate(), 0, 1.1);
+            assert.equal(ray.intersectObjects([frame, door.leaves], true)[0]?.object, child, kit + ' reader is unobstructed');
+          }
+        } else {
+          const box = new THREE.Box3().setFromObject(child);
+          assert.ok(box.min.z >= door.closedBox.min[2] && box.max.z <= door.closedBox.max[2], kit + ' hardware fits in the pocket');
+          if (fraction === 1) assert.ok(box.max.x < -0.96 || box.min.x > 0.96, kit + ' clears the passage');
+        }
+      }
+    }
+  }
+});
+
 /** The material name of the first leaf face a ray hits through the closed +X leaf, from the front (+Z) or the back. */
 function leafFaceFrom(door: ReturnType<typeof buildDoor>, front: boolean): string | undefined {
   door.setOpen(0);

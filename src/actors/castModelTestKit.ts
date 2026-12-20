@@ -50,7 +50,7 @@ export async function loadWithoutTextures(url: URL): Promise<THREE.Group> {
   return gltf.scene;
 }
 
-export type MainCastModel = 'mechanic' | 'doctor' | 'priya' | 'hale' | 'office_3' | 'bram' | 'heins' | 'ruiz' | 'sung';
+export type MainCastModel = 'assistant' | 'mechanic' | 'doctor' | 'priya' | 'hale' | 'office_3' | 'bram' | 'heins' | 'ruiz' | 'sung';
 
 const models = validateBodyModelTable(bodyModelsJson, 'data/bodyModelFiles.ts');
 

@@ -143,6 +143,8 @@ export interface SessionHooks {
  * wiring (some are not made yet then).
  */
 export interface SessionServices {
+  /** Current cast rig for contact passes after the director has animated the actor. */
+  npcBody(id: string): import('../actors/humanoid.ts').Humanoid | null;
   readonly events: EventBus;
   readonly audio: AudioEngine;
   readonly level: Level;
@@ -155,6 +157,8 @@ export interface SessionServices {
   readonly flashlight: Flashlight;
   readonly collisionWorld: CollisionWorld | null;
   readonly physicsProps: PhysicsProps | null;
+  /** Only present while rigid-body ragdolls are enabled and loaded. */
+  readonly ragdollWorld: import('../physics/world.ts').PhysicsWorld | null;
   /** The developer jump the session was opened with (`?jump=` under `?debug`), or null. */
   readonly debugJump: string | null;
   readonly input: Input | null;

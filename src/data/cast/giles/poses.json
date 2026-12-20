@@ -10,6 +10,44 @@
     "foreArm_L": [29, 0, 0]
    }
   },
+  "sit_giles_brace": {
+   "pelvis": [0, -0.067, 0.31],
+   "joints": {
+    "spine": [-16, 0, 0],
+    "chest": [-12, 0, 0],
+    "neck": [9, 0, 0],
+    "head": [5, 0, 0],
+    "thigh_L": [21.8, 0.4, -9.1],
+    "shin_L": [-44.8, 0.1, 4.9],
+    "foot_L": [16.3, 3.9, 13.1],
+    "thigh_R": [25.7, -0.3, 9.6],
+    "shin_R": [-41.9, -0.2, -4.2],
+    "foot_R": [9.5, -3.8, -13.8],
+    "upperArm_L": [19, 0, -9],
+    "foreArm_L": [24, -10, 8],
+    "upperArm_R": [22, 0, 9],
+    "foreArm_R": [25, 10, -8]
+   }
+  },
+  "sit_giles_bench": {
+   "pelvis": [0, -0.391, 0.716],
+   "joints": {
+    "spine": [-6, 0, 0],
+    "chest": [-6, 0, 0],
+    "neck": [4, 0, 0],
+    "head": [3, 0, 0],
+    "thigh_L": [84.9, 0, -10],
+    "shin_L": [-88, 0, 0],
+    "foot_L": [-3, 0, 10],
+    "thigh_R": [84, 0, 10],
+    "shin_R": [-77, 0, 0],
+    "foot_R": [-13, 0, -10],
+    "upperArm_L": [15, 0, -8],
+    "foreArm_L": [54, -10, 8],
+    "upperArm_R": [17, 0, 8],
+    "foreArm_R": [54, 10, -8]
+   }
+  },
   "giles_panic_brace": {
    "pelvis": [
     0,

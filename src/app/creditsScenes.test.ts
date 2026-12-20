@@ -33,10 +33,10 @@ test('the last shift runs before Tokyo without changing earlier credit rolls', a
   assert.ok(await createCreditsScene(makers(built), id, gone));
   assert.deepEqual(built, ['kessler_call']);
   assert.deepEqual(creditsStaging(id), { roll: 'last_shift', afterRoll: true });
-  for (const other of [ep01Json, ep02Json, ep03Json]) {
+  for (const other of [ep01Json, ep02Json, ep03Json, ep04Json]) {
     assert.equal(creditsStaging(other.postCredits).roll, undefined);
-    assert.equal(creditsStaging(other.postCredits).afterRoll, undefined);
   }
+  for (const other of [ep01Json, ep02Json]) assert.equal(creditsStaging(other.postCredits).afterRoll, undefined);
 });
 
 test("Episode 1's credits still build the Topside call (post-credits-scene spec)", async () => {
@@ -53,7 +53,8 @@ test("Episode 2's credits build the Security Room and never the Topside call (po
   assert.deepEqual(built, ['security_room']);
 });
 
-test("Episode 3's credits build its own ambient-only relay_buoy scene (end-credits delta)", async () => {
+test("Episode 3's relay receipt follows the roll", async () => {
+  assert.equal(creditsStaging(ep03Json.postCredits).afterRoll, true);
   const built: string[] = [];
   const scene = await createCreditsScene(makers(built), postCredits(ep03Json, 'ep03/credits.json')!, gone);
   assert.ok(scene);

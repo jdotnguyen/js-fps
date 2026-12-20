@@ -167,10 +167,42 @@ export function buildCrown({ radius, knee, height, sun, aperture }: CrownOptions
       mb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 5, 0.029, 4), iron);
     }
   }
+  // A lightweight cable-suspended bar across the crossing. The diffusers and
+  // their cones use the existing horticulture circuit and its single light.
+  const crossing = [];
+  const railY = 6.5, railZ = 2.8;
+  for (const hz of [-0.14, 0.14]) {
+    box(-1.3, railY, railZ + hz, 10.4, 0.055, 0.055, trim);
+    for (let i = 0; i < 20; i++) {
+      const u = -6.5 + i * 0.52;
+      bar(new V(u, railY, railZ + hz), new V(u + 0.26, railY + 0.32, railZ), 0.016, iron);
+      bar(new V(u + 0.26, railY + 0.32, railZ), new V(u + 0.52, railY, railZ + hz), 0.016, iron);
+    }
+  }
+  box(-1.3, railY + 0.32, railZ, 10.4, 0.05, 0.05, iron);
+  for (const sx of [-6.24, 3.64]) {
+    const anchor = profile(Math.atan2(sx, railZ), Math.acos(Math.hypot(sx, railZ) / radius), 0);
+    bar(new V(sx, railY + 0.32, railZ), anchor, 0.018, trim);
+    box(sx, railY + 0.39, railZ, 0.12, 0.18, 0.13, brass);
+  }
+  for (const sx of [-5, -1.3, 2.4]) {
+    const from = new V(sx, railY - 0.33, railZ);
+    const to = new V(sx - 3.2, -1.15, railZ + 4.8);
+    const axis = to.clone().sub(from).normalize();
+    const pose = new THREE.Matrix4().makeRotationFromQuaternion(
+      new THREE.Quaternion().setFromUnitVectors(new V(0, -1, 0), axis)).setPosition(from);
+    box(sx, railY - 0.14, railZ, 0.14, 0.32, 0.31, iron);
+    mb.add(rounded(1.28, 0.16, 0.42, 0.04), iron, pose);
+    for (const dx of [-0.41, 0, 0.41]) {
+      mb.add(new THREE.BoxGeometry(0.36, 0.04, 0.35), brass, pose.clone().multiply(at(dx, -0.087, 0)));
+      mb.add(new THREE.BoxGeometry(0.31, 0.032, 0.3), lamp, pose.clone().multiply(at(dx, -0.12, 0)));
+    }
+    crossing.push({ from: from.addScaledVector(axis, 0.14), to });
+  }
   const root = mb.build('conservatory_crown');
   for (const mesh of root.children) mesh.castShadow = mesh.receiveShadow = false;
   return {
-    root, lamp, beams,
+    root, lamp, beams, crossing,
     update() {
       warm.emissiveIntensity = sun.emissiveIntensity * 0.15;
     },

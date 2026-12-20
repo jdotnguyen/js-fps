@@ -73,6 +73,25 @@ test('Over budget: a 21k-triangle source comes out at or under a 4,000 budget', 
   assert.ok(r.triangles <= 4000 && r.triangles > 2000, `${r.triangles} triangles`);
 });
 
+test('a smaller material gets its own simplification budget and keeps its primitive order', async () => {
+  const doc = new Document();
+  doc.createBuffer();
+  const leaves = doc.createMaterial('leaves');
+  const trunk = doc.createMaterial('trunk');
+  const scene = doc.createScene();
+  scene.addChild(doc.createNode().setMesh(addSphere(doc, 'crown', 1, 80)));
+  const stem = addSphere(doc, 'stem', 0.5, 36);
+  stem.listPrimitives()[0]!.setMaterial(trunk);
+  scene.addChild(doc.createNode().setMesh(stem));
+  const r = await applyConventions(doc, entry({ triBudget: 2000, materialBudget: { name: 'trunk', triangles: 1400 } }));
+  const primitives = doc.getRoot().listNodes()[0]!.getMesh()!.listPrimitives();
+  assert.equal(primitives[0]!.getMaterial(), leaves);
+  assert.equal(primitives[1]!.getMaterial(), trunk);
+  const kept = primitives[1]!.getIndices()!.getCount() / 3;
+  assert.ok(kept > 1000 && kept <= 1400 && r.triangles <= 2000);
+  await assert.rejects(applyConventions(doc, entry({ materialBudget: { name: 'typo', triangles: 800 } })), /no geometry uses "typo"/);
+});
+
 test('keeps only POSITION, NORMAL and TEXCOORD_0, as unquantized floats', async () => {
   const doc = new Document();
   doc.createBuffer();

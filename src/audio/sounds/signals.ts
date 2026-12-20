@@ -3,6 +3,11 @@
 const oneshot = (name: string): string => `assets/audio/ambience/oneshot-signals-${name}.mp3`;
 
 export const samples = {
+  // Recorded wordless cry, filtered as the water reaches the mouth (CREDITS.md).
+  relayHaleCry: 'assets/vo/react_petrakis_scream_01.mp3',
+  // Ocean window, cut from the water, sub and impact recordings by scripts/relay-foley.mjs.
+  relayShepherdPass: oneshot('shepherd-pass'),
+  relayShepherdImpact: oneshot('shepherd-impact'),
   // ElevenLabs (scripts/ambience-generate.ts, `signals*` entries). Recorded only, no procedural fallback.
   /** Somebody polite knocking on the inside of the waiting room door. */
   signalsKnock: [oneshot('knock-1'), oneshot('knock-2')],

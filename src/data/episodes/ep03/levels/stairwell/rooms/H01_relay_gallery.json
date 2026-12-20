@@ -3,36 +3,30 @@
   "name": "Surface Relay Gallery",
   "area": "relay",
   "palette": "admin",
-  "height": 5,
+  "height": 3.5,
   "visibleFrom": ["B01_skybridge", "H02_hale_booth"],
   "atmosphere": {
     "fog": "#061118",
     "fogDensity": 0.008,
     "ambient": "gallery",
-    "reverb": "large_hall",
+    "reverb": "corridor",
     "ambience": "hull_hum",
     "capture": [4, 34, -104]
   },
   "layout": {
     "cells": [
-      [0, -27],
       [1, -27],
-      [2, -27],
-      [0, -26],
       [1, -26],
-      [2, -26],
-      [0, -25],
-      [1, -25],
-      [2, -25]
+      [1, -25]
     ],
     "deck": 8,
-    "open": ["2,-27,e", "2,-26,e", "2,-25,e"],
-    "wallOverride": { "0,-27,n": "wall_window", "1,-27,n": "wall_window_tall", "2,-27,n": "wall_window" },
+    "open": ["1,-26,e"],
+    "wallOverride": { "1,-27,n": "wall_window_tall" },
     "floor": "floor_tiles",
-    "floorMaterial": "concretePainted",
+    "floorMaterial": "diamond",
     "walls": ["wall_panel", "wall_plain"],
     "ceiling": "ceiling_pipes",
-    "fixtures": [[0, -26], [1, -26], [2, -26], [1, -27]]
+    "fixtures": [[1, -26], [1, -25], [1, -27]]
   },
   "lights": [
     {
@@ -40,90 +34,91 @@
       "slot": 0,
       "pattern": "steady",
       "color": "#9fd2ea",
-      "intensity": 14,
+      "intensity": 9,
       "range": 12,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true,
-      "emissive": 1.3
+      "shaft": 0.014,
+      "emissive": 0.25
     },
     {
       "id": "relay_gal_l1",
       "slot": 1,
       "pattern": "steady",
       "color": "#ffd598",
-      "intensity": 15,
+      "intensity": 10,
       "range": 12,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true,
-      "emissive": 1.3
+      "shaft": 0.014,
+      "emissive": 0.25
     },
     {
       "id": "relay_gal_l2",
       "slot": 2,
       "pattern": "steady",
       "color": "#9fd2ea",
-      "intensity": 13,
+      "intensity": 7,
       "range": 12,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true,
-      "emissive": 1.3
+      "shaft": 0.014,
+      "emissive": 0.25
     },
-    {
-      "id": "relay_gal_l3",
-      "slot": 3,
-      "pattern": "steady",
-      "color": "#ffc077",
-      "intensity": 12,
-      "range": 10,
-      "shadow": true,
-      "backupScale": 1,
-      "ownColor": true,
-      "emissive": 1.3
-    },
+    { "id": "relay_hatch_lamp", "slot": "wall", "pattern": "steady", "color": "#ffb36c", "intensity": 22, "range": 6, "shadow": false, "ownColor": true },
+    { "id": "relay_face_light", "slot": "wall", "pattern": "steady", "color": "#ffce94", "intensity": 6, "range": 4, "shadow": false, "ownColor": true },
     { "id": "relay_buoy_lamp", "slot": "wall", "pattern": "steady", "color": "#ffd29a", "intensity": 15, "range": 6, "shadow": false, "ownColor": true }
   ],
   "props": [
+    { "kit": "relay_aisle", "pos": [4, 32, -98], "rot": 0 },
     { "kit": "relay_gallery_ribs", "pos": [4, 32, -104], "rot": 0 },
-    { "kit": "relay_booth_partition", "pos": [10, 32, -104], "rot": 0 },
-    { "kit": "relay_gallery_intercom", "pos": [9.79, 32, -105.6], "rot": 270 },
-    { "kit": "relay_signal_console", "pos": [6.9, 32, -108.4], "rot": -12 },
+    { "kit": "relay_booth_partition", "pos": [6, 32, -104], "rot": 0 },
+    { "kit": "relay_gallery_intercom", "pos": [5.79, 32, -103.1], "rot": 270 },
+    { "kit": "relay_signal_console", "pos": [2.99, 32, -102.35], "rot": 28 },
     { "kit": "relay_buoy_rig", "pos": [3, 31.2, -113.5], "rot": 0 },
-    { "kit": "security_monitor", "pos": [-1.45, 32, -104], "rot": 270, "params": { "id": "relay_cctv", "camera": "CAM 06  R16 PLATFORM", "feed": "static" } },
+    { "kit": "security_monitor", "pos": [2.55, 32, -104.84], "rot": 270, "params": { "id": "relay_cctv", "camera": "CAM 06  R16 PLATFORM", "feed": "static" } },
+    { "kit": "relay_watch", "pos": [2.55, 32, -104.84], "rot": 270, "params": { "id": "relay_cctv" } },
     {
       "kit": "cctv_wall",
-      "pos": [-1.59, 32, -104],
+      "pos": [2.66, 32, -104.84],
       "rot": 270,
       "params": {
         "id": "relay_cctv",
-        "width": 2.4,
-        "y": 2.35,
+        "width": 1.94,
+        "y": 1.97,
         "live": 0,
         "static": "4|5",
         "feed": "static",
         "labels": "CAM 06  R16 PLATFORM|CAM 05  R16 CONCOURSE|CAM 15  DEPARTURE R15A|CAM 31  UPPER DECK SECURITY|CAM 12  VAULT DOORS|CAM 40  HYDROPONICS"
       }
     },
-    { "kit": "chair", "pos": [-0.35, 32, -104], "rot": 90, "params": { "fixed": true } },
-    { "kit": "chair", "pos": [-0.4, 32, -105.1], "rot": 90, "params": { "fixed": true } },
-    { "kit": "office_desk", "pos": [-1.2, 32, -108.2], "rot": 270, "params": { "width": 1.4, "top": "panel", "papers": 2 } },
-    { "kit": "document", "pos": [-1.1, 32.78, -108], "rot": 255, "params": { "doc": "ep03_okafor_pending_memo", "look": "clipboard", "prompt": "Read Lab B requisition log" } },
-    { "kit": "office_desk", "pos": [8.9, 32, -100.4], "rot": 90, "params": { "width": 1.2, "top": "panel", "papers": 1 } },
-    { "kit": "document", "pos": [8.85, 32.78, -100.6], "rot": 115, "params": { "doc": "ep03_hale_override_log", "look": "folder", "prompt": "Read Relay override dossier" } }
+    { "kit": "chair", "pos": [3.36, 32, -104.32], "rot": 90, "params": { "fixed": true } },
+    { "kit": "chair", "pos": [3.36, 32, -105.46], "rot": 90, "params": { "fixed": true } },
+    { "kit": "document", "pos": [2.89, 32.94, -107.55], "rot": 255, "params": { "doc": "ep03_okafor_pending_memo", "look": "clipboard", "prompt": "Read Lab B requisition log" } },
+    { "kit": "document", "pos": [5.4, 32.94, -107.44], "rot": 115, "params": { "doc": "ep03_hale_override_log", "look": "folder", "prompt": "Read Relay override dossier" } }
+  ],
+  "walks": [
+    { "id": "giles_past_scope", "points": ["relay_giles_spot", [5.35, 32, -101.12], [5.16, 32, -102.02], [4.44, 32, -103.38], "relay_giles_console"] }
   ],
   "anchors": [
-    { "id": "relay_entry", "pos": [4, 32, -99.6], "yaw": 0 },
-    { "id": "relay_giles_spot", "pos": [2.6, 32, -101.2], "yaw": 60 },
-    { "id": "relay_glass_view", "pos": [8.9, 32, -106], "yaw": -90 },
-    { "id": "relay_console_spot", "pos": [6.62, 32, -107.08], "yaw": 0 },
-    { "id": "relay_giles_console", "pos": [5, 32, -106.6], "yaw": 20 },
-    { "id": "relay_giles_cctv", "pos": [-0.35, 32, -104], "yaw": 90 },
-    { "id": "relay_mina_glass", "pos": [9.35, 32, -105.75], "yaw": -106 },
-    { "id": "relay_mina_cctv", "pos": [-0.4, 32, -105.1], "yaw": 90 }
+    { "id": "relay_threshold", "pos": [4, 32, -98.94], "yaw": 0 },
+    { "id": "relay_listen", "pos": [5.36, 32, -99.82], "yaw": 4 },
+    { "id": "relay_booth_corner", "pos": [5.03, 33.35, -104.4], "yaw": 0 },
+    { "id": "relay_entry", "pos": [4.41, 32, -100.76], "yaw": 0 },
+    { "id": "relay_giles_spot", "pos": [4.9, 32, -100], "yaw": 60 },
+    { "id": "relay_glass_view", "pos": [4.6, 32, -102.5], "yaw": -90 },
+    { "id": "relay_console_spot", "pos": [4.23, 32, -101.02], "yaw": 34 },
+    { "id": "relay_giles_console", "pos": [4.08, 32, -104.32], "yaw": -55 },
+    { "id": "relay_giles_approach", "pos": [3.97, 32, -104.32], "yaw": 90 },
+    { "id": "relay_mina_approach", "pos": [3.97, 32, -105.46], "yaw": 90 },
+    { "id": "relay_giles_cctv", "pos": [3.36, 32, -104.32], "yaw": 90 },
+    { "id": "relay_mina_glass", "pos": [5.28, 32, -103.35], "yaw": -93 },
+    { "id": "relay_mina_cctv", "pos": [3.36, 32, -105.46], "yaw": 90 }
   ],
   "triggers": [
-    { "id": "T_relay_enter", "on": "enter", "box": [[0.4, 31.8, -105.8], [9.2, 35.8, -98.8]], "once": true, "emit": "relay:gallery_entered" }
+    { "id": "T_relay_enter", "on": "enter", "box": [[2.1, 31.8, -105.8], [5.9, 35.8, -100.56]], "once": true, "emit": "relay:gallery_entered" }
   ]
 }

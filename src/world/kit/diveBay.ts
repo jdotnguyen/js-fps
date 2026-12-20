@@ -8,6 +8,8 @@ import { NOISE_GLSL } from '../../render/fx/glsl.ts';
 import { flashingState } from '../../render/flashing.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import { rovInspection } from './rovInspection.ts';
+import { whiteboard } from './whiteboard.ts';
+import { displayFrame } from './wallDisplay.ts';
 import { slab } from './shapes.ts';
 import { boolParam, numParam, strParam, PieceBuilder, type PieceDef, type PieceParams } from './types.ts';
 
@@ -525,36 +527,8 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     pb.solid(-W / 2, cy - H / 2, -0.06, W / 2, cy + H / 2, 0);
   },
 
-  /** Dive-log whiteboard (wall-backed). `lines` is a `|`-separated list. */
   whiteboard(p, _rng, _m, pb) {
-    const W = numParam(p, 'width', 1.8);
-    const H = numParam(p, 'height', 1.05);
-    const cy = numParam(p, 'y', 1.55);
-    const lines = strParam(p, 'lines', 'DIVE 214').split('|');
-    pb.add(slab(W + 0.06, H + 0.06, 0.03), P.alu(), at(0, cy, -0.015));
-    const board = paintedDecal(
-      (ctx, w, h) => {
-        ctx.fillStyle = '#eef0ec';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(120,130,140,0.12)';
-        for (let i = 0; i < 40; i++) ctx.fillRect((i * 97) % w, (i * 53) % h, 140, 6);
-        ctx.textAlign = 'left';
-        lines.forEach((line, i) => {
-          const head = i === 0;
-          ctx.fillStyle = line.startsWith('!') ? '#b02a1e' : head ? '#1d3f8a' : '#202326';
-          ctx.font = `${head ? 700 : 500} ${head ? 64 : 44}px "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive`;
-          ctx.fillText(line.replace(/^!/, ''), 34, 80 + (head ? 0 : 30) + i * 62);
-        });
-      },
-      1024,
-      600,
-      'whiteboard',
-      false,
-    );
-    pb.add(new THREE.PlaneGeometry(W, H), board, at(0, cy, -0.032, 0, PI, 0));
-    pb.add(slab(W * 0.6, 0.03, 0.07), P.alu(), at(0, cy - H / 2 - 0.04, -0.05));
-    for (const [x, c] of [[-0.2, P.red()], [-0.1, P.black()], [0.0, paint('markerBlue', 0x1d3f8a, 0.5)]] as const) pb.add(new THREE.CylinderGeometry(0.011, 0.011, 0.13, 8).rotateZ(PI / 2), c, at(x, cy - H / 2 - 0.02, -0.05));
-    pb.solid(-W / 2, cy - H / 2 - 0.06, -0.09, W / 2, cy + H / 2, 0);
+    whiteboard(p, pb);
   },
 
   // ---------------------------------------------------------------- R13a wet vestibule
@@ -868,6 +842,7 @@ const GEN: Record<string, (p: PieceParams, rng: Rng, m: Materials, pb: PieceBuil
     tex.anisotropy = 4;
     const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35, roughness: 0.4 });
     pb.add(slab(W + 0.04, 0.49, 0.02), P.dark(), at(0, y, -0.01));
+    displayFrame(pb, W, 0.45, y, -0.021, 0.02);
     pb.add(new THREE.PlaneGeometry(W, 0.45), mat, at(0, y, -0.021, 0, PI, 0));
   },
 

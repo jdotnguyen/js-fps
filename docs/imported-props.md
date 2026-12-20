@@ -35,6 +35,7 @@ Needs ImageMagick with WebP support on PATH (`magick`, or `convert` on Linux), t
 | `licence`, `author`, `title`, `url` | yes | credit; a CC BY prop also needs a `CREDITS.md` row (a test checks) |
 | `height` | yes | real height in metres; the model is scaled uniformly to it, so source units do not matter |
 | `triBudget` | yes | most triangles; the model is simplified to it |
+| `materialBudget` | no | For example, `{ "name": "island_tree_01", "triangles": 3000 }` simplifies the trunk separately. Other materials share the remaining `triBudget`. Use an exact source material name. |
 | `front` | no | which way the model faces in the file (`-z` default, `+z`, `-x`, `+x`); it is turned to face -Z |
 | `texturePxPerM` | no | texture density, default 1024 px per metre of the largest side (the surface-dressing ceiling for props the player stands next to). Set 512 (the standard's target) for props 1 m or larger, and lower it if the size would round up to 2048 |
 | `keep`, `drop` | no | selectors for the meshes to keep or drop: exact node name, `prefix*`, `mat:<material>`, `#<node index>` (for files with garbled names) |

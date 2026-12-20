@@ -4,13 +4,12 @@ import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
 import { AMBIENT_PRESETS, type AmbientPreset, type LevelData, type RoomData } from '../data/types/level.ts';
 import type { Materials } from '../render/materials.ts';
-import { ADAPT_KEY, roomAdaptKey, roomExposure } from '../render/eyeAdaptation.ts';
+import { ADAPT_KEY, roomAdaptKey, roomExposure, roomWarmth } from '../render/eyeAdaptation.ts';
 import { AMBIENT, BACKUP_AMBIENT, ambientExposure, Level } from './level.ts';
 import { CELL } from './kit/types.ts';
 import { KitRegistry } from './registry.ts';
 
-// A room's own exposure and power circuit through its ambient preset (ep03-conservatory-overhaul, playtest bug 5): the
-// conservatory keeps its bright preset under backup power and scales eye adaptation's key, and no other room changes.
+// Exposure and colour grading follow the active ambient, including power and scripted overrides.
 
 const mats = new Proxy({} as Record<string, THREE.Material>, {
   get: (t, k: string) => (t[k] ??= Object.assign(new THREE.MeshStandardMaterial(), { name: k })),
@@ -37,10 +36,11 @@ const run = (level: Level, eye: THREE.Vector3, seconds: number): void => {
 const hemi = (level: Level): THREE.HemisphereLight => level.group.children.find((o) => o instanceof THREE.HemisphereLight) as THREE.HemisphereLight;
 const keyFill = (level: Level): THREE.DirectionalLight => level.group.children.find((o) => o instanceof THREE.DirectionalLight) as THREE.DirectionalLight;
 
-test('every preset but the two of the conservatory keeps the station neutral exposure and the backup ambient', () => {
+test('only the conservatory changes exposure and only independent circuits retain their ambient on backup', () => {
   for (const id of AMBIENT_PRESETS) {
     if (id === 'conservatory' || id === 'conservatory_dark') continue;
     assert.equal(ambientExposure(AMBIENT[id]), 1, `${id}: exposure`);
+    if (id === 'waiting') continue;
     assert.notEqual(AMBIENT[id].ownCircuit, true, `${id}: on the station circuit`);
   }
   assert.ok(ambientExposure(AMBIENT.conservatory) > 1, 'the dome reads brighter than the neutral');
@@ -48,6 +48,26 @@ test('every preset but the two of the conservatory keeps the station neutral exp
   for (const id of ['conservatory', 'conservatory_dark'] as const) assert.equal(AMBIENT[id].ownCircuit, true);
   roomExposure.value = 1;
   assert.equal(roomAdaptKey(), ADAPT_KEY, 'the key is unchanged at exposure 1');
+});
+
+test('the waiting room grade follows the transfer, restore and doorway on backup power', () => {
+  const level = build('waiting', 'admin');
+  level.setPower('backup');
+  run(level, inA, 1);
+  assert.equal(roomWarmth.value, 1);
+  level.setAmbient('A', 'dark');
+  run(level, inA, 6);
+  assert.ok(roomWarmth.value < 1e-3, 'the transfer drops the grade with the lamps');
+  level.setAmbient('A', null);
+  run(level, inA, 6);
+  assert.ok(roomWarmth.value > 0.999, 'power restored');
+  run(level, inB, 0.25);
+  assert.ok(roomWarmth.value > 0 && roomWarmth.value < 0.999, 'no hard cut in the doorway');
+  run(level, inB, 6);
+  assert.ok(roomWarmth.value < 1e-3, 'station grade outside');
+  run(level, inA, 1);
+  level.dispose();
+  assert.equal(roomWarmth.value, 0, 'the next level starts neutral');
 });
 
 test('the exposure eases to the room the player enters and back, like the rest of the preset', () => {

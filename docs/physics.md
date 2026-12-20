@@ -1,6 +1,6 @@
 # Physics
 
-Rigid-body physics for severed limbs, pushable things and one creature's death fall. The plan is the
+Rigid-body physics for severed limbs, pushable things and jointed deaths in Episode 3. The plan is the
 `adopt-physics-engine` OpenSpec change (specs [`physics-world`](../openspec/specs/physics-world/spec.md), [`severed-debris`](../openspec/specs/severed-debris/spec.md) and [`physical-interaction`](../openspec/specs/physical-interaction/spec.md)), delivered in blocks that each
 ship behind their own switch. The behaviour is specified in its `physics-world`, `severed-debris` and
 `physical-interaction` specs. Ragdolls for every death are not planned: the parked `add-physics-ragdolls` change was
@@ -230,6 +230,19 @@ prop overlaps the player. The Research Spine's two commercial carts, its transfe
 are thrown so by the hide scene's juggernaut beat (`src/world/spineThrow.test.ts` runs the scene's throws with physics on
 and off). A box sliding on the floor with `PROP_FRICTION` goes about 8 m at 12 m/s, so aim a long throw at where it
 should stop.
+
+## Hale in the flooded relay (`ragdoll`)
+
+Episode 3 takes over Hale’s pose when the ocean window bursts. After his last reach, the session module
+`src/app/episodes/ep03/relayFlood.ts` hands the current skeleton to `WaterRagdoll`. The existing humanoid trial
+rig supplies 14 dynamic bodies and their joint limits. Before each fixed Rapier step, each body samples the local
+current and water depth. `src/world/waterMotion.ts` applies buoyancy and drag relative to that flow. Angular
+damping takes the speed out of the limbs. The torso has more lift than the shoes and head.
+
+The water level is the room’s standing water. The current is authored for this sealed volume. Neither the
+whitewater nor the glass fragments displace water in the room. With ragdolls off or unavailable, the cast
+rig continues into a drifting pose. A post-flood load starts from that pose and resumes simulation when
+available. Reset and disposal release the body and its joints. See the Surface Relay check in `docs/PLAYTEST.md`.
 
 ## Creature ragdolls (`ragdoll`)
 

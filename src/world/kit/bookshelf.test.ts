@@ -46,6 +46,8 @@ test('a fallen shelf blocks only as a 0.4 m obstacle lying out from the wall', (
 test('a fallen shelf spills books within a metre of itself', () => {
   const out = shelf({ fallen: true, seed: 5 });
   const bounds = new THREE.Box3().setFromObject(out.object);
+  assert.ok(bounds.min.y > -0.001, 'volumes and frame stay above the floor');
+  assert.ok(bounds.min.x < -0.6 || bounds.max.x > 0.6 || bounds.min.z < 0.175 - 2, 'some volumes leave the frame');
   assert.ok(bounds.min.x > -0.6 - 1.0 - 0.3 && bounds.max.x < 0.6 + 1.0 + 0.3, `x ${bounds.min.x}..${bounds.max.x}`);
   assert.ok(bounds.min.z > 0.175 - 2 - 1.0 - 0.3, `z ${bounds.min.z}`);
   assert.ok(bounds.max.z < 0.4, 'nothing through the wall');
@@ -65,6 +67,7 @@ test('batching a swappable shelf preserves its geometry and collision in both st
     const params = { fallen, seed: 11 };
     const original = shelf(params);
     const merged = shelf({ ...params, batch: true });
+    assert.ok(fingerprint(merged.object).length <= 6, 'flag swaps stay within the original six draws');
     assert.deepEqual(merged.colliders, original.colliders);
     const bounds = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
     const a = bounds(original.object);

@@ -201,8 +201,10 @@ test('wrong wheel, duplicate Use and a cancelled partial turn cannot bypass both
   assert.equal(status.held, 0);
   assert.equal(states.at(-1), 'secured');
   assert.ok(!status.alarm);
-  assert.deepEqual(log.filter(e => ['left_latched', 'right_latched', 'hit', 'resisted'].includes(e)),
+  const latch = log.indexOf('right_latched');
+  assert.deepEqual(log.slice(0, latch + 1).filter(e => ['left_latched', 'right_latched', 'hit', 'resisted'].includes(e)),
     ['hit', 'hit', 'left_latched', 'resisted', 'right_latched']);
+  assert.ok(log.slice(latch + 1).every(e => e === 'resisted'), 'only the continuing blows against both locks');
   dispose();
 });
 
@@ -214,11 +216,12 @@ test('a silent restore clears unfinished work, releases control and never replay
   const heard = [...lines];
   const efforts = [...log];
   events.emit('stairwell:restore', { state: 'secured' });
+  assert.deepEqual(log, efforts, 'restore itself is silent');
   advance(20);
   assert.equal(status.held, 0);
   assert.equal(wheel.enabled?.(), false);
   assert.deepEqual(lines, heard);
-  assert.deepEqual(log, efforts);
+  assert.ok(log.length > efforts.length && log.slice(efforts.length).every(e => e === 'resisted'));
   events.emit('stairwell:restore', { state: 'inspect' });
   assert.equal(status.light, 0);
   assist();

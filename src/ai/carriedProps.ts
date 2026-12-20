@@ -91,6 +91,9 @@ function notebookMaterials(): THREE.Material[] {
 function carriedNotebook(handBones: readonly HandDetailBone[] | undefined, side: Hand): THREE.Object3D {
   const half = NOTEBOOK.t / 2;
   const grip = gripFrameFor(handBones, half, side) ?? canonicalGrip(half, side);
+  // The rigid assistant palm has a raised thenar pad. Keep the cover outside
+  // the skin and its edge clear of the thumb while she carries it to the desk.
+  if (!handBones?.length && side === 'L') grip.position.set(0.026 + half, -0.112, 0.009);
   const { palm, fingers } = axes(grip, side);
   const object = new THREE.Mesh(new THREE.BoxGeometry(NOTEBOOK.w, NOTEBOOK.t, NOTEBOOK.l), notebookMaterials());
   object.name = 'carried_notebook';

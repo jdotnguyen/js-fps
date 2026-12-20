@@ -27,6 +27,8 @@
 - Floors and ceilings may drop to 340 px/m (`metersPerTile = 3`, the concrete slots).
 - Do not change `metersPerTile` to hide repetition; break it up instead (§4).
 
+For worn station interiors, set `worn: true` in a plain or panelled wall's `wallParams` for aged paint, or on a glass partition for a wiped pane. Set `waxed: true` in a `floor_tiles` cell's `floorParams` for scuffed polish. Include the base `material` when overriding a room default. These finishes keep the source materials intact for other rooms.
+
 ## 3. Wall bands (rule)
 
 A 3.2 m wall reads as three bands, never one flat surface:
@@ -107,7 +109,7 @@ A `door_sign` is a clean wall panel that names where a door leads. The Commons (
 | Place it on the room side of the wall, centred over the door, 0.03 m off the wall face. The panel is 2.1 m x 0.62 m, centred 3.08 m up: above the 2.4 m door head and under a 4 m ceiling. It is a wall-mounted prop (`WALL_MOUNTED_PROPS`), so `wallClearance.test.ts` checks it against wall ribs and trim. | live |
 | Turn it so its local -z faces into the room: `rot` 180 on a north wall, 270 on a west wall, 90 on an east wall, 0 on a south wall. | rule |
 | Give it only the door: `"params": { "door": "D_R02_R12a" }`. The level fills in the text at build: the title is the wing name of the room beyond the door (`areas` in `level.json`), and the sub-line is that room's `name` when it differs. A rename in a room file or in `areas` updates the sign, the map and `placeNames.test.ts`. An unknown door, or one that does not touch the room, fails loading. | live |
-| `style`: `dark` (default) is cyan text on slate `#0b141a` with an off-white sub-line; `light` is black text on white. Optional `width`, `height` and `y` override the panel. | live |
+| The default `dark` style uses cyan text on slate `#0b141a` with an off-white sub-line. `light` uses black text on white. `painted` uses ivory on teal and relies on room light. Optional `width`, `height` and `y` override the panel. | live |
 | The title is 0.24 m high (at least 0.2 m) and breaks onto two lines before it shrinks. No grime, stencil or decal goes on a sign. | rule |
 
 Example, the sign over the Hydroponics door in `R02.json` (east wall, so `rot` 90):

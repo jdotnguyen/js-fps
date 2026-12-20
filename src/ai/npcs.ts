@@ -60,7 +60,7 @@ export interface NpcSpawn {
   /** Composite dark-crimson blood splatters onto the body's materials. */
   blood?: boolean | undefined;
   /** An [E] prompt on the body that emits `event` while the NPC stands alive and still (the room's `talk`). */
-  talk?: { prompt: string; event: string } | undefined;
+  talk?: { prompt: string; event: string; requires?: string | undefined } | undefined;
   /**
    * Its spot and `pose` are a post and stance (ep02-research-spine-refinement D4): it stands up to walk away and takes the
    * stance again once back and still there. Ambient life never walks it off.
@@ -85,6 +85,8 @@ export interface NpcDirectorDeps {
   player: () => { feet: THREE.Vector3; head: THREE.Vector3; wish?: { x: number; z: number } };
   /** Register an interactable (npcOffer); returns its remover. */
   interact?: ((item: Interactable) => () => void) | null;
+  /** Live story flags for conditional talk prompts. */
+  flag?: (name: string) => boolean;
   emit?: (name: string, payload: unknown) => void;
   warn?: (message: string) => void;
   /** Any sequence running? When none is, squadmates go back to their AI. */
@@ -653,7 +655,7 @@ export class NpcDirector {
         id: `talk:${id}`,
         prompt: talk.prompt,
         get box() {
-          // Round the standing body, feet to crown.
+          // Keep the prompt on the body, including NPCs seated on the floor.
           const p = actor()?.position;
           if (p) {
             box.min[0] = p.x - 0.35;
@@ -667,7 +669,8 @@ export class NpcDirector {
         },
         enabled: () => {
           const a = actor();
-          return a !== null && a.body.alive && !a.moving && a.offering === null;
+          return a !== null && a.body.alive && !a.moving && a.offering === null &&
+            (!talk.requires || !!this.deps.flag?.(talk.requires));
         },
         use: () => this.deps.emit?.(talk.event, { npc: id }),
       }),
@@ -1091,12 +1094,12 @@ export class NpcDirector {
   }
 
   /** Stop the NPC's walk and put it into a seated or leaning pose at `pos` (`npcMoveTo { settle }`). */
-  private settle(npc: string, pos: P3, yaw: number | undefined, pose: string, blend: number): void {
+  private settle(npc: string, pos: P3, yaw: number | undefined, pose: string, blend: number, fromApproach = false): void {
     const a = this.actor(npc);
     if (!a) return;
     a.stopMove();
     const resolved = this.deps.ctx.poses.has(pose) ? pose : 'idle';
-    a.settleAt(pos, yaw ?? a.body.heading, resolved, blend);
+    a.settleAt(pos, yaw ?? a.body.heading, resolved, blend, fromApproach);
   }
 
   /** `SequenceHost.npc`: run one NPC action. Resolves when it is done. */
@@ -1170,14 +1173,19 @@ export class NpcDirector {
         // mate's scripted aim, such as the Juggernaut's head in the R16 finale); anything else is a target reference.
         const faceRef = step['face'];
         const face = faceRef === 'aim' ? () => a.body.aimTarget : faceRef !== undefined ? this.getter(faceRef) : null;
-        const moved = a.moveTo(at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(decel !== undefined ? { decel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), ...(chaseStop !== null ? { chase: { get: () => this.env.playerFeet, stop: chaseStop } } : {}), yieldToPlayer: step['yieldToPlayer'] === true, instant });
+        // A fixed chair can contain the final pose but cannot be a navigation target.
+        // Approach its clear side first, then align to the seat only within settleReach.
+        const approach = !instant && settle && step['approach'] ? this.target(step['approach'], action, npc) : null;
+        const moved = a.moveTo(approach?.pos ?? at.pos, { ...(speed !== undefined ? { speed } : {}), ...(accel !== undefined ? { accel } : {}), ...(decel !== undefined ? { decel } : {}), ...(at.yaw !== undefined ? { yaw: at.yaw } : {}), ...(pose ? { pose } : {}), ...(walk ? { curve: walk.points } : {}), ...(face ? { face } : {}), ...(chaseStop !== null ? { chase: { get: () => this.env.playerFeet, stop: chaseStop } } : {}), yieldToPlayer: step['yieldToPlayer'] === true, seat: !approach && settle?.startsWith('sit_') === true, instant });
         if (!settle) return moved;
         // A walk cut short by a later command also resolves: only settle if the body actually got there.
         return moved.then(() => {
+          // A restore may already own this actor by the time a cancelled walk resolves.
+          if (typeof step['stillCurrent'] === 'function' && !step['stillCurrent']()) return;
           const now = this.actor(npc)?.position;
           // A solid chair can stop the walk just beyond the usual threshold. Only opt in for a marked seat.
           const reach = typeof step['settleReach'] === 'number' ? Math.min(step['settleReach'], 0.9) : 0.6;
-          if (now && Math.hypot(now.x - at.pos.x, now.z - at.pos.z) < reach) this.settle(npc, at.pos, at.yaw, settle, instant ? 0.01 : 0.75);
+          if (now && Math.hypot(now.x - at.pos.x, now.z - at.pos.z) < reach) this.settle(npc, at.pos, at.yaw, settle, instant ? 0.01 : 0.75, !!approach);
         });
       }
       case 'npcDrag': {

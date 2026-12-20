@@ -46,6 +46,26 @@ test('open swings the grate down on its hinge and leaves it hanging; other ids a
   assert.ok(grate.position.y > 3.9, 'still on its hinge at the ceiling');
 });
 
+test('instant restore and reset keep both grille styles inside the same local collision envelope', () => {
+  for (const louvres of [true, false]) {
+    const { out, grate, send } = vent({ louvres });
+    const shape = out.latchedProps![0]!.localColliders[0]!;
+    const bounds = new THREE.Box3(new THREE.Vector3(...shape.min), new THREE.Vector3(...shape.max)).expandByScalar(1e-5);
+    const check = () => {
+      // The hinge can move in world space, but the grille always fits its body in hinge space.
+      const box = new THREE.Box3().setFromObject(grate.children[0]!.clone());
+      assert.ok(!box.isEmpty() && bounds.containsBox(box));
+    };
+    check();
+    for (const state of ['open', 'fallen', 'closed']) {
+      send('ventGrate:set', { id: 'v', state, instant: true });
+      check();
+    }
+    send('level:reset', undefined);
+    check();
+  }
+});
+
 test('fallen drops the grate to the floor, bounces once, clatters once and lies flat', () => {
   const { grate, sounds, send, run } = vent();
   send('ventGrate:set', { id: 'v', state: 'fallen' });

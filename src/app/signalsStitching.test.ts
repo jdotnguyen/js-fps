@@ -154,9 +154,16 @@ test('everything Elias does during the stitching comes from his chair, behind an
   };
   behindLeft(seat, 'his chair');
 
+  const speech = new Set<string | undefined>();
+  const captions = new Set<string | undefined>();
   for (const cue of STITCH_CUES) {
     played.length = said.length = 0;
     events.emit('signals:wound_event', { kind: 'cue', cue });
+    for (const s of said) {
+      const line = lines.get(s.id);
+      assert.ok(line, s.id);
+      (line.audio ? speech : captions).add(s.channel);
+    }
     const fromElias = said.filter((s) => lines.get(s.id)?.speaker === 'elias');
     assert.ok(played.length + fromElias.length > 0, `${cue}: something from behind him`);
     for (const s of fromElias) {
@@ -170,5 +177,7 @@ test('everything Elias does during the stitching comes from his chair, behind an
       assert.ok(caption, `${cue}: ${p.name} has a caption`);
     }
   }
+  assert.equal(speech.size, 1, 'spoken lines queue together so the room never talks over itself');
+  for (const channel of captions) assert.ok(!speech.has(channel), 'sound captions never wait behind speech');
   wiring.dispose();
 });

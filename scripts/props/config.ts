@@ -50,6 +50,8 @@ export interface PropSource {
   resetTransform?: string[];
   /** Most triangles the imported model may have. */
   triBudget: number;
+  /** Simplify one named material separately within the overall limit, e.g. a trunk among millions of leaves. */
+  materialBudget?: { name: string; triangles: number };
   /** Texture density (default 1024 px per metre of the largest dimension). */
   texturePxPerM?: number;
   /** Keep only these meshes (default: all). Applied before `drop`. */
@@ -76,6 +78,14 @@ export function entryProblems(raw: unknown): string[] {
   if (typeof e.source === 'string' && !/\.(gltf|glb|fbx)$/i.test(e.source)) out.push(`source must be .gltf, .glb or .fbx`);
   if (!(typeof e.height === 'number' && e.height > 0)) out.push('missing height (metres, > 0)');
   if (!(typeof e.triBudget === 'number' && e.triBudget >= 12)) out.push('missing triBudget (>= 12)');
+  if (e.materialBudget !== undefined) {
+    const b = e.materialBudget as Partial<NonNullable<PropSource['materialBudget']>> | null;
+    if (typeof b?.name !== 'string' || !b.name.trim()) out.push('materialBudget needs a material name');
+    if (typeof b?.triangles !== 'number' || !Number.isInteger(b.triangles) || b.triangles < 12 ||
+        typeof e.triBudget !== 'number' || b.triangles >= e.triBudget) {
+      out.push('materialBudget triangles must be an integer >= 12 and below triBudget');
+    }
+  }
   if (e.front !== undefined && !FRONTS.includes(e.front as string)) out.push(`front must be one of ${FRONTS.join(', ')}`);
   if (e.upright !== undefined && !UPRIGHTS.includes(e.upright as string)) out.push(`upright must be one of ${UPRIGHTS.join(', ')}`);
   if (e.texturePxPerM !== undefined && !(typeof e.texturePxPerM === 'number' && e.texturePxPerM > 0)) out.push('texturePxPerM must be > 0');

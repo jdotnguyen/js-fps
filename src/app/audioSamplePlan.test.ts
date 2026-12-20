@@ -250,11 +250,26 @@ test('a scripted kill prepares every recording the kill code plays itself, so th
   for (const name of ['creature_glass_hit', 'blood_splat_glass', 'body_glass_hit']) assert.ok(all.has(name), `Lab B prepares ${name}`);
 });
 
+test('returning directly to the relay prepares the console before the first interaction', () => {
+  const level = readLevel('stairwell') as LevelData;
+  const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: true });
+  const gallery = plan.resolve({ room: 'H01_relay_gallery', flags: {} });
+  for (const sound of TERMINAL_MENU_SAMPLES) assert.ok(gallery.menuSamples.includes(sound), sound);
+  const source = readFileSync(new URL('../world/setpieces/relayClimax.ts', import.meta.url), 'utf8');
+  const cues = [...source.matchAll(/emitSound\('([^']+)'/g)].map(m => m[1]!).filter(isGameplaySample);
+  assert.ok(cues.length);
+  for (const sound of cues) assert.ok(gallery.immediate.includes(sound), sound + ' ready in the dry gallery');
+  for (const sound of ['relayHaleCry', 'waterSplashTakeoff', 'waterSplashKick', 'cultureBubble'] as const) {
+    assert.ok(gallery.immediate.includes(sound), sound + ' ready for the flooded booth');
+  }
+});
+
 test('the Main Stairwell loads its footsteps and every sound its chase plays', () => {
   for (const sound of STAIRWELL_CHASE_SOUNDS) assert.ok(STAIRWELL_ENCOUNTER_SAMPLES.includes(sound), `${sound} is in the stairwell bank`);
   const level = readLevel('stairwell') as LevelData;
   const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: true });
   const s01 = plan.resolve({ room: 'S01', flags: {} });
+  assert.ok(s01.immediate.includes('squadPistolShot'), 'Giles can fire before a combat room is loaded');
   const all = new Set<string>([...s01.immediate, ...s01.upcoming]);
   // Grate steps are procedural, always there; the landings' recorded plate steps must load.
   assert.ok(all.has('footPlate'), 'the landings ring as plate');

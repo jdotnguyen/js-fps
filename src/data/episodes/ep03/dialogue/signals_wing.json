@@ -448,13 +448,13 @@
     {
       "id": "sig_okafor_there",
       "speaker": "medic",
-      "text": "There it is.",
-      "emote": "relieved",
-      "direction": "Under his breath in the dark, as the flashlight he has just struck flickers back on in his hand",
+      "text": "My light's out. Come on...",
+      "emote": "urgent",
+      "direction": "Short of breath in pitch darkness. First to August, then under his breath at the switch",
       "channel": "local",
       "priority": "story",
       "audio": "assets/vo/sig_okafor_there.mp3",
-      "minDuration": 1.3,
+      "minDuration": 1.9,
       "choices": []
     },
     {
@@ -520,13 +520,13 @@
     {
       "id": "sig_giles_mina",
       "speaker": "engineer",
-      "text": "Come on, miss. We're leaving.",
-      "emote": "neutral",
-      "direction": "Soft, gentle, at a doorway",
+      "text": "Mina, it's August. We're clear. Come through.",
+      "emote": "urgent",
+      "direction": "Calling back down the hall to a frightened survivor, still breathing hard",
       "channel": "local",
       "priority": "story",
       "audio": "assets/vo/sig_giles_mina.mp3",
-      "minDuration": 1.5,
+      "minDuration": 3,
       "choices": []
     },
     {
@@ -641,6 +641,31 @@
       "priority": "story",
       "audio": null,
       "minDuration": 2.4,
+      "choices": []
+    },
+    {
+      "id": "sig_mina_panic",
+      "speaker": "mina",
+      "text": "Elias? Doctor, behind you!",
+      "emote": "alarmed",
+      "direction": "Her friend's face has changed. A startled intake, then shout the warning at the doctor, desperately fast",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/sig_mina_panic.mp3",
+      "minDuration": 1.65,
+      "choices": []
+    },
+    {
+      "id": "sig_giles_run",
+      "speaker": "engineer",
+      "text": "Tomas! Through the office! Get to the skybridge door!",
+      "emote": "urgent",
+      "direction": "Shout over gunfire, trying to get your partner moving before he is surrounded. Punch skybridge door",
+      "channel": "local",
+      "priority": "story",
+      "audio": "assets/vo/sig_giles_run.mp3",
+      "gain": 1.35,
+      "minDuration": 3.1,
       "choices": []
     }
   ]

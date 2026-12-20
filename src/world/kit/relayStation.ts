@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { dressFloodedDesk } from './relayAftermath.ts';
+import { canvasTexture } from './relayPrint.ts';
+import { relayAisle, relayWatch } from './relayFitout.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import { lathe } from './shapes.ts';
 import { relayOceanPane } from './relayOceanPane.ts';
@@ -11,36 +13,17 @@ import { PieceBuilder, type PieceDef } from './types.ts';
  *   corner facets. Static: merged with the room.
  * - `relay_intercom_station`: Hale's desk: gooseneck intercom, manual override lever under a guard, the Halcyon
  *   departure display and a shielded work lamp, with a headset hung off its side as a waterline mark.
- * - `relay_booth_vent`: the duct grille above the booth's ocean window; it bursts under an impact from inside the duct.
  *
  * Piece space: +z is the side a person uses (stands at, looks out of). Rotations follow the kit's `rot`.
  */
 
-function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.Texture {
-  if (typeof document !== 'undefined') {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d');
-    if (ctx) {
-      draw(ctx);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      return tex;
-    }
-  }
-  const fb = new THREE.DataTexture(new Uint8Array([10, 28, 34, 255]), 1, 1);
-  fb.needsUpdate = true;
-  return fb;
-}
-
 /** Gallery span (m) across x and the frames' z offsets from the room centre: three 4 m bays. */
-export const GALLERY_RIB_SPAN = 12;
+export const GALLERY_RIB_SPAN = 4;
 export const GALLERY_RIB_Z = [5.65, 2, -2, -5.65] as const;
 /** Frame post top and the chamfer's top (the ceiling beam's underside). */
-const POST_TOP = 3.7;
-const BEAM_Y = 4.78;
-const CHAMFER_IN = 1.35;
+const POST_TOP = 2.5;
+const BEAM_Y = 3.33;
+const CHAMFER_IN = 0.5;
 
 const relayGalleryRibsPiece: PieceDef = {
   id: 'relay_gallery_ribs',
@@ -122,10 +105,10 @@ const relayIntercomStationPiece: PieceDef = {
     const red = new THREE.MeshStandardMaterial({ color: 0xa3241b, roughness: 0.5, metalness: 0.3 });
     const yellow = new THREE.MeshStandardMaterial({ color: 0xc8a23a, roughness: 0.5, metalness: 0.3 });
     const W = 1.3;
-    const H = 0.95;
+    const H = 0.75;
     const D = 0.62;
     // Desk: a sloped-front console, its user side +z.
-    b.add(new THREE.BoxGeometry(W, H - 0.05, D), body, new THREE.Matrix4().makeTranslation(0, (H - 0.05) / 2, 0));
+    b.add(new THREE.BoxGeometry(W, H - 0.05, 0.14), body, at(0, (H - 0.05) / 2, -0.24));
     b.add(new THREE.BoxGeometry(W + 0.06, 0.05, D + 0.06), top, new THREE.Matrix4().makeTranslation(0, H - 0.025, 0));
     // Intercom grille and gooseneck microphone, front left of the user (piece -x is his left).
     b.add(new THREE.BoxGeometry(0.26, 0.16, 0.12), black, new THREE.Matrix4().makeTranslation(-0.42, H + 0.08, -0.16));
@@ -143,10 +126,10 @@ const relayIntercomStationPiece: PieceDef = {
     lever.position.set(0.44, H + 0.14, 0.05);
     lever.rotation.x = -0.35;
     const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), red);
-    knob.position.set(0.44, H + 0.235, 0.085);
+    knob.position.y = 0.1;
     knob.userData['noShadow'] = true;
-    b.dynamic(lever);
-    b.dynamic(knob);
+    lever.add(knob);
+    b.dynamic(new THREE.Group()).add(lever);
     // Departure display, tilted up toward the user, with a repeater facing the other way.
     let state: Departure = 'hold';
     let tex = departureTexture(state);
@@ -193,23 +176,42 @@ const relayIntercomStationPiece: PieceDef = {
     bulb.applyMatrix4(shadeAt);
     bulb.userData.noShadow = true;
     b.light([0.334, H + 0.389, 0.036], 'wall', 0, undefined, {
-      aim: [-0.3, 0.28, 0.6], emissive: bulbMat, cone: 57, embedded: true,
+      aim: [-0.33, 0.12, 0.58], emissive: bulbMat, cone: 57, embedded: true,
+    });
+    // The lever tips under Hale’s grip and springs back on the denial.
+    let grip = false;
+    b.on('relay:hale', payload => { grip = (payload as { beat: string }).beat === 'override'; });
+    b.on('relay:clear', () => { grip = false; lever.rotation.x = -0.35; });
+    b.tick((_t, dt) => {
+      lever.rotation.x = THREE.MathUtils.damp(lever.rotation.x, grip ? 0.51 : -0.35, 10, dt);
     });
     // Personal effects on the dry side of the work surface.
     const enamel = new THREE.MeshStandardMaterial({ color: 0xc4bfa7, roughness: 0.43 });
-    b.add(lathe([[0.05, 0], [0.053, 0.11], [0.048, 0.112], [0.046, 0.012], [0, 0.012]], 18), enamel, at(-0.596, H, 0.04));
-    b.add(new THREE.TorusGeometry(0.029, 0.008, 6, 14), enamel, at(-0.649, H + 0.058, 0.04));
-    b.add(new THREE.CylinderGeometry(0.046, 0.046, 0.005, 16), black, at(-0.596, H + 0.079, 0.04));
-    for (let i = 0; i < 5; i++) {
+    const loose = b.dynamic(new THREE.Group());
+    const mug = new THREE.Group();
+    mug.name = 'relay:mug';
+    const cup = new THREE.Mesh(lathe([[0.05, 0], [0.053, 0.11], [0.048, 0.112], [0.046, 0.012], [0, 0.012]], 18), enamel);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.029, 0.008, 6, 14), enamel);
+    handle.position.set(-0.053, 0.058, 0);
+    mug.add(cup, handle);
+    loose.add(mug);
+    for (let i = 0; i < 2; i++) {
       b.add(rounded(0.305, 0.006, 0.204, 0.003, 1), enamel, at(0.013, H + 0.003 + i * 0.006, 0.15, 0, Math.sin(i * 5) * 0.112));
     }
-    b.add(new THREE.CylinderGeometry(0.005, 0.005, 0.139, 8), brass, at(0.085, H + 0.036, 0.147, Math.PI / 2, -0.33));
-    // A headset hung off the desk's left side: the water climbs past it.
-    const turn = (x: number, y: number, z: number, ex: number, ey: number): THREE.Matrix4 =>
-      new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(ex, ey, 0)), new THREE.Vector3(1, 1, 1));
-    b.add(new THREE.TorusGeometry(0.085, 0.01, 6, 16, Math.PI), black, turn(-W / 2 - 0.03, H - 0.12, 0.05, 0, Math.PI / 2));
-    for (const dz of [-0.085, 0.085]) b.add(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), black, turn(-W / 2 - 0.03, H - 0.13, 0.05 + dz, Math.PI / 2, 0));
-    // Stops short of the user side: Hale stands closer to the desk than a walker's radius, and nobody else can reach it
+    const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.139, 8), brass);
+    const headset = new THREE.Group();
+    headset.name = 'relay:headset';
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.01, 6, 16, Math.PI), black);
+    band.rotation.y = Math.PI / 2;
+    headset.add(band);
+    for (const dz of [-0.085, 0.085]) {
+      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 12), black);
+      ear.position.set(0, -0.01, dz);
+      ear.rotation.x = Math.PI / 2;
+      headset.add(ear);
+    }
+    loose.add(pen, headset);
+    // Stops short of the user side: Hale sits closer to the desk than a walker's radius, and nobody else can reach it
     // in the sealed booth, so a full-depth solid would only shove him off his mark as he leaves it.
     b.solid(-W / 2, 0, -D / 2, W / 2, H, D / 2 - STATION_USER_CLEAR, 'metal');
 
@@ -222,6 +224,8 @@ const relayIntercomStationPiece: PieceDef = {
       tex.dispose();
       tex = t;
     };
+    screen.name = 'relay:departure';
+    dressFloodedDesk(b, screenMat, H, [mug, pen, headset]);
     b.on('relay:departure', (p) => setDeparture((p as { denied?: boolean } | undefined)?.denied ? 'denied' : 'hold'));
     b.on('level:reset', () => setDeparture('hold'));
     return b.build();
@@ -229,7 +233,7 @@ const relayIntercomStationPiece: PieceDef = {
 };
 
 /** The gallery talkback's top, flush with the partition sill's cap (piece space, m above the floor). */
-export const GALLERY_INTERCOM_TOP = 1.04;
+export const GALLERY_INTERCOM_TOP = 0.88;
 
 /**
  * `relay_gallery_intercom` (ep03-rootworks-to-relay D5, plate 08): the dry side's talkback, bolted to the partition's knee
@@ -277,78 +281,16 @@ const relayGalleryIntercomPiece: PieceDef = {
     const neck = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.12, top - 0.02, 0.04),
       new THREE.Vector3(-0.12, top + 0.16, 0.04),
-      new THREE.Vector3(-0.11, top + 0.3, 0.1),
-      new THREE.Vector3(-0.1, top + 0.34, 0.18),
+      new THREE.Vector3(-0.11, top + 0.45, 0.1),
+      new THREE.Vector3(-0.1, top + 0.5, 0.18),
     ]);
     b.add(new THREE.TubeGeometry(neck, 14, 0.009, 6, false), steel);
     b.add(new THREE.CylinderGeometry(0.018, 0.022, 0.04, 10), body, at(-0.12, top, 0.04));
-    const head = at(-0.098, top + 0.335, 0.2, 1.25, 0, 0);
+    const head = at(-0.098, top + 0.495, 0.2, 1.25, 0, 0);
     b.add(new THREE.CylinderGeometry(0.026, 0.02, 0.07, 12), black, head);
     b.add(new THREE.SphereGeometry(0.03, 12, 8), steel, head.clone().multiply(at(0, 0.04, 0)));
     return b.build();
   },
 };
 
-const relayBoothVentPiece: PieceDef = {
-  id: 'relay_booth_vent',
-  family: 'prop',
-  footprint: [0, 0],
-  generate() {
-    const b = new PieceBuilder();
-    const frame = new THREE.MeshStandardMaterial({ color: 0x2c363c, roughness: 0.5, metalness: 0.75 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x030405, roughness: 0.9 });
-    const W = 1.1;
-    const H = 0.7;
-    // Duct mouth: a black throat with a heavy flange, flush on a wall (+z faces into the room).
-    b.add(new THREE.BoxGeometry(W, H, 0.05), dark, new THREE.Matrix4().makeTranslation(0, 0, 0.01));
-    for (const [w, h, x, y] of [[W + 0.16, 0.08, 0, H / 2 + 0.04], [W + 0.16, 0.08, 0, -H / 2 - 0.04], [0.08, H, -W / 2 - 0.04, 0], [0.08, H, W / 2 + 0.04, 0]] as const) {
-      b.add(new THREE.BoxGeometry(w, h, 0.1), frame, new THREE.Matrix4().makeTranslation(x, y, 0.05));
-    }
-    // The grille, hinged at its top edge; it slams open and hangs under an impact from inside the duct.
-    const grille = new THREE.Group();
-    grille.name = 'relay_vent_grille';
-    grille.position.set(0, H / 2, 0.08);
-    const slatMat = new THREE.MeshStandardMaterial({ color: 0x4a565c, roughness: 0.45, metalness: 0.8 });
-    // One mesh for all seven slats: the grille swings as one piece.
-    const slats = [];
-    for (let i = 0; i < 7; i++) {
-      slats.push(new THREE.BoxGeometry(W - 0.04, 0.05, 0.02).applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, -0.06 - i * 0.095, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0, 0)), new THREE.Vector3(1, 1, 1))));
-    }
-    grille.add(new THREE.Mesh(mergeGeometries(slats, false)!, slatMat));
-    for (const g of slats) g.dispose();
-    b.dynamic(grille);
-    let target = 0;
-    let angle = 0;
-    let vel = 0;
-    const setOpen = (open: boolean, instant: boolean): void => {
-      target = open ? -1.95 : 0;
-      if (instant) {
-        angle = open ? -1.7 : 0;
-        vel = 0;
-        grille.rotation.x = angle;
-      }
-    };
-    b.on('relay:vent', (p) => {
-      const e = p as { open?: boolean; instant?: boolean } | undefined;
-      setOpen(e?.open === true, e?.instant === true);
-      if (e?.open && !e.instant) vel = -9;
-    });
-    b.on('level:reset', () => setOpen(false, true));
-    b.tick((_t, dt) => {
-      // A damped swing on the hinge: thrown open, it overshoots and settles hanging.
-      if (Math.abs(angle - target) < 1e-3 && Math.abs(vel) < 1e-3) return;
-      const k = 60;
-      const c = 4.5;
-      vel += (-(angle - target) * k - vel * c) * dt;
-      angle += vel * dt;
-      if (angle < -2.3) {
-        angle = -2.3;
-        vel = -vel * 0.3;
-      }
-      grille.rotation.x = angle;
-    });
-    return b.build();
-  },
-};
-
-export const RELAY_STATION_PROPS: readonly PieceDef[] = [relayGalleryRibsPiece, relayIntercomStationPiece, relayGalleryIntercomPiece, relayBoothVentPiece, relayOceanPane];
+export const RELAY_STATION_PROPS: readonly PieceDef[] = [relayGalleryRibsPiece, relayIntercomStationPiece, relayGalleryIntercomPiece, relayAisle, relayWatch, relayOceanPane];

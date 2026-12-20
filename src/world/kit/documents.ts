@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { at, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
+import { clipboard, looseForms } from './stationery.ts';
 import { PieceBuilder, boolParam, strParam, type PieceDef, type PieceParams } from './types.ts';
 
 /**
@@ -9,7 +10,8 @@ import { PieceBuilder, boolParam, strParam, type PieceDef, type PieceParams } fr
  * emits `document:open {id}` with its `doc` param; the session opens the page. The piece never reads the documents
  * themselves (pieces build before the episode data is merged), so its prompt is its own `prompt` param.
  *
- * Params: `doc` (document id, required), `look` (`clipboard` | `sheet` | `papers` | `badge` | `vial` | `folder` | `screen`, default
+ * Params: `doc` (document id for interactive pages), `form: "sign-in"` for a register and pencil on a clipboard,
+ * `look` (`clipboard` | `sheet` | `papers` | `badge` | `vial` | `folder` | `screen`, default
  * `sheet`; `folder` is a buff TAG archive dossier lying open with a red band and sheets slid out; `screen` draws nothing, for a page shown on another prop's screen; `vial` takes `broken`, default true), `prompt`
  * (default "Read").
  */
@@ -29,8 +31,6 @@ const paint = (key: string, color: number, roughness: number, metalness = 0): TH
 const PAPER = (): THREE.MeshStandardMaterial => paint('paper', 0xebe5d2, 0.92);
 const PAPER_BLUE = (): THREE.MeshStandardMaterial => paint('paperBlue', 0xc9d8e4, 0.92);
 const INK = (): THREE.MeshStandardMaterial => paint('ink', 0x55595e, 0.9);
-const BOARD = (): THREE.MeshStandardMaterial => paint('board', 0x34404a, 0.7);
-const CLIP = (): THREE.MeshStandardMaterial => paint('clip', 0xb5bcc2, 0.3, 0.85);
 const CARD = (): THREE.MeshStandardMaterial => paint('card', 0xf2f4f5, 0.55);
 const PHOTO_BOX = (): THREE.MeshStandardMaterial => paint('photoBox', 0xd5dadd, 0.8);
 const LANYARD = (): THREE.MeshStandardMaterial => paint('lanyard', 0x1f3a5c, 0.85);
@@ -73,23 +73,10 @@ function documentPiece(p: PieceParams, pb: PieceBuilder): void {
   const prompt = strParam(p, 'prompt', 'Read');
   let top = 0.01;
   if (look === 'clipboard') {
-    pb.add(rounded(0.23, 0.006, 0.32, 0.004), BOARD(), at(0, 0.003, 0));
-    pb.add(slab(SHEET_W - 0.01, 0.002, SHEET_D - 0.02), PAPER(), at(0, 0.007, 0.006));
-    inkLines(pb, 0, 0.0085, 0.02, 0, 11, 3);
-    pb.add(rounded(0.1, 0.014, 0.035, 0.004), CLIP(), at(0, 0.012, -0.142));
+    clipboard(pb, strParam(p, 'form', '') === 'sign-in' ? doc : undefined);
     top = 0.02;
   } else if (look === 'papers') {
-    // Three sheets fanned out, the top one printed; a blue form under them.
-    const sheets: Array<[number, number, number, THREE.MeshStandardMaterial]> = [
-      [-0.07, -0.02, 0.35, PAPER_BLUE()],
-      [0.09, 0.03, -0.28, PAPER()],
-      [0, 0, 0.06, PAPER()],
-    ];
-    sheets.forEach(([x, z, ry, mat], i) => {
-      const y = 0.001 + i * 0.0012;
-      pb.add(slab(SHEET_W, 0.0008, SHEET_D), mat, at(x, y, z, 0, ry, 0));
-      inkLines(pb, x, y + 0.0007, z, ry, i === 2 ? 13 : 8, i);
-    });
+    looseForms(pb);
     top = 0.012;
   } else if (look === 'badge') {
     // An ID card on a lanyard pulled loose (readable-documents "Badges, vials and screens", openspec ep02-jay-pass D9).

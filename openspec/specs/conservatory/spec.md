@@ -103,6 +103,10 @@ Entry and exit saves SHALL restore the correct goal, Giles, doors, light and rad
 - **WHEN** conservatory_clear or cp_conservatory_clear loads
 - **THEN** the same safe airlock state applies without a blast, reunion, stale goals or pending garden dialogue
 
+#### Scenario: Loading without leaving the entrance
+- **WHEN** the player loads the Conservatory entry autosave while still standing inside the entrance trigger in the `conservatory` browser check
+- **THEN** Giles starts the walk once, the follow objective is active and the Skybridge Airlock is unlocked without first having to leave and return
+
 ### Requirement: The dome's light has depth
 With the grow lights on, one lamp SHALL carry the dome's light from off its centre. Where the quality tier has shadow
 lights, trees, plants, benches and people SHALL cast its shadows on the floor. On every tier the ground under trees and plants SHALL be shaded, with or without a shadow light.

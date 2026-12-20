@@ -1,10 +1,14 @@
+import { dressCafe } from './conservatoryCafe.ts';
+import { floweringBorders } from './conservatoryBeds.ts';
+import { fernMaterial } from './conservatoryBotany.ts';
+import { dressShed } from './conservatoryShed.ts';
 import * as THREE from 'three';
 import { createBeamConeGeometry, createExteriorBeamMaterial } from '../../render/fx/exterior.ts';
 import { createSeabed, vnoise } from '../../render/fx/seabed.ts';
 import { liftShaftHeadPiece, natureSpeakerPiece } from './conservatoryDressing.ts';
 import { dressGardenPath, gardenSection } from './conservatoryGarden.ts';
 import { buildCrown, GROW_BANK, liftFaultBeacon } from './conservatoryCrown.ts';
-import { buildDomeLight, setGlassReflections } from './conservatoryLight.ts';
+import { buildDomeLight, filterDaylight, setGlassReflections } from './conservatoryLight.ts';
 import { crownShoal } from './conservatoryShoal.ts';
 import { at, cylinderBetween, MergeBuilder, rounded } from './geom.ts';
 import { COLLAR, FOREST_Y } from './conservatoryLayout.ts';
@@ -78,7 +82,7 @@ export const CLEARING_RADIUS = 5.5;
  * well off the dome's middle, so its light crosses the forest: trunks get a lit and a dark side, and the trees' shadows
  * fall across the paths instead of under their own crowns.
  */
-export const SUN_AT: Vec3 = [-10.5, 21.5, 8.5];
+export const SUN_AT: Vec3 = [-5, 20.5, -4.6];
 export const SUN_RADIUS = 1.8;
 /** The floor point the sun looks at, and the half-angle (degrees) of its shadow cone: the whole forest floor from there. */
 export const SUN_AIM: Vec3 = [-2, FOREST_FLOOR_Y, 2];
@@ -259,12 +263,21 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 
+const TERRACE_CROSSING = { from: [-7.3, 9.65], to: [16, 9.65], width: 2.24 } as const;
+// Follow the nursery aisle. Join the open end of the shed
+// from the east.
+const SHED_WALK = { from: [12.2, 8.4], to: [15.3, 8.4], width: 1.4 } as const;
+
 /** The stone paths across the forest floor, as centre lines (piece space) and a width. */
 export const DOME_PATHS: ReadonlyArray<{ from: readonly [number, number]; to: readonly [number, number]; width: number }> = [
   { from: [0, 5.2], to: [0, -22.2], width: 2.2 },
   { from: [22.8, 0], to: [-22.8, 0], width: 2.0 },
   // Carry both corners of the diagonal under the clearing, not just its centreline.
   { from: [-8, 21.5], to: [-2.96, 3.55], width: 1.6 },
+  // The terrace path continues to the potting shed.
+  TERRACE_CROSSING,
+  { from: [16, 1], to: [16, 10.5], width: 1.4 },
+  SHED_WALK,
 ];
 
 const onGardenWalk = (x: number, z: number): boolean => {
@@ -281,6 +294,8 @@ const landings = DOME_RAMPS.filter(r => r.id !== 'south').map(r => {
   const b = toPiece(RAMP_RUN + 1.2, rampWidth(r) / 2);
   return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, w: Math.abs(a[0] - b[0]), d: Math.abs(a[1] - b[1]) };
 });
+// Widen the last metre of the approach. The cross path skirts exposed roots.
+landings.push({ x: 7.1, z: 9.8, w: 1, d: 2.4 });
 const onPath = (x: number, z: number): boolean => Math.hypot(x, z) <= CLEARING_RADIUS || onGardenWalk(x, z)
   || landings.some(p => Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2)
   || DOME_PATHS.some((p) => segDist(x, z, p.from[0], p.from[1], p.to[0], p.to[1]) <= p.width / 2);
@@ -487,42 +502,31 @@ function makeSoilTexture(): THREE.Texture {
   return tex;
 }
 
-/** Warm grey stone flags with dark joints and wear (art brief: stone-flag paths get edges and joints). One tile is 2 m. */
-function makeFlagstoneTexture(): THREE.Texture {
-  const tex = canvasTex(512, 512, (ctx) => {
-    ctx.fillStyle = '#211f1e';
-    ctx.fillRect(0, 0, 512, 512);
-    const rows = 7;
-    let seed = 0;
-    for (let r = 0; r < rows; r++) {
-      const y0 = (r * 512) / rows;
-      let x = -hash(r + 40) * 90;
-      while (x < 512) {
-        const w = 170 + hash(seed++) * 145;
-        const shade = 104 + Math.floor(hash(seed++) * 31);
-        ctx.fillStyle = `rgb(${shade + 14},${shade + 6},${shade - 12})`;
-        ctx.fillRect(x + 1, y0 + 1, w - 2, 512 / rows - 2);
-        ctx.fillStyle = 'rgba(235,225,208,0.25)';
-        ctx.fillRect(x + 2, y0 + 1, w - 4, 1);
-        for (let k = 0; k < 18; k++) {
-          ctx.fillStyle = hash(seed++) < 0.5 ? 'rgba(80,72,60,0.18)' : 'rgba(210,200,180,0.12)';
-          ctx.fillRect(x + 4 + hash(seed++) * (w - 12), y0 + 4 + hash(seed++) * (512 / rows - 12), 3 + hash(seed++) * 10, 2 + hash(seed++) * 6);
-        }
-        // Moss creeping in at the joints.
-        ctx.fillStyle = 'rgba(70,100,48,0.35)';
-        ctx.fillRect(x + 2, y0 + 512 / rows - 7, w * hash(seed++) * 0.6, 4);
-        x += w;
-      }
-    }
-    // Small quartz inclusions break up the reflection of each lamp across the damp slabs.
-    for (let n = 0; n < 18000; n++) {
-      ctx.fillStyle = hash(n) < 0.48 ? 'rgba(10,15,18,0.18)' : 'rgba(230,225,208,0.2)';
-      ctx.fillRect(hash(2 * n + 1) * 512, hash(2 * n + 2) * 512, 1 + 3 * hash(n + 77), 1);
-    }
-  }, [114, 108, 96]);
-  tex.anisotropy = 4;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+/** Stone and timber both repeat every two metres. */
+function gardenFinish(id: 'grey_stone_path' | 'weathered_planks'): THREE.MeshStandardMaterial {
+  const paving = id === 'grey_stone_path';
+  const material = new THREE.MeshStandardMaterial({
+    name: paving ? 'cons_stone' : 'cons_potting_timber',
+    roughness: paving ? 0.65 : 0.86,
+    color: paving ? 0x9ba9af : 0xe4bd97,
+    normalScale: new THREE.Vector2().setScalar(paving ? 1.17 : 1.26),
+  });
+  if (paving) material.defines = { ...material.defines, GARDEN_PAVING: 1 };
+  // Load these maps only with the dome. The level owns the material and disposes its textures.
+  if (typeof Image !== 'undefined') {
+    const loader = new THREE.TextureLoader();
+    const map = (suffix: string) => {
+      const t = loader.load(`/assets/episodes/ep03/garden/${id}-${suffix}.webp`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      return t;
+    };
+    material.map = map('color');
+    material.map.colorSpace = THREE.SRGBColorSpace;
+    material.normalMap = map('normal');
+    material.roughnessMap = map('roughness');
+  }
+  return material;
 }
 
 /** Dark bar grating with lighter bearing bars. One tile is 1 m. */
@@ -634,13 +638,7 @@ const conservatoryDomePiece: PieceDef = {
     const grateTex = makeGrateTexture();
     const grateMat = new THREE.MeshStandardMaterial({ name: 'cons_grate', map: grateTex, roughness: 0.55, metalness: 0.7 });
     const soilMat = new THREE.MeshStandardMaterial({ name: 'cons_soil', map: makeSoilTexture(), roughness: 0.95, metalness: 0 });
-    // Break up the reflection of the emergency spots at crouching eye height.
-    // A smooth wet plane turns the entire south approach into a white streak.
-    const flags = makeFlagstoneTexture();
-    const stoneMat = new THREE.MeshStandardMaterial({
-      name: 'cons_stone', map: flags, bumpMap: flags, bumpScale: 0.032,
-      color: 0xc2bcb1, roughness: 0.74, metalness: 0,
-    });
+    const stoneMat = gardenFinish('grey_stone_path');
     const glassMat = new THREE.MeshStandardMaterial({
       name: 'cons_glass',
       // Near-black and almost clear: the pane adds no colour of its own, so the water beyond stays black (D15).
@@ -673,7 +671,8 @@ const conservatoryDomePiece: PieceDef = {
       const yaw = Math.atan2(p.to[0] - p.from[0], p.to[1] - p.from[1]);
       const plane = new THREE.PlaneGeometry(p.width, len).rotateZ(yaw);
       plane.translate((p.from[0] + p.to[0]) / 2, -(p.from[1] + p.to[1]) / 2, 0);
-      pave(plane, 0.01);
+      pave(plane, p === TERRACE_CROSSING ? 0.018 : 0.01);
+      if (p === SHED_WALK) continue; // Flush against the timber threshold.
       // Kerb stones along both edges, broken where another path, the clearing or a pad meets this one.
       for (const s of [-1, 1]) {
         const off = s * (p.width / 2 + 0.08);
@@ -704,6 +703,7 @@ const conservatoryDomePiece: PieceDef = {
         const a = (i / 24) * Math.PI * 2;
         mb.add(new THREE.SphereGeometry(0.025, 6, 4), safety, at(COLLAR.x + Math.sin(a) * (COLLAR.r + 0.04), FOREST_Y + COLLAR.height - 0.1, COLLAR.z + Math.cos(a) * (COLLAR.r + 0.04)));
       }
+      // The canopy batch grows the exposed roots and moss here with the trunk's bark material.
     }
 
     // 2. Walkway: grate deck, painted retaining wall with an edge beam, yellow toe kick, dark sub-deck under the grate.
@@ -897,11 +897,16 @@ const conservatoryDomePiece: PieceDef = {
     b.light([sunLamp.x, sunLamp.y, sunLamp.z], 'ceiling', 0, undefined, { embedded: true, aim: [sunDir.x, sunDir.y, sunDir.z], cone: SUN_CONE, emissive: sunMat, fill: SUN_FILL, optics: SUN_OPTICS });
     // Ring fills: shadowless lamps on brackets off the knee-wall ribs, over the walkway, so its edge never goes dark.
     for (const deg of RING_FILL_ANGLES) {
+      if (deg === 67.5) {
+        // The east horticulture fill lights the potting bench through its slatted roof.
+        b.light([9.8, 3.75, 5.75], 'ceiling', 0, undefined, { embedded: true });
+        continue;
+      }
       if (deg === GANTRY_BAY) {
         const [x, y, z] = GROW_BANK;
         // Move the shared fill into the beam so it lights the foliage rather than
         // reflecting back off the cage a few centimetres from the pooled point.
-        b.light([x + 1.1, y - 1.2, z - 0.64], 'ceiling', 0, undefined, { embedded: true, emissive: crown.lamp });
+        b.light([x + 3.4, y - 0.45, z - 1.85], 'ceiling', 0, undefined, { embedded: true, emissive: crown.lamp });
         continue;
       }
       const a = deg * DEG;
@@ -984,6 +989,7 @@ const conservatoryDomePiece: PieceDef = {
       sun: { from: sunLamp, to: new THREE.Vector3(...SUN_AIM) },
       spots: DOME_SPOTS.map(s => ({ from: new THREE.Vector3(...s.at), to: new THREE.Vector3(...s.aim) })),
       ocean: crown.beams,
+      crossing: crown.crossing,
       circuits: [sunMat, crown.lamp, emergency[0]!, emergency[1]!],
     });
     setGlassReflections(glassMat, overhead.power);
@@ -991,9 +997,21 @@ const conservatoryDomePiece: PieceDef = {
     g.add(overhead.beams, overhead.motes, shoal.fish);
     g.add(buildShelf());
 
-    dressGardenPath(mb, FOREST_FLOOR_Y, stoneMat, darkSteel, paintSteel, canvasTex);
+    const irrigation = dressGardenPath(mb, FOREST_FLOOR_Y, stoneMat, darkSteel, paintSteel, canvasTex);
+    g.add(irrigation.spray);
+    const fern = fernMaterial();
+    dressCafe(b, mb, fern);
+    const flowers = floweringBorders(FOREST_FLOOR_Y, mb, fern, onPath);
+    filterDaylight(flowers.material, overhead.power, FOREST_FLOOR_Y);
+    g.add(flowers);
+    dressShed(b, mb, gardenFinish('weathered_planks'));
     const built = mb.build('conservatory_dome');
     built.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial &&
+        (/^(cafe_|shed_)/.test(o.material.name) || o.material === stoneMat || o.material === soilMat ||
+          o.material === fern || o.material.name === 'cons_windfall' || o.material.name === 'cons_potting_timber')) {
+        filterDaylight(o.material, overhead.power);
+      }
       if (o instanceof THREE.Mesh && (o.material === glassMat || o.material === railGlow || o.material === lensMat)) o.castShadow = false;
       if (o instanceof THREE.Mesh && o.material === glassMat) o.renderOrder = 3;
     });
@@ -1029,6 +1047,7 @@ const conservatoryDomePiece: PieceDef = {
       beamTime.value = time;
       crown.update();
       overhead.update(time);
+      irrigation.update(time);
       shoal.update(time);
       railGlow.emissiveIntensity = 0.04 * sunMat.emissiveIntensity;
     });

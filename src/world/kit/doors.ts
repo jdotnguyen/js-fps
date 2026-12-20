@@ -10,6 +10,7 @@ import { AoMergeBuilder } from './merge.ts';
 import { observationLeaf, observationPane } from './observationDoor.ts';
 import { AREA_PALETTES, type AreaPalette } from './palettes.ts';
 import { doorFrame } from './structure.ts';
+import { accessReader, equipmentPlate, fixing, handwheel, nickel, pressureFace, teal } from './doorHardware.ts';
 import { bloodGlassMaterial } from './slice.ts';
 import { PieceBuilder, type BoxSpec, type PieceOutput } from './types.ts';
 
@@ -165,6 +166,8 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
   const brushedBoth = brushed;
   const leafKey = frontPal?.doorPanel ?? backPal?.doorPanel;
   const leafMat = leafKey ? m[leafKey] : m.paintDark;
+  const panelFinish = (skin: THREE.Material, palette: AreaPalette | undefined) =>
+    skin === m.steelDark && (palette === AREA_PALETTES.gallery || palette === AREA_PALETTES.admin) ? teal : skin;
   const glassBarKey = frontPal?.doorGlassBar ?? backPal?.doorGlassBar;
   const glassBarMat = glassBarKey ? m[glassBarKey] : m.paintBone;
   const framePaint = (pal: AreaPalette | undefined): THREE.MeshStandardMaterial =>
@@ -208,10 +211,19 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
           mb.add(slab(0.05, wh, 0.03), steel, at(-ww / 2 - 0.025, wy, fz * 0.135));
           mb.add(slab(0.05, wh, 0.03), steel, at(ww / 2 + 0.025, wy, fz * 0.135));
         } else {
-          mb.add(new THREE.TorusGeometry(0.26, 0.03, 8, 32), steel, at(0, 0.4, fz * 0.2));
-          for (let k = 0; k < 3; k++) mb.add(slab(0.52, 0.025, 0.03), steel, at(0, 0.4, fz * 0.2, 0, 0, (k * PI) / 3));
+          handwheel(mb, at(0, 0.4, 0, 0, fz > 0 ? 0 : PI), metalKey ? brushed : nickel, m.black);
         }
-        mb.add(slab(0.3, 0.12, 0.02), m.black, at(0.7, 0.9, fz * 0.13));
+        const metal = metalKey ? brushed : nickel;
+        equipmentPlate(mb, at(0.7, 0.9, fz * 0.13, 0, fz > 0 ? 0 : PI), metal, m.black);
+        for (const y of [-0.8, 0, 0.8]) {
+          for (const x of [-0.91, -0.56, 0.56, 0.91]) fixing(mb, at(x, y, fz * 0.161, 0, fz > 0 ? 0 : PI), metal, m.black, 0.016);
+        }
+        if (windowed) {
+          for (const s of [-1, 1]) {
+            mb.add(slab(ww + 0.074, 0.012, 0.012), metal, at(0, wy + s * (wh / 2 + 0.012), fz * 0.15));
+            for (const y of [wy - 0.21, wy, wy + 0.21]) fixing(mb, at(s * (ww / 2 + 0.026), y, fz * 0.151, 0, fz > 0 ? 0 : PI), metal, m.black);
+          }
+        }
       }
     }, 'bulkhead-leaf');
     if (windowed) {
@@ -245,6 +257,14 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
           mb.add(rounded(0.08, 2.4, 0.1, 0.02), steel, at(-0.47, 0, 0));
           mb.add(rounded(0.08, 2.4, 0.12, 0.02), steel, at(0.47, 0, 0));
           mb.add(slab(0.86, 0.06, 0.104), glassBarMat, at(0, -0.15, 0));
+          for (const fz of [-1, 1]) {
+            const metal = metalKey ? brushed : nickel;
+            for (const u of [-1, 1]) {
+              mb.add(slab(0.011, 2.08, 0.016), m.black, at(u * 0.429, 0.03, fz * 0.046));
+              for (const y of [-1.108, 1.141]) fixing(mb, at(u * 0.438, y, fz * 0.051, 0, fz > 0 ? 0 : PI), metal, m.black);
+            }
+            mb.add(slab(0.9, 0.033, 0.008), metal, at(0, -1.109, fz * 0.051));
+          }
         } else {
           // The porthole sits in the +X leaf; that leaf drops its sign plate and grab rail to clear the glass.
           const holed = porthole && s > 0;
@@ -256,24 +276,26 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
             }
           } else {
             mb.add(holed ? portholeLeafGeometry(cy, PORTHOLE.r) : rounded(1.02, 2.4, 0.14, 0.03), leafMat, at(0, 0, 0));
-            mb.add(rounded(0.06, 2.4, 0.18, 0.02), steel, at(-s * 0.48, 0, 0));
+            // Batch the meeting stile with the rest of the hardware on a solid leaf.
+            mb.add(rounded(0.06, 2.4, 0.18, 0.02), metalKey || holed ? steel : nickel, at(-s * 0.48, 0, 0));
           }
           for (const fz of [-1, 1]) {
             const steel = face(fz, sideSteel(frontPal), sideSteel(backPal), steelBoth);
             const brushed = face(fz, sideBrushed(frontPal), sideBrushed(backPal), brushedBoth);
-            mb.add(slab(0.96, 0.22, 0.02), brushed, at(0, -0.98, fz * 0.075));
-            mb.add(slab(0.055, 0.14, 0.02), m.hazardClean, at(-s * 0.48, 0.2, fz * 0.095));
+            const skin = split && !holed ? sideLeaf(fz > 0 ? frontPal : backPal) : leafMat;
+            const trim = brushed === m.steelBrushed ? nickel : brushed;
+            const finish = panelFinish(skin, split && !holed ? (fz > 0 ? frontPal : backPal) : (frontPal ?? backPal));
+            const gasket = skin === m.steelDark ? skin : m.black;
+            pressureFace(mb, at(0, 0, 0, 0, fz > 0 ? 0 : PI), s * fz, finish, trim, gasket, m.hazardClean, holed);
             if (holed) {
               // Bolted ring round the glass on each face.
+              mb.add(new THREE.RingGeometry(PORTHOLE.r + 0.019, PORTHOLE.r + 0.073, 40), trim, at(0, cy, fz * 0.076, 0, fz > 0 ? 0 : PI));
               mb.add(new THREE.TorusGeometry(PORTHOLE.r + 0.03, 0.025, 8, 32), steel, at(0, cy, fz * 0.075));
               for (let k = 0; k < 8; k++) {
                 const a = (k * PI) / 4;
                 const rr = PORTHOLE.r + 0.03;
                 mb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 6), brushed, at(Math.cos(a) * rr, cy + Math.sin(a) * rr, fz * 0.1, PI / 2, 0, 0));
               }
-            } else {
-              mb.add(slab(0.3, 0.16, 0.02), m.black, at(s * 0.1, 0.7, fz * 0.075));
-              mb.add(rounded(0.7, 0.05, 0.03, 0.01), steel, at(0, 0.3, fz * 0.08));
             }
           }
         }
@@ -327,6 +349,9 @@ export function buildDoor(kit: DoorKit, height: number, state: () => DoorState, 
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(DOOR_JAMB_SCREEN.width, DOOR_JAMB_SCREEN.height), screen.material);
     panel.position.set(DOOR_JAMB_SCREEN.x, DOOR_JAMB_SCREEN.y, DOOR_JAMB_SCREEN.z + fz * DOOR_JAMB_SCREEN.offset);
     panel.rotation.y = fz > 0 ? 0 : PI;
+    const finish = face(fz, sideBrushed(frontPal), sideBrushed(backPal), brushed);
+    accessReader(pb, at(panel.position.x, panel.position.y, panel.position.z, 0, panel.rotation.y),
+      DOOR_JAMB_SCREEN.width, DOOR_JAMB_SCREEN.height, finish === m.steelBrushed ? nickel : finish, m.black);
     leaves.add(panel);
   }
   setOpen(0);
@@ -356,8 +381,15 @@ export function drawDoorStatus(ctx: CanvasRenderingContext2D, t: number, w: numb
   ctx.fillStyle = '#05080a';
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = color;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 2;
   ctx.strokeRect(6, 6, w - 12, h - 12);
+  ctx.fillStyle = color;
+  for (const x of [5, w - 9]) {
+    for (const y of [5, h - 25]) ctx.fillRect(x, y, 4, 20);
+  }
+  for (const x of [17, w - 54]) ctx.fillRect(x, 33, 37, 2);
+  ctx.fillStyle = '#18262b';
+  ctx.fillRect(12, 167, w - 24, 22);
   drawTagMark(ctx, w / 2, 34, 18, { ink: '#9fb7bd', accent: color });
   const blink = Math.floor(t * 1.5) % 2 === 0;
   ctx.fillStyle = color;
@@ -400,7 +432,7 @@ export function drawDoorStatus(ctx: CanvasRenderingContext2D, t: number, w: numb
   ctx.fillStyle = color;
   ctx.fillText(holding ? DOOR_HOLD_TEXT : state.toUpperCase(), w / 2, 160);
   ctx.font = `12px ${SCREEN_FONT}`;
-  ctx.fillStyle = '#7f9aa0';
+  ctx.fillStyle = '#b4c6c7';
   ctx.fillText(kit === 'bulkhead' ? 'BULKHEAD' : kit === 'glass_slide' ? 'GLASS DOOR' : 'PRESSURE DOOR', w / 2, 182);
 }
 

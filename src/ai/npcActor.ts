@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { DEFAULT_MOTOR, moveBody, type ColliderQuery, type MotorConfig, type MotorState } from '../actors/motor.ts';
 import type { Humanoid } from '../actors/humanoid.ts';
 import { Rng } from '../core/rng.ts';
+import { BenchRadio } from './benchRadio.ts';
+import { BenchStep } from './benchStep.ts';
 import { GIVE_WAY, GiveWay, PLAYER_RADIUS, type WayEnv } from './giveWay.ts';
 import type { Navigator, P3 } from './nav.ts';
 import { PathFollower, planWalk, roundCorners } from './walkPath.ts';
@@ -126,6 +128,8 @@ export const CHASE_RETARGET = 0.25;
 
 interface MoveCmd {
   target: THREE.Vector3;
+  /** Finish the last step at a seat before the turn, without a quarter-metre snap. */
+  seat?: boolean;
   /** How hard it speeds up (m/s²) and turns (rad/s) on the way; default a walk's (a lunge is harder: a kill's rush). */
   accel?: number;
   /** How hard it brakes into turns and the arrival (m/s²); default a walk's. */
@@ -251,6 +255,7 @@ export class NpcActor {
   private clipAnim: { t: number; duration: number; resolve: () => void } | null = null;
   /** Placed pose (lean_ or sit_) waiting for arrival facing (`faceYaw`) to line up before leaning/sitting. */
   private pendingPlaced: { pose: string; blend: number } | null = null;
+  private seatSlide: { from: THREE.Vector3; to: P3; pose: string } | null = null;
   private faceYaw: number | null = null;
   /** Turn speed (rad/s) for a scripted `turnTo`; null is the default settle rate. A hesitant turn is slower (medbay-attack). */
   private faceRate: number | null = null;
@@ -342,6 +347,10 @@ export class NpcActor {
   }
 
   place(at: P3, yaw?: number): void {
+    this.seatSlide = null;
+    this.benchStep = null;
+    this.benchExit = null;
+    this.benchRadio('cancel');
     this.cancelWay();
     this.pendingPlaced = null;
     this.body.stopPerformance();
@@ -357,9 +366,10 @@ export class NpcActor {
   }
 
   /** Walk to a point (pathing when a nav graph is present). `instant` teleports there. `face` keeps the body facing a point as it walks (backing away). */
-  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; decel?: number; turnRate?: number; targetClear?: number; yieldToPlayer?: boolean; chase?: { get: () => P3 | null; stop: number } } = {}): Promise<void> {
+  moveTo(at: P3, opts: { speed?: number; yaw?: number; instant?: boolean; seat?: boolean; track?: P3[]; curve?: P3[]; pose?: string; face?: () => P3 | null; accel?: number; decel?: number; turnRate?: number; targetClear?: number; yieldToPlayer?: boolean; chase?: { get: () => P3 | null; stop: number } } = {}): Promise<void> {
     this.stopMove();
     this.pendingPlaced = null;
+    this.seatSlide = null;
     this.follow = null;
     this.body.stopPerformance();
     // A post stance is left for the walk (folded arms do not swing), unless a restore puts it straight back on its post.
@@ -387,6 +397,7 @@ export class NpcActor {
     return new Promise<void>((resolve) => {
       this.move = {
         target: new THREE.Vector3(at.x, at.y, at.z),
+        seat: opts.seat === true,
         yieldToPlayer: opts.yieldToPlayer === true,
         follower: null,
         track: opts.track ? opts.track.map((p) => ({ ...p })) : null,
@@ -468,6 +479,7 @@ export class NpcActor {
   }
 
   stopMove(): void {
+    this.benchExit = null;
     this.cancelWay();
     const m = this.move;
     this.move = null;
@@ -544,6 +556,9 @@ export class NpcActor {
 
   /** Back to standing (cancels anims and the held pose). */
   resetPose(pose = 'idle'): void {
+    this.benchStep = null;
+    this.benchExit = null;
+    this.benchRadio('cancel');
     this.cancelWay();
     this.endAnim();
     this.pendingPlaced = null;
@@ -552,21 +567,32 @@ export class NpcActor {
   }
 
   /** Smoothly settle into an activity spot (ADR-0029 phase 2): align feet/facing and blend into the seated/leaning pose. */
-  settleAt(at: P3, yaw: number, pose: string, blend = 0.75): void {
+  settleAt(at: P3, yaw: number, pose: string, blend = 0.75, fromApproach = false): void {
     this.cancelWay();
     this.endAnim();
     this.pendingPlaced = null;
     this.gesture = null;
-    this.motor.x = at.x;
-    this.motor.y = at.y;
-    this.motor.z = at.z;
+    // Turn on the clear floor first. The hips move over the cushion only as the knees bend.
+    this.seatSlide = fromApproach && pose.startsWith('sit_') ? { from: this.position.clone(), to: at, pose } : null;
+    const start = this.seatSlide?.from ?? at;
+    this.motor.x = start.x;
+    this.motor.y = start.y;
+    this.motor.z = start.z;
     this.motor.vy = 0;
     this.motor.grounded = true;
-    this.body.group.position.set(at.x, at.y, at.z);
-    this.body.setHeading(yaw);
-    this.faceYaw = null;
+    this.body.group.position.set(start.x, start.y, start.z);
     this.lastPos.copy(this.body.group.position);
     this.basePose = pose;
+    // Finish a walk's arrival turn on foot before lowering onto a seat.
+    // Instant placement and restores already have the requested heading.
+    if ((this.seatSlide || this.faceYaw !== null || pose === 'sit_giles_bench') && blend > 0.01 && pose.startsWith('sit_')) {
+      this.body.setHeading(this.body.heading);
+      this.faceYaw = yaw;
+      this.pendingPlaced = { pose, blend };
+      return;
+    }
+    this.body.setHeading(yaw);
+    this.faceYaw = null;
     this.body.setPose(pose, blend);
   }
 
@@ -586,6 +612,54 @@ export class NpcActor {
     this.faceRate = yaw === null ? null : rate;
   }
 
+  private radio: BenchRadio | null = null;
+  private benchExit: P3 | null = null;
+  private benchStep: BenchStep | null = null;
+
+  /** A live departure waits for the handset and the weight transfer. A restore places him directly. */
+  leaveBench(to: P3): void {
+    if (this.basePose !== 'sit_giles_bench' || this.body.state !== 'alive') return;
+    this.lookAt(null);
+    this.benchExit = to;
+  }
+
+  private finishPlacement(): void {
+    const pending = this.pendingPlaced!;
+    this.pendingPlaced = null;
+    if (pending.pose === 'sit_giles_bench') {
+      this.body.turnHeading(this.faceYaw ?? this.body.heading);
+      this.benchStep = new BenchStep(this.body, true);
+      this.body.setPose('sit_giles_brace', 0.68);
+    } else this.body.setPose(pending.pose, pending.blend);
+  }
+
+  private updateBench(): void {
+    if (this.pendingPlaced || this.radio || this.body.poseBlend < 1) return;
+    if (this.body.poseName === 'sit_giles_brace') {
+      if (this.benchExit) {
+        this.benchStep = new BenchStep(this.body, false);
+        this.body.setPose('idle', 0.56);
+      } else this.body.setPose('sit_giles_bench', 1.1);
+    } else if (this.benchExit) {
+      if (this.body.poseName === 'sit_giles_bench') this.body.setPose('sit_giles_brace', 1.13);
+      else if (this.body.poseName === 'idle') void this.moveTo(this.benchExit, { speed: 1.45 });
+    }
+  }
+
+  benchRadio(action: 'draw' | 'stow' | 'cancel'): void {
+    if (action === 'draw') {
+      if (!this.benchExit && !this.radio && this.body.state === 'alive' && this.body.poseName === 'sit_giles_bench' && !this.body.carrying()) {
+        this.radio = new BenchRadio(this.body);
+      }
+    } else if (this.radio) {
+      if (action === 'stow') this.radio.lowering = true;
+      else {
+        this.radio.release();
+        this.radio = null;
+      }
+    }
+  }
+
   update(dt: number, env: NpcEnv): void {
     const me = this.position;
     let camD = env.camera ? me.distanceTo(env.camera) : 0;
@@ -601,6 +675,7 @@ export class NpcActor {
 
     // Static dead corpses: zero AI, zero gaze, zero steering, zero movement unless explicitly dragged/scripted.
     if (this.body.state !== 'alive' || this.body.spec.role === 'corpse') {
+      this.benchRadio('cancel');
       this.body.lookTarget = null;
       if (this.wayPhase) this.cancelWay();
       if (!this.tow && !this.move && !this.clipAnim && !this.body.killing) {
@@ -690,7 +765,7 @@ export class NpcActor {
       // A chase only ends within reach of its target (chaseStep); reaching its last point it waits there for the next.
       if (m.chase && toEnd <= NPC_TUNING.arrive) {
         speed = 0;
-      } else if (!m.chase && ((toEnd <= NPC_TUNING.arrive && st.remaining < 0.35) || (st.done && toEnd < 1.6) || (m.stuckT > 0.6 && st.remaining < 1 && toEnd < 1.6))) {
+      } else if (!m.chase && ((toEnd <= (m.seat ? 0.04 : NPC_TUNING.arrive) && st.remaining < 0.35) || (!m.seat && st.done && toEnd < 1.6) || (m.stuckT > 0.6 && st.remaining < 1 && toEnd < 1.6))) {
         this.move = null;
         if (m.yaw !== undefined) {
           this.faceYaw = m.yaw;
@@ -768,18 +843,12 @@ export class NpcActor {
       }
       if (this.faceYaw !== null) {
         const diff = Math.abs(Math.atan2(Math.sin(this.faceYaw - this.body.heading), Math.cos(this.faceYaw - this.body.heading)));
-        if (this.pendingPlaced && diff <= 0.35) {
-          this.body.setPose(this.pendingPlaced.pose, this.pendingPlaced.blend);
-          this.pendingPlaced = null;
-        }
+        if (this.pendingPlaced && diff <= (this.pendingPlaced.pose === 'sit_giles_bench' ? 0.03 : 0.35)) this.finishPlacement();
         if (diff < 0.03) {
           this.faceYaw = null;
           this.faceRate = null;
         }
-      } else if (this.pendingPlaced) {
-        this.body.setPose(this.pendingPlaced.pose, this.pendingPlaced.blend);
-        this.pendingPlaced = null;
-      }
+      } else if (this.pendingPlaced) this.finishPlacement();
     }
 
     // A one-shot clip: move it on, then hand the body back to its base pose (and its locomotion).
@@ -805,10 +874,11 @@ export class NpcActor {
 
     // Head: script look wins, then Jay up close, then the conversation (ADR-0029), then ambient notice of Jay.
     const dead = this.body.state !== 'alive' || this.body.spec.role === 'corpse';
+    if (!dead && this.basePose === 'sit_giles_bench') this.updateBench();
     if (!dead) this.keepPost(dt);
     const scripted = dead ? null : (this.lookGet?.() ?? null);
     const talk = !dead && !scripted && !this.tow ? (this.talkLook?.() ?? null) : null;
-    if (dead) this.body.lookTarget = null;
+    if (dead || this.radio || this.body.poseName === 'sit_giles_brace') this.body.lookTarget = null;
     else if (scripted) this.body.lookTarget = scripted;
     else if (talk) this.body.lookTarget = talk;
     else if (this.ambient && !this.move && !this.tow) {
@@ -821,7 +891,20 @@ export class NpcActor {
     if (!dead && this.ambient && !this.busy && !this.offering) this.ambientGesture(dt, this.post !== null && (scripted !== null || talk !== null));
 
     // A body in a scripted kill never sleeps: it may be on a camera feed far from Jay (the stinger's surgery feed).
-    if (camD < NPC_TUNING.sleepDistance || !env.camera || this.body.killing) this.body.update(dt, env.camera);
+    if (camD < NPC_TUNING.sleepDistance || !env.camera || this.body.killing || this.radio) this.body.update(dt, env.camera);
+    if (this.seatSlide && !this.pendingPlaced) {
+      const { from, to, pose } = this.seatSlide;
+      if (this.body.poseName === pose) {
+        const t = THREE.MathUtils.smoothstep(this.body.poseBlend, 0, 1);
+        this.motor.x = THREE.MathUtils.lerp(from.x, to.x, t);
+        this.motor.y = THREE.MathUtils.lerp(from.y, to.y, t);
+        this.motor.z = THREE.MathUtils.lerp(from.z, to.z, t);
+        this.body.group.position.set(this.motor.x, this.motor.y, this.motor.z);
+      }
+      if (this.body.poseName !== pose || this.body.poseBlend >= 1) this.seatSlide = null;
+    }
+    if (this.benchStep && !this.benchStep.update(this.body)) this.benchStep = null;
+    if (this.radio && !this.radio.update(dt)) this.benchRadio('cancel');
   }
 
   /**

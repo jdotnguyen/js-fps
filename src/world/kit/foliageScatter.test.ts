@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { readLevel } from '../../data/levels/readLevel.ts';
 import { Rng } from '../../core/rng.ts';
 import { DOME_RADIUS, WALKWAY_INNER_RADIUS } from './conservatory.ts';
+import { matureTrees, matureTrunk, rootTriangles, spreadTriangles, trunkLeaves, TRUNK_LEAF_TRIS } from './conservatoryCanopy.ts';
 import {
   applyNearDissolve,
   applyRootShade,
@@ -104,9 +105,41 @@ test('no tree reaches onto a path, over the walkway rail or through the glass', 
   }
 });
 
+const spreading = scatterPlacements(canopy.spec).filter(p => p.spread)
+  .map(p => ({ ...p, id: SCATTER_LAYERS.canopy.kinds[p.kind]!.id }));
+
+test('the exposed roots and their forks keep off the paths and fit the scatter estimate', () => {
+  const clear = canopy.spec.zones.filter(z => z.clear);
+  let triangles = 0;
+  for (const g of matureTrees(spreading, 'roots')) {
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      assert.ok(clear.every(zone => zoneDistance(zone, x, z) > 0), `root on path at (${x}, ${z})`);
+    }
+    triangles += g.index!.count / 3;
+    assert.ok(g.userData.scatterOwned);
+    g.dispose();
+  }
+  assert.equal(triangles, spreading.reduce((n, p) => n + rootTriangles(p), 0));
+});
+
+test('spreading boughs stay over head height, inside the dome and within the scatter estimate', () => {
+  let triangles = 0;
+  for (const g of matureTrees(spreading, 'boughs')) {
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(pos.getY(i) >= 2.2, 'room below the branches for a standing player');
+      assert.ok(Math.hypot(pos.getX(i), pos.getZ(i)) < canopy.spec.rim);
+    }
+    triangles += g.index!.count / 3;
+    assert.ok(g.userData.scatterOwned);
+    g.dispose();
+  }
+  assert.equal(triangles, spreading.reduce((n, p) => n + spreadTriangles(p.id), 0));
+});
+
 // The dense forest of the brief (60-80 canopy trees, a shrub midstorey, hundreds of undergrowth plants) within budget.
-// Since ep03-rootworks-to-relay the nursery and the three holes down to the Rootworks take about 300 m² of the forest,
-// and the trunks' walkable gap fills the rest at 50-odd trees.
 test('the forest is dense and stays within the scatter budget', () => {
   let triangles = 0;
   const models = new Set<string>();
@@ -222,6 +255,63 @@ test('scatter instances draw the shared model and free their own buffers and geo
     if (!shared.has(im.geometry)) assert.ok(freed.has(im.geometry), `${im.name} freed its own geometry`);
   }
   assert.equal(sharedFreed, 0, 'the shared model geometry stays with the registry');
+});
+
+test('mature trees leave the template intact and keep their upper branch sockets and UV seams together', () => {
+  const trunk = new THREE.CylinderGeometry(.3, .4, 3, 12, 12).translate(0, 1.5, 0);
+  const original = trunk.clone();
+  const wood = matureTrunk(trunk, new THREE.Matrix4(), .7, 'island_tree_01');
+  const src = original.getAttribute('position');
+  const dst = wood.getAttribute('position');
+  const joined = new Map<string, THREE.Vector3>();
+  for (let i = 0; i < src.count; i++) {
+    const p = new THREE.Vector3().fromBufferAttribute(src, i);
+    const q = new THREE.Vector3().fromBufferAttribute(dst, i);
+    if (p.y === 3) assert.deepEqual(q, p);
+    if (p.y === 0) assert.ok(Math.hypot(q.x, q.z) <= .701);
+    const key = p.toArray().map(v => Math.round(v * 10000)).join(',');
+    const prev = joined.get(key);
+    if (prev) assert.ok(prev.distanceTo(q) < .0001);
+    joined.set(key, q);
+  }
+  assert.deepEqual(trunk.getAttribute('position').array, src.array);
+  assert.deepEqual(wood.getAttribute('uv').array, original.getAttribute('uv').array);
+  const leaves = trunkLeaves(wood, new THREE.Matrix4(), 'island_tree_01', true);
+  assert.ok(leaves.index!.count > 0 && leaves.index!.count <= TRUNK_LEAF_TRIS * 3);
+  const uv = leaves.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    assert.ok(uv.getX(i) >= 0 && uv.getX(i) <= 1 && uv.getY(i) >= 0 && uv.getY(i) <= .5,
+      'folded leaves stay in the individual blade half of the atlas');
+  }
+  leaves.dispose();
+  wood.dispose();
+  original.dispose();
+  trunk.dispose();
+});
+
+test('dressing the near canopy preserves the shared template buffers and the triangle limit', () => {
+  const tree = fakeTree();
+  const leaves = (tree.children[1] as THREE.Mesh).geometry;
+  const original = leaves.clone();
+  const params = { layer: 'canopy', seed: 2, count: 8, rMin: 0, rMax: 22, dome: true };
+  const out = FOLIAGE_SCATTER_PIECES[0]!.generate(params, new Rng('x'), {} as Materials, () => tree);
+  let copies = 0;
+  out.object.traverse((o) => {
+    if (!(o instanceof THREE.InstancedMesh) || !o.material.name.includes('leaves')) return;
+    const g = o.geometry as THREE.BufferGeometry;
+    if (o.name.includes(':trunk:')) {
+      assert.ok(g.index && g.index.count <= TRUNK_LEAF_TRIS * 3);
+    } else {
+      assert.ok(!g.index && g.getAttribute('position').count <= original.index!.count);
+    }
+    for (const name of ['position', 'normal', 'uv']) {
+      assert.ok(g.getAttribute(name).array.every(Number.isFinite));
+      assert.deepEqual(leaves.getAttribute(name).array, original.getAttribute(name).array);
+    }
+    copies++;
+  });
+  assert.ok(copies > 0);
+  disposeScatter(out.object);
 });
 
 test('without models the plants draw as stand-ins with the same colliders', () => {

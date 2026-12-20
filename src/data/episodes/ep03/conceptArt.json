@@ -54,6 +54,12 @@
     "caption": "Someone left their jacket here. For a minute it feels like they might come back for it."
   },
   {
+    "title": "The Window Bench",
+    "image": "assets/episodes/ep03/concept-art/window-bench.png",
+    "alt": "Warm grow lamps cast leaf shadows over a wooden bench with a blue jacket. Fish drift past three tall windows between Lift 01 and a closed service shutter.",
+    "caption": "A smaller Conservatory study. From this bench, Giles could watch the fish and still hear the lift arrive."
+  },
+  {
     "title": "The Shutter",
     "image": "assets/episodes/ep03/concept-art/quiet.webp",
     "alt": "Giles holds a finger to his lips behind a small window. A yellow stair climbs into the foliage on the other side of the shutter.",
@@ -102,6 +108,78 @@
     "caption": "The valve is in the light. The doorway next to it is dark."
   },
   {
+    "title": "The Crown Atrium",
+    "image": "assets/episodes/ep03/concept-art/crown-atrium.png",
+    "alt": "A tree spreads over a curved timber reception desk between the Executive and Botanical wings. A red light marks the Director’s door above a fallen chair and a bloody handprint.",
+    "caption": "The desk lamp is still on. From the doorway, the only sign of Mina is a handprint low on the counter."
+  },
+  {
+    "title": "The Staff Stair",
+    "image": "assets/episodes/ep03/concept-art/crown-access.png",
+    "alt": "Two doors open onto the upper gallery behind the reception tree. A green staff door sits directly below the Security office.",
+    "caption": "A second study of the Atrium. From Security, Mina could take the stairs down to her desk in less than a minute."
+  },
+  {
+    "title": "The Executive Lounge",
+    "image": "assets/episodes/ep03/concept-art/crown-lounge.png",
+    "alt": "Brass table lamps light a breakfast beside an ocean window. A steel trolley is visible through the kitchen door’s round window.",
+    "caption": "Half a grapefruit, two cups and a clear view into the kitchen. The delivery entrance is on the service ring."
+  },
+  {
+    "title": "The Botanist’s Suite",
+    "image": "assets/episodes/ep03/concept-art/crown-suites.png",
+    "alt": "A teal access card lies across a fern sketch on a walnut desk. Across the cabin a cold light spills from the bathroom.",
+    "caption": "Someone pressed a fern between the pages. The card marks the place."
+  },
+  {
+    "title": "The Examination Lamp",
+    "image": "assets/episodes/ep03/concept-art/crown-infirmary.png",
+    "alt": "A green trace glows beside an empty bed under a cold examination lamp. A gap in the privacy curtain faces the amber service passage.",
+    "caption": "The lead hangs loose beside the bed. The monitor still has a pulse."
+  },
+  {
+    "title": "Two Circuits",
+    "image": "assets/episodes/ep03/concept-art/crown-power.png",
+    "alt": "Two amber lamps glow on a three-switch console. Across the passage a trolley stands by the kitchen delivery door.",
+    "caption": "Giles can keep two circuits running. To start the air plant, he’ll have to put one wing in the dark."
+  },
+  {
+    "title": "The Artificial Sun",
+    "image": "assets/episodes/ep03/concept-art/crown-botanical.png",
+    "alt": "White grow lights shine through broad green leaves and misted glass. A leaf symbol marks the reader beside Grow 01, across from the stairs to Security.",
+    "caption": "Visitors could see the garden from the bench. Getting inside took a botanist’s card."
+  },
+  {
+    "title": "The Empty Chair",
+    "image": "assets/episodes/ep03/concept-art/crown-security.png",
+    "alt": "A badge lies on a black swivel chair between a bank of security monitors and a dark observation pane. The lit Atrium tree is visible beyond the railing.",
+    "caption": "From here you can see reception twice. Once on the monitor and once through the door."
+  },
+  {
+    "title": "Okafor’s Bench",
+    "image": "assets/episodes/ep03/concept-art/crown-chemistry.png",
+    "alt": "Three lit cylinders with different liquid levels stand beside an orange-capped cartridge. A transfer hatch sits beneath a window overlooking two striped tanks.",
+    "caption": "Tomas can see the air plant from his bench. On foot, it’s halfway around the ring."
+  },
+  {
+    "title": "The Other Side of the Hatch",
+    "image": "assets/episodes/ep03/concept-art/crown-processing.png",
+    "alt": "An orange-capped cartridge waits in the open hatch opposite a pair of blue filter tanks. A cold store glows at the far end of the aisle.",
+    "caption": "The hatch opens on Giles’s side. The cartridge has travelled the width of a wall."
+  },
+  {
+    "title": "The Crown After Dark",
+    "image": "assets/episodes/ep03/concept-art/crown-emergency.png",
+    "alt": "Blue light silhouettes the tree and reception desk. Red lamps mark both wings, and the Director’s lock glows above the dark staff entrance.",
+    "caption": "The grow lamps go out. For the first time, the brightest thing in the Atrium is the ocean."
+  },
+  {
+    "title": "Off the Hook",
+    "image": "assets/episodes/ep03/concept-art/off-the-hook.png",
+    "alt": "A black receiver swings below an orange wall phone. Dust falls from a bent vent above it beside the closed Signals Exchange doors.",
+    "caption": "The ringing stops. Tomas watches the receiver swing and listens for the next knock."
+  },
+  {
     "title": "Seven Held Calls",
     "image": "assets/episodes/ep03/concept-art/exchange.png",
     "alt": "Seven amber rings glow above the cables of a switchboard. The operator sits motionless at a desk.",
@@ -114,10 +192,22 @@
     "caption": "From the operator’s chair Tomas can see Mina trying to get his attention."
   },
   {
+    "title": "A Knock Close By",
+    "image": "assets/episodes/ep03/concept-art/a-knock-close-by.png",
+    "alt": "Mina presses her palm against the glass beneath a strip of amber light. Behind her, Elias leans forward on a chair under the blinds.",
+    "caption": "Tomas turns away from the board. The voice on the last recording belongs to the woman across the aisle."
+  },
+  {
     "title": "Outside the Director’s Office",
     "image": "assets/episodes/ep03/concept-art/waiting.png",
     "alt": "Mina holds her injured arm. Elias sits opposite her beneath the striped light from the blinds.",
     "caption": "The travel posters promise a week in the sun. Mina just wants the door to open."
+  },
+  {
+    "title": "See to Her First",
+    "image": "assets/episodes/ep03/concept-art/see-to-her-first.png",
+    "alt": "From a chair by the blinds, Elias reaches out toward Mina. She sits beneath two holiday posters, cradling her bandaged arm.",
+    "caption": "Tomas looks from one patient to the other. Elias has already decided who goes first."
   },
   {
     "title": "Ocean Glass",
@@ -150,6 +240,12 @@
     "caption": "A route study for Tomas and Giles. Follow the yellow line under the trees and the blue one above them."
   },
   {
+    "title": "Seven Calls in Nine Frames",
+    "image": "assets/episodes/ep03/concept-art/relay-nine-frames.png",
+    "alt": "Nine scenes follow the climb, a sunlit garden and shed, a creature by an orange phone, the switchboard, two survivors, the glass bridge, Hale on camera and a rising buoy.",
+    "caption": "An alternate route through Surface Relay. The phone rings below the garden, where the Stalker can hear it."
+  },
+  {
     "title": "Eight Decks to Go",
     "image": "assets/episodes/ep03/concept-art/stairwell-lobby.png",
     "alt": "Tomas sits on the bottom step with his radio. Giles works beside Lift 01 under a tall stack of yellow-railed flights. Two yellow wheels secure the pressure door.",
@@ -178,5 +274,23 @@
     "image": "assets/episodes/ep03/concept-art/stairwell-stalker.png",
     "alt": "The Stalker grips the yellow rail with one clawed hand above the broken stairs. Long, wet black hair hides its upturned face except for a gaping mouth lined with crooked teeth.",
     "caption": "Tomas leans over the rail. Water drips from the ends of its hair. Then it tips its head back."
+  },
+  {
+    "title": "The Potting Shed",
+    "image": "assets/episodes/ep03/concept-art/potting-shed.png",
+    "alt": "A gardener covers his ears beside trays of seedlings. Beyond the bench, sunlight falls across a café and the stairs beneath a glass dome full of passing fish.",
+    "caption": "The birds sing from a little speaker above the seedlings. The garden stays safe for as long as Tomas wants to sit here."
+  },
+  {
+    "title": "The Café Terrace",
+    "image": "assets/episodes/ep03/concept-art/cafe-terrace.png",
+    "alt": "Globe lights shine above a curved teal café counter. An open book and a cup of coffee sit on a terrace table overlooking the gardener’s shed and the yellow stair rail.",
+    "caption": "From the last table by the path you can see the whole garden. Look up and the shoal goes by."
+  },
+  {
+    "title": "The Other End of the Line",
+    "image": "assets/episodes/ep03/concept-art/hale-playback.png",
+    "alt": "A green surveillance monitor shows Hale on the phone at 09:44. Through the glass he lies motionless at the same desk, the receiver beside him.",
+    "caption": "An alternate ending for Hale. Episode 1 took the call in Tokyo. The relay kept a recording of the other end."
   }
 ]

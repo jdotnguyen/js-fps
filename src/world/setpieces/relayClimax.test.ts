@@ -103,6 +103,37 @@ function sayExchange(ctx: Ctx, inst: { update?(dt: number): void }): void {
 
 const attach = (ctx: Ctx) => createRelayClimax().attach(ctx.level)!;
 
+test('recurring skybridge flex stays inside the tube, including after backtracking', () => {
+  const ctx = makeLevel();
+  const inst = attach(ctx);
+  let shakes = 0;
+  let groans = 0;
+  ctx.events.on('relay:shake', () => shakes++);
+  ctx.events.on('relay:sound', ({ sound }) => { if (sound === 'hullGroan') groans++; });
+  const wait = (x: number, y: number, z: number): void => {
+    for (let i = 0; i < 200; i++) inst.update?.(0.1, { x, y, z });
+  };
+  wait(-8, 32, -80);
+  wait(4, 32, -76);
+  wait(4, 28, -88);
+  assert.deepEqual([shakes, groans], [0, 0]);
+  ctx.events.emit('relay:skybridge_entered', {});
+  inst.update?.(0.05, { x: 4, y: 32, z: -80 });
+  assert.deepEqual([shakes, groans], [1, 1], 'no second impulse on entry after waiting in Signals');
+  for (let i = 0; i < 100; i++) {
+    ctx.events.emit('signals:duct_at', { at: { x: 4, y: 36.2, z: -88 } });
+    inst.update?.(0.1, { x: 4, y: 32, z: -88 });
+  }
+  assert.deepEqual([shakes, groans], [1, 1], 'pressure effects leave the overhead passage clear');
+  ctx.events.emit('signals:duct_at', { at: null });
+  wait(4, 31.35, -88);
+  assert.ok(shakes > 1 && groans > 1);
+  const before = [shakes, groans];
+  wait(4, 32, -76);
+  assert.deepEqual([shakes, groans], before);
+  inst.dispose();
+});
+
 test('relayClimax gates the Relay Console until the booth floods, then completes once on the Signal Lock flush', () => {
   const ctx = makeLevel();
   const inst = attach(ctx);
@@ -115,14 +146,14 @@ test('relayClimax gates the Relay Console until the booth floods, then completes
   assert.equal(ctx.getBuoyLaunches(), 0, 'cannot launch buoy before H02 floods');
 
   sayExchange(ctx, inst);
-  assert.equal(ctx.states.at(-1), 'duct_breach');
+  assert.equal(ctx.states.at(-1), 'ocean_breach');
   assert.equal(ctx.lastAsked().id, PANIC_LINE);
   ctx.say();
   advance(inst, APPEAL_AT + 0.5);
   assert.equal(ctx.lastAsked().id, MINA_LINE, 'Mina answers his begging');
   ctx.say();
 
-  advance(inst, BREACH_MIN_DURATION + 0.1);
+  advance(inst, BREACH_MIN_DURATION - APPEAL_AT);
   assert.equal(ctx.states.at(-1), 'flooding');
   for (const s of ['hairline', 'cracked', 'critical', 'breached']) {
     assert.ok(ctx.glassEvents.some((g) => g.id === 'h02_ocean_window' && g.state === s), `ocean window reaches ${s}`);
@@ -132,15 +163,17 @@ test('relayClimax gates the Relay Console until the booth floods, then completes
   assert.ok(ctx.glassEvents.every((g) => g.id.startsWith('h02_ocean_window')), `only the ocean pane cracks: ${ctx.glassEvents.map((g) => g.id).join(', ')}`);
   assert.ok(ctx.waterCalls.every((w) => w.room === 'H02_hale_booth'), 'no water in the gallery');
   assert.deepEqual(
-    ctx.hale.slice(-5),
-    ['denial', 'vent', 'appeal', 'mina', 'swept'],
-    'Hale reads the denial, turns to the vent, begs at the glass, looks at Mina as she answers, is swept',
+    ctx.hale.slice(-7),
+    ['denial', 'window', 'flinch', 'rise', 'appeal', 'mina', 'swept'],
+    'Hale turns, recoils and gets up before he walks to the glass and pleads with Mina',
   );
 
   advance(inst, FLOOD_DURATION + 0.1);
   assert.equal(ctx.states.at(-1), 'relay_ready');
   assert.equal(ctx.consoleStates.at(-1), 'ready');
-  assert.equal(ctx.hale.at(-1), 'gone');
+  assert.equal(ctx.hale.at(-1), 'floating');
+  assert.equal(ctx.booth.getObjectByName('h02_ocean_spray')?.visible, false);
+  assert.equal(ctx.booth.getObjectByName('h02_glass_shards')?.visible, false);
 
   ctx.events.emit('signal:completed', { id: 'relay_signal_console', lockId: 'relay_tokyo_hold' });
   assert.equal(ctx.states.at(-1), 'buoy_launched');
@@ -181,7 +214,7 @@ test('each opening line waits for the one before it, however late its voice is',
   inst.dispose();
 });
 
-test('the vent opens only after Okafor finishes the Halcyon line, and the pane holds until Hale has begged', () => {
+test('the exterior pass begins only after Okafor finishes the Halcyon line, and the pane holds until Hale has begged', () => {
   const ctx = makeLevel();
   const inst = attach(ctx);
   ctx.events.emit('relay:gallery_entered', {});
@@ -195,13 +228,18 @@ test('the vent opens only after Okafor finishes the Halcyon line, and the pane h
   assert.equal(ctx.hale.at(-1), 'denial', 'Hale looks down at the denied departure as Okafor reads it');
   advance(inst, 8);
   assert.equal(ctx.states.at(-1), 'hale_confrontation', 'no breach while the Halcyon line is still being said');
+  ctx.events.on('glass:set', ({ id, state }) => {
+    if (id === 'h02_ocean_window' && state === 'hairline') {
+      assert.equal(ctx.hale.at(-1), 'window', 'Hale watches the first crack before he recoils');
+    }
+  });
   ctx.say();
   advance(inst, 0.5);
-  assert.equal(ctx.states.at(-1), 'duct_breach');
+  assert.equal(ctx.states.at(-1), 'ocean_breach');
 
   // Hale's panic is still being said: the pane reaches critical and holds.
   advance(inst, BREACH_MIN_DURATION + 3);
-  assert.equal(ctx.states.at(-1), 'duct_breach');
+  assert.equal(ctx.states.at(-1), 'ocean_breach');
   assert.equal(ctx.glassEvents.filter((g) => g.id === 'h02_ocean_window').at(-1)?.state, 'critical');
   ctx.say();
   advance(inst, 0.5);
@@ -233,13 +271,13 @@ test("Mina answers Hale's begging in full before the pane goes, with his eyes on
 
   // Her voice is slow, or long: the pane holds at critical however long she takes.
   advance(inst, BREACH_MIN_DURATION + 15);
-  assert.equal(ctx.states.at(-1), 'duct_breach');
+  assert.equal(ctx.states.at(-1), 'ocean_breach');
   assert.equal(ctx.glassEvents.filter((g) => g.id === 'h02_ocean_window').at(-1)?.state, 'critical');
 
   // With no voice, the subtitle's time is held to the end too.
   ctx.say(2.5);
   advance(inst, 2.3);
-  assert.equal(ctx.states.at(-1), 'duct_breach', 'not before her subtitle has had its time');
+  assert.equal(ctx.states.at(-1), 'ocean_breach', 'not before her subtitle has had its time');
   advance(inst, 0.4);
   assert.equal(ctx.states.at(-1), 'flooding');
   assert.equal(ctx.hale.at(-1), 'swept');
@@ -352,7 +390,7 @@ test('an answer from before a restore, a reset or disposal moves nothing', () =>
   const inst = attach(ctx);
   ctx.events.emit('relay:gallery_entered', {});
   sayExchange(ctx, inst);
-  assert.equal(ctx.states.at(-1), 'duct_breach');
+  assert.equal(ctx.states.at(-1), 'ocean_breach');
   const stale = ctx.lastAsked();
   assert.equal(stale.id, PANIC_LINE);
 
@@ -410,7 +448,7 @@ test('relay:restore and level:reset cleanly restore water level, glass state, Ha
   assert.equal(ctx.states.at(-1), 'relay_ready');
   assert.equal(ctx.consoleStates.at(-1), 'ready');
   assert.equal(ctx.waterCalls.at(-1)?.level, BOOTH_FLOODED_WATER_Y);
-  assert.equal(ctx.hale.at(-1), 'gone');
+  assert.equal(ctx.hale.at(-1), 'floating');
 
   ctx.events.emit('relay:restore', { state: 'hale_confrontation' });
   assert.equal(ctx.hale.at(-1), 'intercom', 'restored to the gallery, Hale is back at his intercom');
@@ -421,5 +459,77 @@ test('relay:restore and level:reset cleanly restore water level, glass state, Ha
   assert.equal(ctx.waterCalls.at(-1)?.level, BOOTH_DRY_WATER_Y);
   assert.equal(ctx.glassEvents.at(-1)?.state, 'intact');
 
+  inst.dispose();
+  assert.equal(ctx.booth.getObjectByName('h02_ocean_spray'), undefined);
+  assert.equal(ctx.booth.getObjectByName('h02_glass_shards'), undefined);
+});
+
+test('Mina waits for arrival at the glass and a lost line only holds its remaining time', () => {
+  const ctx = makeLevel();
+  const inst = attach(ctx);
+  let together = false;
+  ctx.events.on('relay:check', check => { if (check.mark === 'glass') check.ready = together; });
+  ctx.events.emit('relay:gallery_entered', {});
+  sayExchange(ctx, inst);
+  ctx.say();
+  advance(inst, APPEAL_AT + 2);
+  assert.equal(ctx.lastAsked().id, PANIC_LINE);
+  together = true;
+  advance(inst, 0.6);
+  const line = ctx.lastAsked();
+  assert.equal(line.id, MINA_LINE);
+  advance(inst, 2);
+  ctx.events.emit('relay:line_done', { ...line, minimum: 4 });
+  advance(inst, 1);
+  assert.equal(ctx.states.at(-1), 'ocean_breach');
+  advance(inst, 1.2);
+  assert.equal(ctx.states.at(-1), 'flooding');
+  ctx.events.emit('relay:restore', { state: 'hale_confrontation' });
+  advance(inst, 0.5);
+  assert.equal(ctx.lastAsked().id, CONFRONTATION_LINES[0]);
+  inst.dispose();
+});
+
+test('an early chair arrival cannot cut off the last line or start another walk', () => {
+  const ctx = makeLevel();
+  const inst = attach(ctx);
+  ctx.events.emit('relay:restore', { state: 'relay_ready' });
+  ctx.events.emit('signal:completed', { id: 'relay_signal_console', lockId: 'relay_tokyo_hold' });
+  for (const id of ENDING_LINES) {
+    advance(inst, 2);
+    assert.equal(ctx.lastAsked().id, id);
+    if (id === 'relay_mina_names') {
+      assert.equal(ctx.mina.at(-1)?.beat, 'cameras');
+      ctx.sit();
+      advance(inst, ENDING_STATIC_HOLD + 0.2);
+      assert.equal(ctx.getFinished(), 0);
+    }
+    ctx.say();
+  }
+  advance(inst, ENDING_STATIC_HOLD + 0.5);
+  assert.equal(ctx.mina.filter(m => m.beat === 'cameras').length, 1);
+  assert.equal(ctx.getFinished(), 1);
+  inst.dispose();
+});
+
+test('repeated completion cannot double-launch, and restore invalidates an outstanding chair walk', () => {
+  const ctx = makeLevel();
+  const inst = attach(ctx);
+  ctx.events.emit('relay:restore', { state: 'relay_ready' });
+  for (let i = 0; i < 2; ++i) ctx.events.emit('signal:completed', { id: 'relay_signal_console', lockId: 'relay_tokyo_hold' });
+  assert.equal(ctx.getBuoyLaunches(), 1);
+  for (const id of ENDING_LINES) {
+    advance(inst, 2);
+    assert.equal(ctx.lastAsked().id, id);
+    ctx.say();
+  }
+  advance(inst, 1);
+  const old = ctx.mina.at(-1)!.token!;
+  ctx.events.emit('relay:restore', { state: 'relay_ready' });
+  ctx.events.emit('relay:mina_seated', { token: old });
+  advance(inst, MINA_SEAT_LIMIT + ENDING_STATIC_HOLD);
+  assert.equal(ctx.getFinished(), 0);
+  assert.equal(ctx.consoleStates.at(-1), 'ready');
+  assert.equal(ctx.mina.at(-1)?.beat, 'gallery');
   inst.dispose();
 });

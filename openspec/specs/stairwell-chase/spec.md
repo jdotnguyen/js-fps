@@ -62,6 +62,7 @@ The player SHALL be unarmed Okafor with a single Giles. Giles SHALL sprint at fu
 #### Scenario: Single Okafor cast and Giles leading the climb
 - **WHEN** the player leaves the secured Lobby in the `stairwell_climb` browser check
 - **THEN** there is no duplicate medic, Giles runs ahead immediately, and his light leads up the flights without walking or stopping between runs
+- **AND** his fastest strides slow to a running cadence without changing his ground speed, with footsteps timed to foot contact
 
 #### Scenario: Chase climax collapses the top flight
 - **WHEN** both men clear the last flight and the Stalker reaches Flight 8B in Chase (Lobby with `&jump=stairwell_climb`)
@@ -216,7 +217,7 @@ After confirmation, a rumble SHALL prompt Giles's reassurance about the concours
 
 ### Requirement: Two people secure the door
 
-Giles SHALL take one mechanical lock and direct Okafor to the other. The player SHALL physically operate their handle with Use while Giles works under a second blow. The blows SHALL dislodge debris around the door. Both locks SHALL engage before the route opens. An additional impact SHALL leave the door secure, with distinct mechanical and readable confirmation, then quiet. No hidden deadline, integrity countdown or percentage PA SHALL run.
+Giles SHALL take one mechanical lock and direct Okafor to the other. The player SHALL physically operate their handle with Use while Giles works under a second blow. The blows SHALL dislodge debris around the door. Both locks SHALL engage before the route opens. An additional impact SHALL leave the door secure, with distinct mechanical and readable confirmation. After a short pause the Stalker SHALL resume striking the door. No hidden deadline, integrity countdown or percentage PA SHALL run.
 
 #### Scenario: Interrupting the operation
 - **WHEN** the player delays, cancels an unfinished interaction or tries Giles's side
@@ -234,7 +235,12 @@ Waiting on Deck 1, approaching the first flight early or climbing through Decks 
 - **WHEN** the player approaches the stairs before both locks hold
 - **THEN** the route makes the unfinished task clear and the player can return to it without skipping the investigation or triggering pursuit
 
-#### Scenario: The calm ends
+#### Scenario: The Stalker keeps hitting the door
+- **WHEN** Tomas climbs, waits or turns back before reaching the Deck 4 landing, including after restoring the secured checkpoint
+- **THEN** repeated blows against the closed bulkhead carry up the shaft even when Giles is out of earshot
+- **AND** the blows give way to the two lock failures on Deck 4
+
+#### Scenario: The locks give way
 - **WHEN** the player reaches Deck 4 from Lobby in the `stairwell_climb` browser check
 - **THEN** the two secure indicators fail in succession and the door gives way below before the chase music and first breaker fault
 

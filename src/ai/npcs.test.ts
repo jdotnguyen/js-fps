@@ -24,7 +24,7 @@ const ANCHORS: Record<string, { pos: [number, number, number]; yaw?: number }> =
   offer: { pos: [0, 0, 6], yaw: 0 },
 };
 
-function setup(opts: { squad?: boolean; running?: () => boolean; obstacles?: () => Array<{ x: number; z: number; r: number }> } = {}) {
+function setup(opts: { squad?: boolean; running?: () => boolean; obstacles?: () => Array<{ x: number; z: number; r: number }>; flag?: (name: string) => boolean } = {}) {
   const pw = demoRoomPlayerWorld();
   const nav = new NavGraph({ world: pw.colliders, nodes: gridNodes(pw.colliders, { minX: -2.5, maxX: 2.5, minZ: -9.5, maxZ: 9.5, maxY: 0.5 }, 1) });
   const player = {
@@ -59,6 +59,7 @@ function setup(opts: { squad?: boolean; running?: () => boolean; obstacles?: () 
     warn: (m) => warnings.push(m),
     ...(opts.obstacles ? { obstacles: opts.obstacles } : {}),
     ...(opts.running ? { sequenceRunning: opts.running } : {}),
+    ...(opts.flag ? { flag: opts.flag } : {}),
   });
   const resolveRef = (ref: TargetRef) => {
     if (Array.isArray(ref)) return { pos: { x: ref[0], y: ref[1], z: ref[2] } };
@@ -265,6 +266,19 @@ test('npcOffer: Priya holds out the mug, taking it emits the event, the mug goes
   assert.equal(npcs.actor('priya')!.body.idlePose, 'idle');
 });
 
+test('a gated talk prompt follows the live story flag without respawning the NPC', () => {
+  let ready = false;
+  const { npcs, interactables } = setup({ flag: name => name === 'ready' && ready });
+  npcs.spawnFromLevel([{ id: 'priya', look: 'priya', pos: new THREE.Vector3(2, 0, 6), yaw: 0,
+    talk: { prompt: 'Talk', event: 'test:talk', requires: 'ready' } }]);
+  const item = interactables[0]!;
+  assert.equal(item.enabled!(), false);
+  ready = true;
+  assert.equal(item.enabled!(), true);
+  ready = false;
+  assert.equal(item.enabled!(), false);
+});
+
 test('talk: a level NPC with a talk has an [E] prompt round its body that emits its event, only while it stands there', async () => {
   const { npcs, host, interactables, emitted } = setup();
   npcs.spawnFromLevel([{ id: 'priya', look: 'priya', pos: new THREE.Vector3(2, 0, 6), yaw: 0, talk: { prompt: 'Talk', event: 'test:talk' } }]);
@@ -459,6 +473,25 @@ test('npcMoveTo settle: whenUnseen places the NPC straight into a seated pose, a
   assert.notEqual(nurse.basePose, 'sit_chair');
 });
 
+test('a seated arrival finishes the walk and turns on foot before lowering onto the seat', async () => {
+  const { npcs } = setup();
+  await npcs.command('spawn', { npc: 'nurse', kind: 'lab', at: [0, 0, 6] });
+  const actor = npcs.actor('nurse')!;
+  const walk = npcs.command('npcMoveTo', { npc: 'nurse', to: 'anchor:a', settle: 'sit_chair' });
+  for (let i = 0; i < 480 && actor.moving; i++) npcs.update(1 / 60, null);
+  assert.ok(!actor.moving);
+  const before = actor.position.clone();
+  await walk;
+  assert.ok(before.distanceTo(actor.position) < 0.05, 'no visible jump to the mark');
+  assert.notEqual(actor.body.poseName, 'sit_chair', 'still turning');
+  for (let i = 0; i < 180; i++) {
+    npcs.update(1 / 60, null);
+    if (actor.body.poseName === 'sit_chair') assert.ok(Math.abs(actor.body.heading - Math.PI / 2) < 0.36);
+  }
+  assert.equal(actor.body.poseName, 'sit_chair');
+  assert.ok(actor.position.distanceTo(before) < 0.05, 'no drift during the turn');
+});
+
 test('a marked solid seat allows the last step into the chair, without snapping across the room', async () => {
   const { npcs } = setup();
   await npcs.command('spawn', { npc: 'nurse', kind: 'lab', at: [0, 0, 2] });
@@ -473,6 +506,26 @@ test('a marked solid seat allows the last step into the chair, without snapping 
   await sit(2.7, 0.85);
   assert.equal(actor.basePose, 'sit_chair');
   assert.ok(Math.abs(actor.position.z - 2.7) < 0.01);
+});
+
+test('a chair approach turns outside the seat and a restore cancels the remaining seat motion', async () => {
+  const { npcs } = setup();
+  await npcs.command('spawn', { npc: 'nurse', kind: 'lab', at: [0, 0, 2] });
+  const actor = npcs.actor('nurse')!;
+  const sit = () => actor.settleAt({ x: 0, y: 0, z: 2.7 }, Math.PI / 2, 'sit_chair', 0.75, true);
+  sit();
+  for (let i = 0; i < 180; i++) {
+    const z = actor.position.z;
+    npcs.update(1 / 60, null);
+    if (actor.body.poseName !== 'sit_chair') assert.equal(actor.position.z, 2);
+    assert.ok(Math.abs(actor.position.z - z) < 0.08);
+  }
+  assert.equal(actor.position.z, 2.7);
+  actor.place({ x: 0, y: 0, z: 2 }, 0);
+  sit();
+  actor.place({ x: 0, y: 0, z: -3 }, 0);
+  for (let i = 0; i < 100; i++) npcs.update(1 / 60, null);
+  assert.equal(actor.position.z, -3);
 });
 
 test('spawn and despawn by script', async () => {

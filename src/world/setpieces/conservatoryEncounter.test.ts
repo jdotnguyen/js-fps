@@ -16,11 +16,14 @@ test('a direct exit saves once and interrupts a pending bench cue, a restore sav
   events.emit('conservatory:entered', {});
   events.emit('conservatory:clearing_reached', {});
   events.emit('conservatory:sanctuary', { beat: 'giles_at_bench' });
+  let pose = 'sit_giles_bench';
+  inst.setActors?.({ feet: () => null, pose: () => pose });
   inst.update?.(0.1, { x: 4, y: 30.8, z: -47 });
   assert.equal(beats.at(-1), 'leave_bench');
   assert.equal(saves.length, 0);
   events.emit('conservatory:airlock_entered', {});
   events.emit('conservatory:airlock_entered', {});
+  pose = 'walk';
   inst.update?.(0.1);
   inst.update?.(20);
   events.emit('conservatory:restore', { state: 'cleared' });

@@ -33,6 +33,8 @@ export const TAU_BRIGHTER = 0.3;
  * room authored brighter than the station's neutral stays brighter once adapted (ep03-conservatory-overhaul, bug 5).
  */
 export const roomExposure = { value: 1 };
+/** Blend toward the warm interior grade. Follows room light even with auto exposure disabled. */
+export const roomWarmth = { value: 0 };
 
 /** The key the filter and the grade use this frame: `base` scaled by the current room's exposure. */
 export const roomAdaptKey = (base = ADAPT_KEY): number => base * roomExposure.value;

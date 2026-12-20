@@ -9274,6 +9274,133 @@
     "source": "generated"
   },
   {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_reply",
+      "cons_giles_route"
+    ],
+    "at": "2026-12-19T00:24:13.752Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_reply"
+    ],
+    "at": "2026-12-19T00:25:00.488Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_route"
+    ],
+    "at": "2026-12-19T00:25:36.698Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_gardener"
+    ],
+    "at": "2026-12-19T00:26:16.962Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_reply"
+    ],
+    "at": "2026-12-19T00:26:37.663Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_crew_cons_gardener_01",
+    "speakers": [
+      "crew_cons_gardener"
+    ],
+    "voices": [
+      "Enceladus"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "cons_gardener_pumps"
+    ],
+    "at": "2026-12-19T00:25:22.039Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ep03-conservatory-bench",
+    "speakers": [
+      "medic",
+      "engineer"
+    ],
+    "voices": [
+      "Charon",
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_okafor_reply",
+      "cons_giles_reply",
+      "cons_okafor_route",
+      "cons_giles_route"
+    ],
+    "at": "2026-12-19T02:13:39.192Z",
+    "source": "generated"
+  },
+  {
+    "batch": "ep03-giles-conservatory",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "cons_giles_01",
+      "cons_giles_route"
+    ],
+    "at": "2026-12-19T02:14:40.111Z",
+    "source": "generated"
+  },
+  {
     "batch": "retake_chief_02",
     "speakers": [
       "chief"
@@ -9648,6 +9775,181 @@
       "ud_return_jay"
     ],
     "at": "2026-12-19T21:18:24.026Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_01",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "relay_hale_03"
+    ],
+    "at": "2026-12-19T21:36:37.448Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_01",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "sig_okafor_there",
+      "door_okafor_01",
+      "door_okafor_02"
+    ],
+    "at": "2026-12-20T16:51:48.652Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_medic_02",
+    "speakers": [
+      "medic"
+    ],
+    "voices": [
+      "Charon"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "relay_okafor_01",
+      "relay_okafor_02"
+    ],
+    "at": "2026-12-20T16:52:07.755Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_01",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "sig_giles_run",
+      "sig_giles_mina",
+      "door_giles_02",
+      "door_giles_04"
+    ],
+    "at": "2026-12-20T16:52:32.707Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_engineer_02",
+    "speakers": [
+      "engineer"
+    ],
+    "voices": [
+      "Algenib"
+    ],
+    "model": "gemini-2.5-flash-preview-tts",
+    "lines": [
+      "door_giles_01",
+      "door_giles_05",
+      "door_giles_open",
+      "relay_giles_02"
+    ],
+    "at": "2026-12-20T16:52:52.744Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_director_01",
+    "speakers": [
+      "director"
+    ],
+    "voices": [
+      "Rasalgethi"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "relay_hale_01",
+      "relay_hale_02"
+    ],
+    "at": "2026-12-20T16:53:01.384Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_mina_01",
+    "speakers": [
+      "mina"
+    ],
+    "voices": [
+      "Despina"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "sig_mina_panic"
+    ],
+    "at": "2026-12-20T16:52:42.798Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_mina_02",
+    "speakers": [
+      "mina"
+    ],
+    "voices": [
+      "Despina"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "door_mina_01"
+    ],
+    "at": "2026-12-20T16:53:03.013Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_mina_03",
+    "speakers": [
+      "mina"
+    ],
+    "voices": [
+      "Despina"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "door_mina_02"
+    ],
+    "at": "2026-12-20T16:53:24.750Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_mina_04",
+    "speakers": [
+      "mina"
+    ],
+    "voices": [
+      "Despina"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "relay_mina_paused"
+    ],
+    "at": "2026-12-20T16:53:46.951Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_meridian_recovery_01",
+    "speakers": [
+      "meridian_recovery"
+    ],
+    "voices": [
+      "Achernar"
+    ],
+    "model": "gemini-3.8-flash-tts",
+    "lines": [
+      "buoy_receipt_01"
+    ],
+    "at": "2026-12-20T18:39:02.961Z",
     "source": "generated"
   }
 ]

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildRelayPass } from './relayShepherd.ts';
 import { Rng } from '../../core/rng.ts';
 import { PieceBuilder, type PieceDef } from './types.ts';
 
@@ -30,7 +31,7 @@ function strikeStar(): THREE.Mesh {
       const d = length * Math.pow(j / 9, 1.34);
       const offset = (rng.next() - 0.5) * 0.046;
       const next = new THREE.Vector2(x * d + y * offset, y * d - x * offset);
-      facet(branch[j - 1]!, next, 0.004 + 0.024 * Math.exp(-j / 3));
+      facet(branch[j - 1]!, next, 0.008 + 0.025 * Math.exp(-j / 3));
       branch.push(next);
     }
     branches.push(branch);
@@ -59,8 +60,12 @@ export const relayOceanPane: PieceDef = {
   id: 'relay_ocean_pane',
   family: 'prop',
   footprint: [0, 0],
-  generate() {
+  generate(params) {
+    const id = params['id'] ?? 'h02_ocean_window';
     const b = new PieceBuilder();
+    const star = b.dynamic(strikeStar());
+    // The loader transforms each dynamic root into world space independently.
+    buildRelayPass(b, star.position.clone());
     // Reflected inspection light along the head of the laminated window.
     const sheen = b.dynamic(new THREE.Mesh(new THREE.PlaneGeometry(3.72, 1.38), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -80,7 +85,6 @@ export const relayOceanPane: PieceDef = {
     sheen.position.y = 1.65;
     sheen.userData.noShadow = true;
     sheen.renderOrder = 3;
-    const star = b.dynamic(strikeStar());
     const set = (state: unknown): void => {
       const scale = state === 'hairline' ? 0.42 : state === 'cracked' ? 0.72 : state === 'critical' ? 1 : 0;
       star.visible = scale > 0;
@@ -90,8 +94,9 @@ export const relayOceanPane: PieceDef = {
     set('intact');
     b.on('glass:set', p => {
       const event = p as { id?: string; state?: string } | undefined;
-      if (event?.id === 'h02_ocean_window') set(event.state);
+      if (event?.id === id) set(event.state);
     });
+    b.on('relay:clear', () => set('intact'));
     b.on('level:reset', () => set('intact'));
     return b.build();
   },

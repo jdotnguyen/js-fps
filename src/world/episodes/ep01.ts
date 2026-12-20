@@ -1,6 +1,6 @@
 import { dockCeiling, dockDeck, dockPortal, dockWall } from '../kit/dockTerminal.ts';
 import { dockWalk } from '../kit/dockWalk.ts';
-import { crewBoard, galleyHatch, readingLamp } from '../kit/galleyHatch.ts';
+import { crewBoard, galleyHatch } from '../kit/galleyHatch.ts';
 import { interruptedBreakfast, twoPlaces } from '../kit/commonsMeals.ts';
 import { EP01_DEEP_PROPS } from '../kit/ep01Deep.ts';
 import { EP01_ROUNDS_PROPS } from '../kit/ep01Rounds.ts';
@@ -22,7 +22,6 @@ export const pieces = [
   tunnel,
   dockWalk,
   galleyHatch,
-  readingLamp,
   crewBoard,
   interruptedBreakfast,
   twoPlaces,

@@ -30,6 +30,8 @@ export type LookProp = 'glasses' | 'glassesOnHead' | 'penlight' | 'stethoscope' 
  * Hand-set appearance for named characters. Anything left out stays seeded, so crowds are unchanged.
  */
 export interface Look {
+  /** Wear and staff insignia fitted to the imported coat, separate from its shared texture. */
+  workwear?: 'trench' | 'lab';
   skin?: string;
   /** Hair colour, or null for bald. */
   hair?: string | null;

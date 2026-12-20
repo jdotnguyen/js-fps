@@ -292,9 +292,22 @@ export async function applyConventions(doc: Document, entry: PropSource): Promis
   }
 
   // Weld and simplify (the budget covers body and parts together).
-  const welded = all.map(weld);
-  const simplified = await simplifyTo(welded, entry.triBudget);
-  const byOld = new Map(all.map((g, i) => [g, simplified[i]!]));
+  const byOld = new Map<Geom, Geom>();
+  const simplifyGroup = async (group: Geom[], budget: number) => {
+    const simplified = await simplifyTo(group.map(weld), budget);
+    group.forEach((g, i) => byOld.set(g, simplified[i]!));
+    return tris(simplified);
+  };
+  const reserve = entry.materialBudget;
+  if (reserve) {
+    const selected = all.filter((g) => g.material?.getName() === reserve.name);
+    if (!selected.length) throw new Error(`materialBudget: no geometry uses "${reserve.name}"`);
+    const used = await simplifyGroup(selected, reserve.triangles);
+    await simplifyGroup(all.filter((g) => g.material?.getName() !== reserve.name), entry.triBudget - used);
+  } else {
+    await simplifyGroup(all, entry.triBudget);
+  }
+  const simplified = all.map((g) => byOld.get(g)!);
 
   // Rebuild the scene: body + PART_<name> nodes.
   for (const scene of root.listScenes()) scene.dispose();

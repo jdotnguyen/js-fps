@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pipeUnion } from './ceilingServices.ts';
 import { at, cylinderBetween, MergeBuilder, rounded } from './geom.ts';
 import { lathe } from './shapes.ts';
 
@@ -38,6 +39,12 @@ function deckPlate(): THREE.MeshStandardMaterial {
   });
 }
 
+/** The two work lights throw forward onto the locks. Keep the third over the chart. */
+export function bridgeLampPositions(length: number): number[] {
+  const end = length / 2 - 2.65;
+  return [-end, 0, end];
+}
+
 /** The bridge is one pressure tube, 24 m unless `length` says otherwise (whole 4 m cells). Its origin is on the walking
  * surface, +Z at the Signals end, -Z at the gallery. The side restraints retain their original
  * collision envelope and leave the eastern schematic and the vent clear. */
@@ -57,7 +64,7 @@ export function buildPressureTube(length = 24): THREE.Group {
   });
   const tread = deckPlate();
   const glass = new THREE.MeshStandardMaterial({
-    name: 'bridge_glass', color: 0x091c26, emissive: 0x113a53, roughness: 0.13, metalness: 0.18,
+    name: 'bridge_glass', color: 0x091c26, emissive: 0x113a53, roughness: 0.28, metalness: 0.06,
     transparent: true, opacity: 0.29, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   });
   // Broken, grazing glints from the real lamps. Preserve the view at normal incidence.
@@ -141,11 +148,11 @@ export function buildPressureTube(length = 24): THREE.Group {
   along(bright, 0.52, 3.879, 0.049);
   for (const y of [0.324, 0.48]) along(iron, 1.74, y, 0.069);
   for (let z = 2 - half; z <= half - 2; z += 4) {
-    along(iron, 0.793, 3.786, 0.165, z - 0.052, z + 0.052);
+    pipeUnion(mb, new V(0.793, 3.786, z), new V(0, 0, 1), 0.127, iron, bright, graphite);
     for (const dz of [-0.44, -0.325]) along(orange, 0.793, 3.786, 0.13, z + dz, z + dz + 0.052);
     box(graphite, 0.09, 0.36, 0.094, 0.793, 3.99, z);
   }
-  for (let z = 4 - half; z <= half - 4; z += 4) {
+  for (const z of bridgeLampPositions(length)) {
     mb.add(lathe([[0.18, 0], [0.185, 0.065], [0.1, 0.11], [0.09, 0.19]], 16), iron, at(0, 3.902, z));
     mb.add(new THREE.CylinderGeometry(0.142, 0.126, 0.243, 12), emitter, at(0, 3.791, z));
     for (let j = 0; j < 8; j++) {
@@ -155,6 +162,50 @@ export function buildPressureTube(length = 24): THREE.Group {
     for (const y of [3.655, 3.75, 3.853]) mb.add(new THREE.TorusGeometry(0.15, 0.009, 5, 14), iron, at(0, y, z, HALF));
     mb.add(new THREE.CylinderGeometry(0.144, 0.114, 0.032, 10), iron, at(0, 3.658, z));
   }
+  // Keep the tread clear through the swept area of both doors. The inboard shoulders
+  // carry the destination plates and caged vertical inspection lights beside the seals.
+  for (const end of [-1, 1]) {
+    const face = end * (half - 0.34);
+    for (const s of [-1, 1]) {
+      const x = s * 1.48;
+      mb.add(rounded(0.165, 1.02, 0.12, 0.025, 1), graphite, at(x, 1.51, face));
+      box(emitter, 0.06, 0.82, 0.022, x, 1.51, face - end * 0.065);
+      for (const dy of [-0.36, -0.12, 0.12, 0.36]) {
+        box(iron, 0.144, 0.017, 0.035, x, 1.51 + dy, face - end * 0.081);
+      }
+      // Two traction strips and short amber bars across each end of the lane.
+      for (const gap of [0.74, 0.92]) {
+        box(graphite, 1.01, 0.006, 0.119, s * 0.53, 0.021, end * (half - gap));
+        for (let i = 0; i < 5; i++) {
+          mb.add(new THREE.BoxGeometry(0.107, 0.004, 0.085), ochre,
+            at(s * (0.12 + i * 0.195), 0.026, end * (half - gap), 0, -end * s * 0.45));
+        }
+      }
+    }
+    mb.add(rounded(0.66, 0.43, 0.11, 0.028, 1), iron, at(-1.395 * end, 2.285, face));
+    for (const dx of [-0.3, 0.3]) {
+      for (const dy of [-0.17, 0.17]) {
+        mb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.018, 6), bright,
+          at(-1.395 * end + dx, 2.285 + dy, face - end * 0.059, HALF));
+      }
+    }
+  }
+
+  // The monitor is recessed into a cast housing fastened to the east restraint.
+  // Its front stays behind the map's interaction plane and inside the plinth collider.
+  mb.add(rounded(0.43, 0.87, 0.93, 0.041, 2), graphite, at(1.375, 0.46, 0));
+  mb.add(rounded(0.49, 0.52, 1.01, 0.04, 2), iron, at(1.36, 1.12, 0));
+  mb.add(rounded(0.051, 0.471, 0.903, 0.016, 1), graphite, at(1.13, 1.12, 0));
+  for (const s of [-1, 1]) {
+    box(iron, 0.046, 0.81, 0.04, 1.156, 0.46, s * 0.394);
+    box(orange, 0.031, 0.081, 0.053, 1.142, 0.754, s * 0.394);
+    for (const y of [0.18, 0.68]) {
+      mb.add(new THREE.CylinderGeometry(0.012, 0.012, 0.018, 6), bright, at(1.13, y, s * 0.394, 0, 0, HALF));
+    }
+  }
+  for (let i = 0; i < 7; i++) box(iron, 0.025, 0.012, 0.51, 1.15, 0.3 + i * 0.026, 0);
+  for (let i = 0; i < 3; i++) box(i ? bright : emitter, 0.025, 0.032, 0.063, 1.15, 0.724, 0.23 - i * 0.095);
+
   // Lifebuoy and loose grab line clipped onto the eastern rail, south of the map.
   const x = 1.47;
   const z = 6.45;

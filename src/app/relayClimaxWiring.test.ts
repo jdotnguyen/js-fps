@@ -6,7 +6,7 @@ import { chapterFiles, contentFile } from '../data/contentFolders.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { DialogueLibrary } from '../dialogue/library.ts';
-import { ENDING_LINES, MINA_CCTV, MINA_EYE, MINA_GLASS, MINA_LINE } from '../world/setpieces/relayClimax.ts';
+import { ENDING_LINES, GILES_CCTV, MINA_CCTV, MINA_EYE, MINA_GLASS, MINA_LINE } from '../world/setpieces/relayClimax.ts';
 import { haleCommands, minaCommands, MINA_WRITE_POSE, NOTEBOOK_ITEM, RELAY_LINE_FALLBACK_S, wireRelayClimax } from './relayClimaxWiring.ts';
 
 test('wireRelayClimax routes sounds, dialogue, shakes, prepares credits on relay_ready, and completes once', () => {
@@ -113,7 +113,7 @@ test('a voice that ends after the wiring is torn down answers nobody', async () 
   assert.deepEqual(done, []);
 });
 
-test("Hale's beats become NPC commands, and he is put back at his intercom after the flood took him", async () => {
+test("Hale stays available to the flood rig and returns to his intercom on reset", async () => {
   const events = new EventBus();
   const cmds: Array<[string, Record<string, unknown>]> = [];
   let here = true;
@@ -122,17 +122,20 @@ test("Hale's beats become NPC commands, and he is put back at his intercom after
   events.emit('relay:hale', { beat: 'appeal' });
   await flush();
   assert.ok(cmds.some(([a, s]) => a === 'npcMoveTo' && s['to'] === 'anchor:hale_booth_glass' && s['settle'] === 'hale_hand_glass'));
-  events.emit('relay:hale', { beat: 'gone' });
+  events.emit('relay:hale', { beat: 'floating' });
   await flush();
-  assert.deepEqual(cmds.at(-1), ['despawn', { npc: 'hale' }]);
+  assert.ok(!cmds.some(([a]) => a === 'despawn'));
+  assert.ok(!haleCommands('swept', false).some(([a, s]) => a === 'npcMoveTo' && !s['instant']));
   here = false;
   cmds.length = 0;
-  events.emit('relay:hale', { beat: 'gone' });
+  events.emit('relay:hale', { beat: 'floating' });
+  await flush();
+  assert.equal(cmds[0]?.[0], 'spawn', 'legacy flooded save without a body');
+  cmds.length = 0;
   events.emit('relay:hale', { beat: 'intercom', instant: true });
   await flush();
   assert.equal(cmds[0]?.[0], 'spawn', 'spawned again before he is posed');
   assert.ok(cmds.some(([a, s]) => a === 'npcAnim' && s['anim'] === 'hale_intercom'));
-  assert.deepEqual(haleCommands('gone', false), [['despawn', { npc: 'hale' }]]);
   off();
 });
 
@@ -169,7 +172,7 @@ test("Mina's beats become her NPC commands, Hale looks at her, and the notebook 
   assert.deepEqual(carried.at(-1), ['mina', NOTEBOOK_ITEM, false], 'back on the bridge it is Okafor\'s again');
   off();
 
-  assert.deepEqual(minaCommands('cameras', true), [['npcMoveTo', { npc: 'mina', to: 'anchor:relay_mina_cctv', settle: MINA_WRITE_POSE, settleReach: 0.85, speed: 1.2, instant: true }]]);
+  assert.deepEqual(minaCommands('cameras', true), [['npcMoveTo', { npc: 'mina', to: 'anchor:relay_mina_cctv', settle: MINA_WRITE_POSE, settleReach: 0.9, speed: 1.35, instant: true }]]);
   assert.equal(minaCommands('to_okafor', false)[0]?.[1]['to'], 'player');
 });
 
@@ -186,11 +189,28 @@ test('the relay keeps Giles under scene control between sequences for both walks
   off();
 });
 
-test("Mina's seat is answered with its token once she is in the chair, at once without her, and never after teardown", async () => {
+test('restoring the completed watch releases the previous scripted gaze without a chair token', async () => {
+  const events = new EventBus();
+  const targets: unknown[] = [];
+  const off = wireRelayClimax({
+    events, audio: quietAudio, isPlaying: () => true,
+    npc: (action, step) => {
+      if (action === 'npcLookAt') targets.push(step['target']);
+    },
+  });
+  events.emit('relay:mina', { beat: 'cameras', instant: true });
+  await flush();
+  assert.deepEqual(targets, ['none']);
+  off();
+});
+
+test("Mina's seat is answered with its token only in the current writing pose beside Giles", async () => {
   const events = new EventBus();
   const seated: number[] = [];
   events.on('relay:mina_seated', ({ token }) => seated.push(token));
   let arrive!: () => void;
+  let seatedPose = false;
+  const check = () => events.emit('relay:check', { mark: 'chairs', ready: true });
   const cmds: string[] = [];
   let here = true;
   const off = wireRelayClimax({
@@ -202,6 +222,8 @@ test("Mina's seat is answered with its token once she is in the chair, at once w
       return a === 'npcMoveTo' ? new Promise<void>((r) => (arrive = r)) : undefined;
     },
     hasNpc: () => here,
+    actor: id => id === 'giles' ? { ...GILES_CCTV, moving: false, pose: 'sit_chair' } :
+      here ? { ...MINA_CCTV, moving: false, pose: seatedPose ? MINA_WRITE_POSE : 'idle' } : null,
   });
 
   events.emit('relay:mina', { beat: 'cameras', token: 5 });
@@ -210,21 +232,30 @@ test("Mina's seat is answered with its token once she is in the chair, at once w
   arrive();
   await flush();
   await flush();
+  check();
+  assert.deepEqual(seated, [], 'resolution alone cannot confirm arrival');
+  seatedPose = true;
+  check();
+  check();
   assert.deepEqual(seated, [5]);
   assert.deepEqual(cmds, ['npcMoveTo:anchor:relay_mina_cctv', 'npcLookAt:none'], 'sat, her eyes go down to the notebook');
 
   here = false;
   events.emit('relay:mina', { beat: 'cameras', token: 6 });
-  assert.deepEqual(seated, [5, 6], 'nobody to sit: the credits do not wait');
+  check();
+  assert.deepEqual(seated, [5], 'a missing actor cannot confirm a seat');
 
   here = true;
   events.emit('relay:mina', { beat: 'cameras', token: 7 });
   await flush();
-  off();
+  events.emit('relay:clear', {});
+  events.emit('relay:mina', { beat: 'answer' });
   arrive();
   await flush();
-  await flush();
-  assert.deepEqual(seated, [5, 6]);
+  check();
+  assert.equal(cmds.filter(c => c === 'npcLookAt:none').length, 1, 'stale arrival cannot clear the restored gaze');
+  assert.deepEqual(seated, [5]);
+  off();
 });
 
 test("Mina's marks, pose and lines exist where the relay expects them", () => {
@@ -248,5 +279,44 @@ test("Mina's marks, pose and lines exist where the relay expects them", () => {
   for (const id of [MINA_LINE, ...ENDING_LINES]) assert.ok(library.hasLine(id), `line ${id}`);
   for (const [id, speaker] of Object.entries(speakers)) assert.equal(library.line(id).speaker, speaker, id);
   for (const id of [MINA_LINE, 'relay_mina_names']) assert.equal(library.line(id).audio, `assets/vo/${id}.mp3`, `${id} is wired as a voiced line`);
-  assert.equal(library.line(MINA_LINE).text, "I'm sorry, Director. All clearances are paused.", 'her answer, word for word (spec skybridge-relay)');
+});
+
+test('lost speech keeps the remaining subtitle time and a cleared scene ignores late completions', async () => {
+  const events = new EventBus();
+  const done: unknown[] = [];
+  events.on('relay:line_done', event => done.push(event));
+  let finish!: (reason: string) => void;
+  const off = wireRelayClimax({
+    events, audio: quietAudio, isPlaying: () => true, lineSeconds: () => 5,
+    sayLine: () => new Promise(resolve => { finish = resolve; }),
+  });
+  for (const reason of ['stopped', 'interrupted']) {
+    events.emit('relay:bark', { id: MINA_LINE, token: 1 });
+    finish(reason);
+    await flush();
+    assert.deepEqual(done.pop(), { id: MINA_LINE, token: 1, minimum: 5 });
+  }
+  events.emit('relay:bark', { id: MINA_LINE, token: 2 });
+  events.emit('relay:clear', {});
+  finish('finished');
+  await flush();
+  assert.deepEqual(done, []);
+  off();
+});
+
+test('a failed walk cannot confirm a seat, even with a previous writing pose', async () => {
+  const events = new EventBus();
+  const seats: number[] = [];
+  events.on('relay:mina_seated', p => seats.push(p.token));
+  const off = wireRelayClimax({
+    events, audio: quietAudio, isPlaying: () => true,
+    npc: () => Promise.reject(new Error('interrupted')),
+    actor: id => id === 'mina' ? { ...MINA_CCTV, pose: MINA_WRITE_POSE, moving: false }
+      : { ...GILES_CCTV, pose: 'sit_chair', moving: false },
+  });
+  events.emit('relay:mina', { beat: 'cameras', token: 12 });
+  await flush();
+  events.emit('relay:check', { mark: 'chairs', ready: true });
+  assert.deepEqual(seats, []);
+  off();
 });

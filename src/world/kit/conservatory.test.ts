@@ -236,7 +236,27 @@ test('overhead fish stay outside the dome and inside their culling sphere throug
   }
 });
 
-test('the mist and particles follow the claimed lamp circuits through a blackout and a restore', () => {
+// A face straddling two cutouts samples unrelated leaves or transparent
+// pixels. This can hide whole stems on the far side of the garden.
+test('each border triangle stays within one tile of the planting atlas', () => {
+  const dome = piece('conservatory_dome');
+  const mesh = dome.object.getObjectByName('cons_flowering_borders') as THREE.Mesh;
+  const uv = mesh.geometry.getAttribute('uv');
+  const index = mesh.geometry.getIndex()!;
+  const tile = (i: number): number => {
+    const u = uv.getX(i), v = uv.getY(i);
+    assert.ok(u > 0 && u < 1 && v > 0 && v < 1);
+    return Math.floor(u * 2) + 2 * Math.floor(v * 2);
+  };
+  assert.equal(uv.count, mesh.geometry.getAttribute('position').count);
+  for (let i = 0; i < index.count; i += 3) {
+    const a = tile(index.getX(i));
+    assert.equal(tile(index.getX(i + 1)), a);
+    assert.equal(tile(index.getX(i + 2)), a);
+  }
+});
+
+test('the mist, particles and garden surfaces share lamp circuits through a blackout and a restore', () => {
   const dome = piece('conservatory_dome');
   const room = (readLevel('stairwell') as LevelData).rooms.find((r) => r.id === 'C01_conservatory')!;
   const lamps = ['cons_sun', 'cons_ring_8', 'cons_spot_north', 'cons_spot_south'].map(id => {
@@ -250,6 +270,18 @@ test('the mist and particles follow the claimed lamp circuits through a blackout
   const motes = dome.object.getObjectByName('conservatory_dome:motes') as THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   const power = mist.material.uniforms.uPower!.value as THREE.Vector4;
   assert.equal(motes.material.uniforms.uPower!.value, power);
+  for (const name of ['conservatory_dome:cons_stone', 'conservatory_dome:cons_fern', 'cons_flowering_borders']) {
+    const mesh = dome.object.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    const shader = {
+      vertexShader: THREE.ShaderLib.standard.vertexShader,
+      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+      uniforms: {} as Record<string, THREE.IUniform>,
+    };
+    mesh.material.onBeforeCompile(shader as never, {} as never);
+    assert.equal(shader.uniforms.uDomePower?.value, power, name);
+    assert.equal(shader.uniforms.uGardenOffset?.value, mesh.position.y, name);
+    assert.match(shader.fragmentShader, /uDomePower\.x/, name);
+  }
   for (const pattern of [[1, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0], [0, 0, 1, 1], [1, 1, 0, 0]]) {
     lamps.forEach(({ lens, intensity }, i) => { lens.emissiveIntensity = intensity * pattern[i]!; });
     dome.tick!(0, 0);
@@ -267,7 +299,7 @@ test('the lift doors close the lobby bay until they are forced open', () => {
   for (let x = LIFT_DOORS.x - 0.9; x <= LIFT_DOORS.x + 0.9; x += 0.05) assert.ok(!blocked(conservatoryDomeCollision(), x), `the doorway is walled at x ${x.toFixed(2)}`);
 
   const dome = piece('conservatory_dome');
-  const doors = dome.colliders.slice(conservatoryDomeCollision().length);
+  const doors = dome.colliders.slice(-liftDoorCollision().length);
   assert.equal(doors.length, liftDoorCollision().length);
   const enabled = (): boolean[] => doors.map((b) => b.enabled !== false);
   const emit = (open: boolean): void => {

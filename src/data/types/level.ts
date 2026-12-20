@@ -51,7 +51,7 @@ const xz = (v: unknown, p: string): [number, number] => {
 /** Things that float on standing water (standing-water spec, overhaul-flooded-tunnel). */
 export const WATER_JUNK_KINDS = ['paper', 'hardhat', 'glove', 'cup', 'sheen'] as const;
 
-export const AMBIENT_PRESETS = ['normal', 'emergency', 'flooded', 'dark', 'dock', 'commons', 'admin', 'hydro', 'gallery', 'conservatory', 'conservatory_dark'] as const;
+export const AMBIENT_PRESETS = ['normal', 'emergency', 'flooded', 'dark', 'dock', 'commons', 'admin', 'waiting', 'hydro', 'gallery', 'conservatory', 'conservatory_dark'] as const;
 export type AmbientPreset = (typeof AMBIENT_PRESETS)[number];
 
 /**
@@ -281,7 +281,7 @@ const npcShape = {
    * An [E] prompt on the NPC's body that emits `event` each time it is used, while the NPC stands alive and still (a
    * sequence on the event answers, such as a guard turning Josh away). It goes with the NPC when it is despawned.
    */
-  talk: optional(obj({ prompt: str, event: str })),
+  talk: optional(obj({ prompt: str, event: str, requires: optional(str) })),
   /**
    * `at` and `pose` are its post and stance (a guard at a vault door): it stands up to walk away for a scene and takes the
    * stance again once it is back and still there (ep02-research-spine-refinement D4). Ambient life leaves it at its post.

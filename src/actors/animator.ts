@@ -1331,6 +1331,7 @@ export class Animator {
 
   private startBlend(target: CompiledPose, dur: number): void {
     copyPose(this.current, this.from);
+    this.from.name = this.to.name;
     this.to = target;
     this.blendT = 0;
     this.blendDur = Math.max(1e-3, dur);
@@ -1346,18 +1347,39 @@ export class Animator {
         return c * c * (3 - 2 * c);
       };
       const baseS = smooth(t);
-      this.current.rootRot.slerpQuaternions(this.from.rootRot, this.to.rootRot, baseS);
-      this.current.rootPos.lerpVectors(this.from.rootPos, this.to.rootPos, baseS);
-      this.current.pelvis.lerpVectors(this.from.pelvis, this.to.pelvis, smooth(t * 1.15));
-      for (let i = 0; i < N; i++) {
-        const oq = this.current.joints[i];
-        const qa = this.from.joints[i];
-        const qb = this.to.joints[i];
-        if (!oq || !qa || !qb) continue;
-        // Overlapping action: core leads, wrists/hands/head trail slightly, all land cleanly by t = 1.
-        const rate = CHAIN_SPEED[i] ?? 1;
-        const u = rate >= 1 ? Math.min(1, t * rate) : Math.max(0, (t - (1 - rate) * 0.35) / (1 - (1 - rate) * 0.35));
-        oq.slerpQuaternions(qa, qb, smooth(u));
+      const lowering = this.from.name === 'sit_giles_brace' && this.to.name === 'sit_giles_bench';
+      const rising = this.from.name === 'sit_giles_bench' && this.to.name === 'sit_giles_brace';
+      if (lowering || rising) {
+        // Both poses share the same boot contacts. Drive the legs together and
+        // take the hips over the knees in an arc. Lean before lifting off.
+        const seated = lowering ? smooth(t / 0.84) : 1 - smooth((t - 0.16) / 0.84);
+        const arc = 4 * seated * (1 - seated);
+        blendPose(this.from, this.to, lowering ? seated : 1 - seated, this.current);
+        this.current.pelvis.y += 0.042 * arc;
+        this.current.pelvis.z += 0.045 * arc;
+        const lean = 0.42 * Math.sin(Math.PI * (lowering ? 1 - t : t));
+        this.current.joints[J.spine]!.multiply(this.reachQ.setFromAxisAngle(Animator.X_AXIS, -lean));
+      } else {
+        this.current.rootRot.slerpQuaternions(this.from.rootRot, this.to.rootRot, baseS);
+        this.current.rootPos.lerpVectors(this.from.rootPos, this.to.rootPos, baseS);
+        this.current.pelvis.lerpVectors(this.from.pelvis, this.to.pelvis, smooth(t * 1.15));
+        if (this.to.name === 'sit_giles_bench') {
+          // Direct placement without the preparatory step (e.g. a restore).
+          const u = smooth(t * CHAIN_SPEED[J.thigh_L]!);
+          const drop = this.from.pelvis.y - this.to.pelvis.y;
+          this.current.pelvis.y = this.from.pelvis.y - drop * u * u;
+          this.current.pelvis.z += drop * u * (1 - u);
+        }
+        for (let i = 0; i < N; i++) {
+          const oq = this.current.joints[i];
+          const qa = this.from.joints[i];
+          const qb = this.to.joints[i];
+          if (!oq || !qa || !qb) continue;
+          // Overlapping action: core leads, wrists/hands/head trail slightly, all land cleanly by t = 1.
+          const rate = CHAIN_SPEED[i] ?? 1;
+          const u = rate >= 1 ? Math.min(1, t * rate) : Math.max(0, (t - (1 - rate) * 0.35) / (1 - (1 - rate) * 0.35));
+          oq.slerpQuaternions(qa, qb, smooth(u));
+        }
       }
     }
     const seq = this.seq;
@@ -1432,7 +1454,10 @@ export class Animator {
     // The captured crawl comes in slower: it takes over from a body just fallen to the deck, its hands already on it, and a
     // fast blend sweeps the arms across the floor (infected-floor-mocap D4).
     const fadeRate = targetW > this.mocapW ? (mode === 'crawl' ? 3 : 5.5) : 6.5;
-    if (this.time <= dt * 1.5 && targetW > 0.35) {
+    if (this.from.name === 'sit_giles_brace' && poseName === 'idle' && this.blendT < 1) {
+      // Let the lead boot take his weight before the standing capture pulls his hips forward.
+      this.mocapW = targetW * THREE.MathUtils.smoothstep(this.blendT, 0.15, 1);
+    } else if (this.time <= dt * 1.5 && targetW > 0.35) {
       // Start directly in mocap on frame 1 so freshly spawned bodies don't visibly lerp out of rest pose.
       this.mocapW = targetW;
     } else {

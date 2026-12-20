@@ -29,27 +29,26 @@
     ],
     "deck": 8,
     "floor": "floor_tiles",
-    "floorMaterial": "concretePainted",
+    "floorParams": { "0,-18": { "material": "concretePainted", "waxed": true } },
+    "wallParams": {
+      "0,-18,n": { "worn": true },
+      "0,-18,s": { "worn": true }
+    },
     "walls": [
       "wall_panel",
       "wall_plain"
     ],
     "ceiling": "ceiling_pipes",
-    "fixtures": [
-      [
-        0,
-        -18
-      ]
-    ]
+    "fixtures": []
   },
   "lights": [
     {
       "id": "signals_hall_l0",
-      "slot": 0,
+      "slot": "wall",
       "pattern": "steady",
-      "color": "#9ad1c9",
-      "intensity": 20,
-      "range": 8,
+      "color": "#fff2d9",
+      "intensity": 34,
+      "range": 7,
       "shadow": true,
       "backupScale": 1,
       "ownColor": true
@@ -57,13 +56,13 @@
   ],
   "props": [
     { "kit": "signals_phone", "pos": [-1.06, 32, -73.67], "rot": 180 },
-    { "kit": "signals_directory", "pos": [0.73, 32, -73.67], "rot": 180 },
+    { "kit": "signals_directory", "pos": [1.18, 32, -73.67], "rot": 180 },
     {
       "kit": "tag_poster",
       "pos": [
-        -0.9,
+        -0.76,
         32,
-        -70.26
+        -70.375
       ],
       "params": {
         "slogan": "EVERY CALL IS ANSWERED.",
@@ -166,8 +165,10 @@
       "rot": 270,
       "params": {
         "door": "D_E01_E02",
-        "y": 2.8,
-        "height": 0.52
+        "style": "painted",
+        "width": 1.94,
+        "y": 2.79,
+        "height": 0.435
       }
     }
   ],

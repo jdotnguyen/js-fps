@@ -113,7 +113,7 @@ const RISEN = [OPERATOR, ...SIGNALS_STAFF];
 const BOARD_CHANNEL = 'signals_board';
 const BOARD_SPEAKER: P3 = { x: -6.25, y: 33.3, z: -81.4 };
 const ROOM_CHANNEL = 'signals_room';
-/** Elias dies on a channel of his own: what he says and breathes never waits for Mina's talk. */
+/** The captions behind Okafor follow the sounds immediately, even during speech. */
 const ELIAS_CHANNEL = 'signals_elias';
 /** The flashlight scene after the transfer (sequences/signals_wing.json); its last step sends `signals:dark_ready`. */
 export const LIGHTS_OUT = 'signals_lights_out';
@@ -128,28 +128,28 @@ const OPERATOR_LOOKS: ReadonlyArray<readonly [pose: string, seat: string]> = [
 ];
 
 /** What the room does at each of the stitching's cues (D6): Mina's line, and what comes from behind him. */
-const STITCH_CUES: Readonly<Record<StitchCue, { okafor?: string; mina?: string; elias?: readonly string[]; sound?: SoundName }>> = {
-  wipe: { elias: ['sig_elias_s1'], mina: 'sig_mina_s1' },
-  pinch: { elias: ['sig_elias_cough', 'sig_elias_s2'], sound: 'signalsEliasCough', mina: 'sig_mina_s2', okafor: 'sig_okafor_hold' },
-  stitch1: { elias: ['sig_elias_breath_01'], sound: 'signalsEliasBreath1', mina: 'sig_mina_s3' },
-  stitch2: { elias: ['sig_elias_breath_02'], sound: 'signalsEliasBreath2', mina: 'sig_mina_s4' },
-  stitch3: { elias: ['sig_elias_breath_03'], sound: 'signalsEliasBreath3' },
-  stitch4: { elias: ['sig_elias_exhale'], sound: 'signalsEliasExhale', mina: 'sig_mina_s5' },
-  stitch5: { elias: ['sig_elias_chair'], sound: 'signalsChairCreak' },
+type Behind = { caption: string; sound: SoundName; gain: number };
+const STITCH_CUES: Readonly<Record<StitchCue, { okafor?: string; mina?: string; elias?: string; behind?: Behind }>> = {
+  wipe: { elias: 'sig_elias_s1' },
+  pinch: { behind: { caption: 'sig_elias_cough', sound: 'signalsEliasCough', gain: 1.5 }, elias: 'sig_elias_s2', okafor: 'sig_okafor_hold' },
+  stitch1: { behind: { caption: 'sig_elias_breath_01', sound: 'signalsEliasBreath1', gain: 1.55 }, mina: 'sig_mina_s2' },
+  stitch2: { behind: { caption: 'sig_elias_breath_02', sound: 'signalsEliasBreath2', gain: 1.95 }, mina: 'sig_mina_s4' },
+  stitch3: { behind: { caption: 'sig_elias_breath_03', sound: 'signalsEliasBreath3', gain: 2.4 }, mina: 'sig_mina_s5' },
+  stitch4: { behind: { caption: 'sig_elias_exhale', sound: 'signalsEliasExhale', gain: 1.55 } },
+  stitch5: { behind: { caption: 'sig_elias_chair', sound: 'signalsChairCreak', gain: 2.6 }, mina: 'sig_mina_s6' },
 };
 
 /** Giles comes in against Elias once the player has less than this of his health left. */
 const HURT_AT = 0.45;
 /** Who can be shot of the risen, for Giles at Mina's door: within this of it goes first. */
 const DOOR_GUARD_M = 4;
-const DOOR_LINE_EVERY_S = 14;
 /** The dark's waiting counts from the player's first step into one of these (D8 revised). */
 const DARK_ROOMS: readonly string[] = ['E02_signals_exchange', 'E03_front_office'];
 /** The standing dead face the transfer, where the player is when the lamps go. */
 const DARK_FACE = 'signals_breaker_hall';
 /** Mina at the waiting room glass beside the board for line 07 and the knock (plate 07), her hand up on the pane. */
 const MINA_GLASS = 'signals_mina_glass';
-const MINA_GLASS_POSE = 'okafor_hand_glass';
+const MINA_GLASS_POSE = 'mina_hand_glass';
 /** With the power back, Giles puts down any of the risen still up, one after another this far apart (s). */
 const CLEAR_EVERY_S = 0.45;
 /** Okafor puts the pistol down this long after the power is back, whoever is still about. */
@@ -175,19 +175,28 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
   let stepT = 0;
   let pending: { left: number; fn: () => void }[] = [];
   let lastRounds: string | undefined;
-  let call: string | null = null;
+  // Identity distinguishes two plays of the same recording across a checkpoint restore.
+  let call: { id: string } | null = null;
+  const stopCall = (): void => {
+    if (!call) return;
+    const { id } = call;
+    call = null;
+    deps.stopLine(id);
+  };
   /** The talk at Hale's door is due, and waits until nothing is left that could interrupt it. */
   let talkWaiting = false;
+  let bridgeStage: SignalsRestorePayload['hale'] = 'shut';
   let dead = false;
   let finishing = -1;
   /** Where Giles is to stand: told to him every step, since a load or a death clears it after the scene is put back. */
   let post: SquadPost | null = null;
-  let doorLineT = 0;
-  let doorLines = 0;
   let duct: ReturnType<SignalsAudio['loop']> | null = null;
   /** The dead standing in the dark (D8 revised), from the flashlight scene's end until the power is back. */
   const dark = new DarkRisen();
   let darkOn = false;
+  let callingExit = false;
+  let callPending = false;
+  let breath: (Behind & { left: number }) | null = null;
   /** Those turning on the player with their shriek, and the seconds left before they come. */
   const rousing = new Map<string, number>();
   let shrieks = 0;
@@ -242,8 +251,14 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
   };
   const live = (): SignalsEnemy[] => enemies.list().filter((e) => e.alive && e.group !== null && RISEN.includes(e.group));
   const elias = (): SignalsEnemy | undefined => enemies.list().find((e) => e.alive && e.group === ELIAS_GROUP);
-  /** Still standing in the dark, or only now turning on him: not yet coming. */
-  const waiting = (group: string | null): boolean => group !== null && (dark.isStill(group) || rousing.has(group));
+
+  // Several staff can scream together in the first beam. Leave room for the way out.
+  const callExit = async (): Promise<void> => {
+    const mine = scene;
+    callingExit = true;
+    await say('sig_giles_run', { channel: ROOM_CHANNEL })?.done;
+    if (mine === scene) callingExit = false;
+  };
 
   /**
    * One of the standing dead starts (D8 revised): it turns on the player with a shriek, its own voice sliced short and
@@ -260,7 +275,7 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
     const len = ZOMBIE_CLIPS[clip]!;
     const duration = 1.3 + Math.random() * 0.6;
     sound('zombieVoice', { x: e.position.x, y: e.position.y + 1.6, z: e.position.z }, {
-      gain: 1.25, rate: 1.08 + Math.random() * 0.14, variant: clip, offset: Math.random() * Math.max(0, len - duration), duration, refDistance: 3, reverb: 0.35,
+      gain: callingExit ? 0.48 : 1.25, rate: 1.08 + Math.random() * 0.14, variant: clip, offset: Math.random() * Math.max(0, len - duration), duration, refDistance: 3, reverb: 0.35,
     });
   };
 
@@ -271,13 +286,16 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
   /** Mina comes out: she tidies what she passes on the way, and then keeps by the player. */
   const bringMina = async (): Promise<void> => {
     const mine = scene;
+    // An interrupted walk also resolves. A sprint onto the bridge hands Mina
+    // to the conversation while the other power-restoration work continues.
+    const stillInSignals = () => mine === scene && bridgeStage === 'shut' && !dead;
     await npc.command('npcMoveTo', { npc: 'mina', to: 'anchor:signals_elias_up', speed: 1 });
-    if (mine !== scene) return;
+    if (!stillInSignals()) return;
     await npc.command('npcMoveTo', { npc: 'mina', to: 'anchor:signals_mina_desk', speed: 1.25 });
-    if (mine !== scene) return;
+    if (!stillInSignals()) return;
     sound('signalsDrawer', npc.head('mina'), { gain: 0.8 });
     await npc.command('npcAnim', { npc: 'mina', anim: 'typing', hold: 1.6 });
-    if (mine === scene) minaFollows();
+    if (stillInSignals()) minaFollows();
   };
 
   /** Everybody where the step has them, from a load or a death. */
@@ -295,17 +313,19 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       return;
     }
     eliasGone();
-    if (step !== 'friend' && !npc.has(ELIAS_BODY)) void npc.command('spawn', { npc: ELIAS_BODY, kind: 'elias', at: 'anchor:signals_elias_up', pose: 'corpseSide', dead: true, blood: true });
+    if (step !== 'friend' && !npc.has(ELIAS_BODY)) void npc.command('spawn', { npc: ELIAS_BODY, kind: 'elias', at: 'anchor:signals_elias_up', pose: 'corpseSupineElias', dead: true, blood: true });
     if (step !== 'powered') sit('mina', 'sit_mina_still');
   };
 
   const entered = (next: SignalsStep, silent: boolean): void => {
+    stopCall();
     step = next;
     scene++;
     stepT = 0;
     pending = [];
+    breath = null;
+    callingExit = false;
     finishing = -1;
-    doorLineT = 0;
     // The power back clears the way (ep03-rootworks-to-relay D5): Giles puts down any of the risen still up, those standing
     // in the dark and those coming, so Mina can come out. A restore stands nobody there.
     if (step === 'powered' && !silent) {
@@ -324,9 +344,9 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       stopTalk();
       duct?.stop(0);
       duct = null;
-      doorLines = 0;
       lastRounds = undefined;
       talkWaiting = false;
+      callPending = false;
       dead = false;
       putAt = null;
       // The people, on the next step: a death or a load puts every NPC and enemy back as the level has them, before or after
@@ -348,7 +368,7 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
     const wait = deps.anchor('signals_giles_wait')?.pos;
     const guardAt = deps.anchor('signals_giles_post')?.pos;
     const door = deps.anchor('signals_waiting_door')?.pos;
-    if ((step === 'patient' || step === 'stitching' || step === 'friend') && wait) post = { at: wait, holdFire: true };
+    if ((step === 'knocking' || step === 'patient' || step === 'stitching' || step === 'friend') && wait) post = { at: wait, holdFire: true };
     else if (step === 'aftermath' && guardAt && door) post = { at: guardAt, guard: { at: door, radius: DOOR_GUARD_M } };
     else post = null;
     // His light is on only in the dark, which no step starts in.
@@ -359,8 +379,17 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
     else if (step === 'patient' && !silent) {
       stopTalk();
       // She lowers her hand from the glass and goes back to her seat for the treatment while Giles speaks.
-      void npc.command('npcMoveTo', { npc: 'mina', to: 'anchor:signals_mina_seat', speed: 0.8, settle: 'sit_mina_hurt' });
-      void talk(['sig_giles_watch', ['sig_mina_01', headOf('mina')], ['sig_elias_01', headOf('elias')], 'sig_okafor_side', ['sig_mina_02', headOf('mina')], 'sig_okafor_elias', ['sig_elias_02', headOf('elias')]]);
+      const visit = scene;
+      void npc.command('npcAnim', { npc: 'mina', anim: 'idle' });
+      void npc.command('npcMoveTo', {
+        npc: 'mina', to: 'anchor:signals_mina_seat', approach: 'anchor:signals_mina_approach',
+        speed: 0.85, settle: 'sit_mina_hurt', settleReach: 0.9, stillCurrent: () => visit === scene,
+      });
+      void talk([
+        'sig_giles_watch', ['sig_mina_01', headOf('mina')], ['sig_elias_01', headOf('elias')],
+        'sig_okafor_side', ['sig_mina_02', headOf('mina')], 'sig_okafor_elias', ['sig_elias_02', headOf('elias')],
+        ['sig_mina_s1', headOf('mina')], ['sig_mina_s3', headOf('mina')],
+      ]);
     } else if (step === 'stitching') {
       stopTalk();
       deps.startSequence('signals_stitching');
@@ -373,11 +402,14 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
         enemies.spawnGroup(ELIAS_GROUP);
         const up = deps.anchor('signals_elias_up')?.pos;
         if (up && !silent) player.lookAt({ x: up.x, y: up.y + 1.5, z: up.z }, 0.9);
-        sound('signalsChairCreak', deps.anchor('signals_elias_seat')?.pos, { gain: 0.7 });
-        void talk(['sig_okafor_friend']);
+        if (!silent) {
+          void npc.command('npcLookAt', { npc: 'mina', target: 'anchor:signals_elias_up' });
+          void say('sig_mina_panic', { channel: ROOM_CHANNEL, at: headOf('mina') });
+        }
       });
     } else if (step === 'aftermath') {
       stopTalk();
+      void npc.command('npcLookAt', { npc: 'mina', target: 'none' });
       // The three-breaker briefing is retired with the breakers: the objective names the transfer.
       after(1.6, () => void talk(['sig_okafor_fine'], 0.8).then((over) => over && events.emit('signals:aftermath_over', {})));
     } else if (step === 'powered') {
@@ -411,12 +443,10 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
   /** Okafor puts the pistol down: he meets Hale with empty hands (D7). */
   const disarm = (): void => {
     const flags = deps.flags();
-    const had = flags[SIGNALS_PISTOL_FLAG] === true;
     const f = player.feet();
     putAt = { x: f.x, y: f.y, z: f.z };
     flags[SIGNALS_PISTOL_DOWN_FLAG] = true;
     pistol();
-    if (had && !talkWaiting) void talk(['sig_okafor_down']);
   };
 
   /**
@@ -473,7 +503,10 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       }
     }),
     events.on('signals:step', ({ step: next, silent }) => entered(next, silent)),
-    events.on('signals:door', ({ id, state }) => deps.setDoor(id, state)),
+    events.on('signals:door', ({ id, state }) => {
+      deps.setDoor(id, state);
+      if (id === 'D_B01_H01' && state === 'open') callPending = true;
+    }),
     events.on('signals:operator', ({ changes }) => {
       const [pose, seat] = OPERATOR_LOOKS[changes] ?? OPERATOR_LOOKS[0]!;
       if (npc.has(OPERATOR)) void npc.command('npcMoveTo', { npc: OPERATOR, to: `anchor:${seat}`, settle: pose, instant: true });
@@ -481,11 +514,8 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
     events.on('signals:knock', ({ at }) => sound('signalsKnock', at, { gain: 1, refDistance: 3, occlude: false })),
     events.on('signals:call', ({ line }) => {
       if (call) {
-        const cut = call;
-        call = null;
+        stopCall();
         sound('signalsPatchOut', BOARD_SPEAKER, { gain: 0.6 });
-        deps.stopLine(cut);
-        deps.stopLine('sig_call_07_elias');
       }
       sound('signalsPatchIn', BOARD_SPEAKER, { gain: 0.8 });
       void playCall(line);
@@ -508,18 +538,26 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       if (line === 7) put('mina', MINA_GLASS, { whenUnseen: true, settle: MINA_GLASS_POSE });
     }),
     events.on('signals:wound', ({ open }) => {
-      if (open) player.place('signals_treat_spot');
+      if (open) {
+        // A fast player can reach the treatment prompt before Mina finishes her walk.
+        sit('mina', 'sit_mina_hurt');
+        player.place('signals_treat_spot');
+      }
     }),
     events.on('signals:wound_event', (e) => {
       // Each success has a short sound in the player's own ear (D16): a tick for a step, the thread's pull for a stitch.
-      if (e.kind === 'pulled' || e.kind === 'tied') sound('signalsStitchPull', null, { gain: 0.8 });
-      else if (e.kind === 'pierce' || e.kind === 'through' || e.kind === 'wiped' || e.kind === 'pinched') sound('signalsStitchTick', null, { gain: 0.8 });
-      if (e.kind === 'tied') void say('sig_mina_s6', { channel: ROOM_CHANNEL, at: headOf('mina') });
+      if (e.kind === 'pulled' || e.kind === 'tied') sound('signalsStitchPull', null, { gain: 1.5 });
+      else if (e.kind === 'flinch') sound('signalsStitchPull', null, { gain: 1.25, rate: 0.68, duration: 0.28 });
+      else if (e.kind === 'pierce' || e.kind === 'through' || e.kind === 'wiped' || e.kind === 'pinched') sound('signalsStitchTick', null, { gain: 2, rate: e.kind === 'through' ? 1.18 : 1 });
       if (e.kind !== 'cue') return;
       const c = STITCH_CUES[e.cue];
-      const at = eliasAt();
-      if (c.sound) sound(c.sound, at, { gain: 1, refDistance: 2.2, reverb: 0.25, occlude: false });
-      for (const id of c.elias ?? []) void say(id, { channel: ELIAS_CHANNEL, at: eliasAt });
+      // Slow hands still hear him struggling. The final exhale ends the repeats.
+      breath = c.behind?.sound.startsWith('signalsEliasBreath') ? { ...c.behind, left: 5.2 } : null;
+      if (c.behind) {
+        sound(c.behind.sound, eliasAt(), { gain: c.behind.gain, refDistance: 5.5, reverb: 0.14, occlude: false });
+        void say(c.behind.caption, { channel: ELIAS_CHANNEL, at: eliasAt });
+      }
+      if (c.elias) void say(c.elias, { channel: ROOM_CHANNEL, at: eliasAt });
       if (c.okafor) void say(c.okafor, { channel: ROOM_CHANNEL });
       if (c.mina) void say(c.mina, { channel: ROOM_CHANNEL, at: headOf('mina') });
       // The last breath is out: his chair is empty by the time anyone can look.
@@ -544,11 +582,24 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       sound('powerDown', null, { gain: 1 });
       deps.startSequence(LIGHTS_OUT);
     }),
+    events.on('signals:beam_return', () => {
+      if (step !== 'breakers' || darkOn) return;
+      const eye = v(player.feet(), 1.62);
+      const nearest = live().filter(e => e.group && dark.isStill(e.group))
+        .map(e => v(e.position, 1.48))
+        .filter(head => !deps.blocked(eye, head))
+        .sort((a, b) => a.distanceToSquared(eye) - b.distanceToSquared(eye))[0];
+      const target = nearest ?? deps.anchor('signals_dark_hall')?.pos;
+      if (target) player.lookAt(target, 0.65);
+      if (nearest) after(0.32, () => sound('freightJumpScareStinger', null, { gain: 0.9 }));
+    }),
     events.on('signals:dark_ready', () => {
-      if (step !== 'breakers') return;
-      // His weapon light comes on for the way across to the office ("That's one", the three-breaker line, is retired).
+      if (step !== 'breakers' || darkOn) return;
       giles.light(true);
       darkOn = true;
+      void callExit();
+      // A second bearing if the player is still fighting in the dark.
+      after(14, () => void callExit());
     }),
     events.on('signals:wake', ({ ids, stand }) => {
       const face = deps.anchor(DARK_FACE)?.pos ?? player.feet();
@@ -580,6 +631,7 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
     // A death cancels the talk: the checkpoint starts it over, and the door stays shut.
     events.on('player:died', () => {
       dead = true;
+      stopCall();
       talkWaiting = false;
     }),
     events.on('sequence:ended', ({ id }) => {
@@ -601,34 +653,41 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
   let waved = 0;
 
   const playCall = async (line: CallLine): Promise<void> => {
-    if (line === UNHEARD_CALL) {
-      await say('sig_okafor_medbay', { channel: ROOM_CHANNEL })?.done;
-      events.emit('signals:call_done', { line });
-      return;
+    const response = { id: line === UNHEARD_CALL ? 'sig_okafor_medbay' : `sig_call_0${line}` };
+    call = response;
+    const opts: SignalsSayOptions = line === UNHEARD_CALL
+      ? { channel: ROOM_CHANNEL }
+      : { channel: BOARD_CHANNEL, handset: 'speaker', at: () => BOARD_SPEAKER };
+    const reason = await say(response.id, opts)?.done;
+    if (call !== response) return;
+    if (line === 7 && reason === 'finished') {
+      response.id = 'sig_call_07_elias';
+      await say(response.id, opts)?.done;
+      if (call !== response) return;
     }
-    const opts: SignalsSayOptions = { channel: BOARD_CHANNEL, handset: 'speaker', at: () => BOARD_SPEAKER };
-    const id = `sig_call_0${line}`;
-    call = id;
-    await say(id, opts)?.done;
-    if (call !== id) return;
-    if (line === 7) await say('sig_call_07_elias', opts)?.done;
-    if (call !== id) return;
     call = null;
     events.emit('signals:call_done', { line });
   };
 
   const hale = (state: SignalsRestorePayload['hale'], silent: boolean): void => {
+    bridgeStage = state;
+    callPending = silent && state === 'open' && !relayHasMina;
+    const current = () => bridgeStage === state && !relayHasMina && !dead;
     if (silent && state !== 'shut') {
-      // Both at the far end of the bridge already, unless she has gone on into the gallery.
-      // Asked at the move: a jump to the gallery can start Hale's scene before it is made.
+      // Restore at the same end as the player. The gallery may have taken over by this frame.
       after(0.05, () => {
-        if (!relayHasMina) put('mina', 'bridge_mina', { instant: true });
+        if (!current()) return;
+        put('mina', state === 'talk' ? 'signals_bridge_mina' : 'bridge_mina', { instant: true });
+        put('giles', state === 'talk' ? 'signals_bridge_giles' : 'bridge_giles_panel', { instant: true });
+        if (state === 'open') void npc.command('npcFollow', { npc: 'giles', target: 'player' });
       });
-      if (state === 'talk') after(1.2, () => deps.startSequence('hale_door_talk'));
+      if (state === 'talk') after(1.2, () => {
+        if (current()) deps.startSequence('hale_door_talk');
+      });
     } else if (silent) {
       if (step === 'powered') {
-        after(0.05, () => put('mina', 'signals_mina_desk', { instant: true }));
-        after(0.5, minaFollows);
+        after(0.05, () => { if (current()) put('mina', 'signals_mina_desk', { instant: true }); });
+        after(0.5, () => { if (current()) minaFollows(); });
       }
     } else {
       talkWaiting = state === 'talk';
@@ -636,10 +695,24 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
     }
   };
 
+  const aisle = deps.anchor('signals_giles_wait')?.pos;
+  const aislePost = aisle ? { at: aisle, holdFire: true } : null;
   return {
     update(dt) {
       stepT += dt;
-      giles.post(phonePost ?? post);
+      if (breath && (breath.left -= dt) <= 0) {
+        sound(breath.sound, eliasAt(), { gain: breath.gain, refDistance: 5.5, rate: 0.91, occlude: false });
+        void say(breath.caption, { channel: ELIAS_CHANNEL, at: eliasAt });
+        breath.left = 5.6;
+      }
+      // A skip can release the lock while the player is still at the far end of the bridge.
+      if (callPending && !dead && !relayHasMina && player.feet().z < -94.5) {
+        callPending = false;
+        deps.startSequence('relay_overhear');
+      }
+      // Cover the entrance instead of following onto the fallen staff in the patch aisle.
+      const atBoard = step === 'calls' && player.feet().z < -78 && deps.room() === 'E02_signals_exchange';
+      giles.post(phonePost ?? (atBoard ? aislePost : post));
       // Mina is dressed once the stitching is done, finished or skipped. Told every step, since a load or a streamed model
       // can give her a new body at any time (ep03-rootworks-to-relay, plate 08).
       npc.bandage?.('mina', signalsStepIndex(step) >= signalsStepIndex('friend'));
@@ -698,14 +771,6 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
           enemies.hold(group, null, DARK_CHARGE);
         }
       }
-      if (step === 'breakers' || step === 'powered') {
-        doorLineT -= dt;
-        const door = deps.anchor('signals_waiting_door')?.pos;
-        if (step === 'breakers' && door && doorLineT <= 0 && doorLines < 2 && live().some((e) => !waiting(e.group) && Math.hypot(e.position.x - door.x, e.position.z - door.z) < 3)) {
-          doorLineT = DOOR_LINE_EVERY_S;
-          void say(doorLines++ === 0 ? 'sig_giles_door_01' : 'sig_giles_door_02', { channel: ROOM_CHANNEL });
-        }
-      }
       if (step === 'powered') leaving();
       if (talkWaiting && deps.flags()[SIGNALS_PISTOL_DOWN_FLAG] === true) {
         talkWaiting = false;
@@ -719,6 +784,8 @@ export function wireSignalsWing(deps: SignalsWiringDeps): SignalsWiring {
       stopPhone();
       giles.post(null);
       pending = [];
+      stopCall();
+      stopTalk();
       duct?.stop(0);
       duct = null;
       for (const off of offs) off();
@@ -731,5 +798,5 @@ const TALK: readonly string[] = [
   'sig_okafor_knock', 'sig_giles_pistol', 'sig_okafor_pistol', 'sig_giles_pistol_02', 'sig_giles_watch', 'sig_mina_01', 'sig_mina_02',
   'sig_mina_s1', 'sig_mina_s2', 'sig_mina_s3', 'sig_mina_s4', 'sig_mina_s5', 'sig_okafor_hold', 'sig_elias_01', 'sig_elias_02', 'sig_elias_wave_01', 'sig_elias_wave_02',
   'sig_elias_s1', 'sig_elias_s2', 'sig_elias_cough', 'sig_elias_breath_01', 'sig_elias_breath_02', 'sig_elias_breath_03', 'sig_elias_exhale', 'sig_elias_chair', 'sig_okafor_side', 'sig_okafor_elias', 'sig_okafor_friend',
-  'sig_okafor_fine',
+  'sig_okafor_fine', 'sig_mina_s6', 'sig_mina_panic', 'sig_giles_run',
 ];

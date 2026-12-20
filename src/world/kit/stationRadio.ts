@@ -8,7 +8,7 @@ import { rounded } from './geom.ts';
  */
 
 /** Body size, metres: width, height (the long axis), depth. */
-export const RADIO = { w: 0.062, h: 0.135, d: 0.036 };
+export const RADIO = { w: 0.062, h: 0.135, d: 0.036, radius: 0.008 };
 
 let mats: { body: THREE.Material; rubber: THREE.Material; screen: THREE.Material; grille: THREE.Material } | null = null;
 function materials(): NonNullable<typeof mats> {
@@ -35,7 +35,7 @@ export function makeStationRadio(): THREE.Group {
     mesh.castShadow = true;
     g.add(mesh);
   };
-  add(rounded(RADIO.w, RADIO.h, RADIO.d, 0.008), m.body, 0, 0, 0);
+  add(rounded(RADIO.w, RADIO.h, RADIO.d, RADIO.radius), m.body, 0, 0, 0);
   add(new THREE.CylinderGeometry(0.007, 0.009, 0.075, 8), m.rubber, RADIO.w * 0.28, RADIO.h / 2 + 0.037, 0.004);
   add(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 10), m.rubber, -RADIO.w * 0.25, RADIO.h / 2 + 0.006, 0);
   add(new THREE.PlaneGeometry(0.038, 0.018).rotateY(Math.PI), m.screen, 0, 0.038, -RADIO.d / 2 - 0.001);

@@ -1,5 +1,6 @@
 /** The playable watch post, ep04-watch-office D1–D3. Keep the shell on the standard 4 m grid. */
 import * as THREE from 'three';
+import { taskShade } from './deskEquipment.ts';
 import type { Materials } from '../../render/materials.ts';
 import { at, cylinderBetween, pipe, rounded } from './geom.ts';
 import { SLICE_PROPS } from './slice.ts';
@@ -509,10 +510,8 @@ const lamp: PieceDef = {
       b.add(cylinderBetween(a.clone().addScalar(0.019), c.clone().addScalar(0.019), 0.006), brass);
       b.add(new THREE.SphereGeometry(0.029, 12, 8), bronze, at(c.x, c.y, c.z));
     }
-    b.add(new THREE.CylinderGeometry(0.05, 0.139, 0.132, 28), shade, at(top.x, 0.61, top.z));
-    b.add(new THREE.TorusGeometry(0.137, 0.006, 6, 28), brass, at(top.x, 0.545, top.z, half));
     const lens = glow(0xffcf8c, 2.2);
-    b.add(new THREE.CircleGeometry(0.133, 24), lens, at(top.x, 0.542, top.z, half));
+    taskShade(b, at(top.x, 0.545, top.z), shade, brass, lens);
     b.light([top.x, 0.515, top.z], 'pendant', 0, undefined, {
       embedded: true, emissive: lens, aim: [0.53, -0.84, 0.08], cone: 52, fill: { share: 0.29, ahead: 0.17 },
     });

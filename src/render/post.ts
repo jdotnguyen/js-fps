@@ -21,7 +21,7 @@ import { isSharedHitMarkAtlas } from './hitMarkAtlas.ts';
 import { RENDER_TIERS } from './tiers.ts';
 import { WeaponFocusPass } from './weaponFocus.ts';
 import type { WeaponId } from './viewmodel/rig.ts';
-import { createAdaptUniforms, EyeAdaptationPass, type AdaptUniforms } from './eyeAdaptation.ts';
+import { createAdaptUniforms, EyeAdaptationPass, roomWarmth, type AdaptUniforms } from './eyeAdaptation.ts';
 import { VolumetricFogPass, type VolumetricFogQuality } from './volumetricFog.ts';
 import { SharpenEffect } from './sharpen.ts';
 
@@ -211,6 +211,12 @@ export function setHitMarks(grade: GradeUniforms, marks: HitMarks | null): void 
   }
 }
 
+const coolLift = new THREE.Vector3(0.002, 0.004, 0.006);
+const coolGain = new THREE.Vector3(0.98, 1.0, 1.04);
+// Open up the near-blacks and compress the blue end of the highlights before ACES.
+const warmLift = new THREE.Vector3(0.022, 0.019, 0.016);
+const warmGain = new THREE.Vector3(0.92, 0.90, 0.88);
+
 /**
  * Build the grade effect. The uniforms `post.grade` hands out are the effect's own objects, so setting
  * `post.grade.uGrain.value` changes the effect. It is not flagged as a convolution: `EffectPass` sorts
@@ -224,8 +230,8 @@ export function createGradeEffect(adapt: AdaptUniforms = createAdaptUniforms()):
     uGrain: new THREE.Uniform(0.035),
     uVignette: new THREE.Uniform(0.45),
     uAberration: new THREE.Uniform(0.004),
-    uLift: new THREE.Uniform(new THREE.Vector3(0.002, 0.004, 0.006)),
-    uGain: new THREE.Uniform(new THREE.Vector3(0.98, 1.0, 1.04)),
+    uLift: new THREE.Uniform(coolLift.clone()),
+    uGain: new THREE.Uniform(coolGain.clone()),
     uDamage: new THREE.Uniform(0),
     uVisorBlood: new THREE.Uniform(Array.from({ length: VISOR_SLOTS }, () => new THREE.Vector4(0, 0, 0, 0))),
     uVisorDark: new THREE.Uniform(0),
@@ -600,6 +606,8 @@ export function createPost(
       }
       const dt = lastTime === null ? 1 / 60 : Math.max(0, time - lastTime);
       grade.uTime.value = time;
+      grade.uLift.value.lerpVectors(coolLift, warmLift, roomWarmth.value);
+      grade.uGain.value.lerpVectors(coolGain, warmGain, roomWarmth.value);
       volumetricFog.time = time;
       volumetricFog.dt = dt;
       adaptation.dt = dt;

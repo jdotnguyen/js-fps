@@ -30,17 +30,14 @@
         { "asset": "Security Guard - Rigged 3D Model", "author": "Q.SARDOR", "licence": "CC BY 4.0", "usedAs": "Signals Wing Guard" },
         { "asset": "AnimatedPistol", "author": "JUST", "licence": "CC BY 4.0", "usedAs": "The Guard's Pistol" },
         { "asset": "Heckler & Koch USP Pistol", "author": "Urpo", "licence": "CC BY 4.0", "usedAs": "Giles's Sidearm" },
-        { "asset": "Classic Park Bench (Low Poly)", "author": "Berk Gedik", "licence": "CC BY 4.0", "usedAs": "Conservatory Bench" },
         { "asset": "Free CC0 Industrial 3D Models", "author": "3dmodelscc0", "licence": "CC0", "usedAs": "Industrial Props" },
         { "asset": "Power Box 01", "author": "Rico Cilliers, Yann Kervran (Poly Haven)", "licence": "CC0", "usedAs": "Stairwell Power Boxes" },
         { "asset": "Conservatory botanical trees, shrubs, ferns, mossy rocks, roots, fallen trunks and stumps", "author": "Poly Haven", "licence": "CC0", "usedAs": "Conservatory Arboretum" },
-        { "asset": "Office Phone", "author": "maxdragon", "licence": "CC BY 4.0", "usedAs": "Signals Desk Phones" },
+        { "asset": "Watering Can Metal 01", "author": "Charles Nderitu (Poly Haven)", "licence": "CC0", "usedAs": "Potting Shed" },
+        { "asset": "Trowel 01", "author": "Satyaki Mandal (Poly Haven)", "licence": "CC0", "usedAs": "Potting Shed" },
         { "asset": "Headset Microphone with 3.5mm jack", "author": "PolyDavid", "licence": "CC BY 4.0", "usedAs": "Operator Headsets" },
         { "asset": "Reel-to-Reel Tape Recorder", "author": "YJ_", "licence": "CC BY 4.0", "usedAs": "Held Call Recorders" },
         { "asset": "Tripod Coat Stand", "author": "Jerovdl", "licence": "CC BY 4.0", "usedAs": "Coat Stands" },
-        { "asset": "Filing Cabinet", "author": "Jean-Francois.Bonin", "licence": "CC BY 4.0", "usedAs": "Front Office Filing Cabinets" },
-        { "asset": "Water cooler", "author": "tboiston", "licence": "CC BY 4.0", "usedAs": "Waiting Room Water Cooler" },
-        { "asset": "Desk Lamp Arm 01, Office Notepads, Stationery Supplies", "author": "Poly Haven", "licence": "CC0", "usedAs": "Signals Desk Dressing" },
         { "asset": "Ocean floor scene", "author": "teacherap123", "licence": "CC BY 4.0", "usedAs": "Sea Floor" }
       ]
     },
@@ -58,6 +55,7 @@
       "entries": [
         { "role": "PaintedMetal, DiamondPlate, Rubber & Tiles", "name": "ambientCG (CC0)" },
         { "role": "Concrete Wall & Brushed Concrete", "name": "Poly Haven (CC0)" },
+        { "role": "Grey Stone Path & Weathered Planks", "name": "Amal Kumar, Dario Barresi and Dimitrios Savva (Poly Haven, CC0)" },
         { "role": "Industrial Metal Surfaces", "name": "TextureCan (CC0)" }
       ]
     }

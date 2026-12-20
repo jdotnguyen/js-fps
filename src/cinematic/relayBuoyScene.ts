@@ -1,112 +1,173 @@
 import type { CreditsScene } from '../app/creditsRun.ts';
+import receipt from '../data/episodes/ep03/dialogue/buoy_receipt.json' with { type: 'json' };
 
-/**
- * Episode 3's unique ambient-only credits scene (`relay_buoy`, end-credits spec, openspec
- * ep03-skybridge-and-relay D5):
- * - `carry`: plays pure deep-sea hull & abyssal ocean ambience (`bed-sub-deep-sea.mp3`) with zero music,
- *   which automatically holds the title menu theme silent and suppresses any score until the credits close.
- * - `prelude`: a 6.5 s quiet stillness shot outside the Relay Dome window watching the blinking distress buoy
- *   ascend into the pitch-black abyssal water before cutting cleanly into Episode 3's headline cards & roll.
- */
-
+/** The ocean and beacon continue from the ascent through the roll. Recovery answers on black. */
 export interface RelayBuoySceneOptions {
   parent: HTMLElement;
-  audio: { ctx: AudioContext; out: AudioNode };
+  audio: { ctx: AudioContext; out: AudioNode; voice: AudioNode };
   baseUrl: string;
   reducedMotion: () => boolean;
+  subtitles: () => boolean;
 }
 
 const PRELUDE_SECONDS = 6.5;
-const AMBIENT_GAIN = 0.72;
+const PING_PERIOD = 5.2;
+const REPLY = receipt.lines[0]!;
 
 export function createRelayBuoyScene(opts: RelayBuoySceneOptions): CreditsScene {
-  let buffer: AudioBuffer | null = null;
+  const { ctx, out, voice } = opts.audio;
+  const loader = new AbortController();
   let loadPromise: Promise<void> | null = null;
-  let source: AudioBufferSourceNode | null = null;
-  let gainNode: GainNode | null = null;
-  let filterNode: BiquadFilterNode | null = null;
+  let ocean: AudioBuffer | null = null;
+  let ping: AudioBuffer | null = null;
+  let squelch: AudioBuffer | null = null;
+  let reply: AudioBuffer | null = null;
+  const loops = new Map<AudioBufferSourceNode, GainNode>();
   let stageEl: HTMLElement | null = null;
   let rafId: number | null = null;
   let disposed = false;
   let fading = false;
-
-  const disconnectAudio = (): void => {
-    source?.disconnect();
-    source = null;
-    gainNode?.disconnect();
-    gainNode = null;
-    filterNode?.disconnect();
-    filterNode = null;
-  };
+  let finishReply: (() => void) | undefined;
 
   const cleanupVisual = (): void => {
-    if (rafId !== null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(rafId);
-    }
+    if (rafId !== null) cancelAnimationFrame(rafId);
     rafId = null;
     stageEl?.remove();
     stageEl = null;
   };
 
-  const prepare = (): Promise<void> => {
-    if (loadPromise) return loadPromise;
-    const url = `${opts.baseUrl.replace(/\/?$/, '/')}assets/audio/ambience/bed-sub-deep-sea.mp3`;
-    loadPromise = fetch(url)
-      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((buf) => opts.audio.ctx.decodeAudioData(buf))
-      .then((decoded) => {
-        if (!disposed) buffer = decoded;
-      })
-      .catch(() => {
-        // Ambient audio failure never blocks the credits roll.
-      });
-    return loadPromise;
+  const load = async (path: string): Promise<AudioBuffer | null> => {
+    try {
+      const res = await fetch(opts.baseUrl.replace(/\/?$/, '/') + path, { signal: loader.signal });
+      if (res.ok) return await ctx.decodeAudioData(await res.arrayBuffer());
+    } catch {
+      // Keep the other tracks and the caption if one recording is unavailable.
+    }
+    return null;
   };
+  const prepare = (): Promise<void> => loadPromise ??= Promise.all([
+    load('assets/audio/ambience/bed-sub-deep-sea.mp3'),
+    load('assets/audio/ambience/oneshot-sub-sonar-ping.mp3'),
+    load('assets/audio/ambience/oneshot-radio-squelch.mp3'),
+    load(REPLY.audio),
+  ]).then(buffers => {
+    if (disposed) return;
+    [ocean, ping, squelch, reply] = buffers;
+    // Include the quiet between calls in the loop. Scrolling faster cannot speed up the beacon.
+    if (ping) {
+      const loop = ctx.createBuffer(ping.numberOfChannels, Math.ceil(ping.sampleRate * PING_PERIOD), ping.sampleRate);
+      for (let ch = 0; ch < ping.numberOfChannels; ch++) loop.copyToChannel(ping.getChannelData(ch), ch);
+      ping = loop;
+    }
+  });
 
   const startCarry = (fadeIn: number): void => {
-    if (disposed || fading || source) return;
-    const run = (): void => {
-      if (disposed || fading || source || !buffer) return;
-      const ctx = opts.audio.ctx;
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.loop = true;
-
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 620;
-
-      const g = ctx.createGain();
+    const start = (): void => {
+      if (disposed || fading || loops.size) return;
       const now = ctx.currentTime;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(AMBIENT_GAIN, now + Math.max(0.05, fadeIn));
-
-      src.connect(lp);
-      lp.connect(g);
-      g.connect(opts.audio.out);
-      src.start(now);
-
-      source = src;
-      filterNode = lp;
-      gainNode = g;
+      const loop = (buffer: AudioBuffer, gain: number, cutoff: number, delay: number): void => {
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = cutoff;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(gain, now + Math.max(0.05, fadeIn));
+        src.connect(lp);
+        lp.connect(g);
+        g.connect(out);
+        loops.set(src, g);
+        src.onended = () => {
+          src.disconnect();
+          lp.disconnect();
+          g.disconnect();
+          loops.delete(src);
+        };
+        src.start(now + delay);
+      };
+      if (ocean) loop(ocean, 0.72, 620, 0);
+      if (ping) loop(ping, 0.36, 2200, 0.85);
     };
-    if (buffer) run();
-    else void prepare().then(run);
+    if (ocean || ping) start();
+    else void prepare().then(start);
   };
 
   const fadeOutCarry = (seconds: number): void => {
     if (fading) return;
     fading = true;
-    if (!gainNode || !source) return;
-    const ctx = opts.audio.ctx;
     const now = ctx.currentTime;
     const end = now + Math.max(0.05, seconds);
-    gainNode.gain.cancelScheduledValues(now);
-    gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
-    gainNode.gain.linearRampToValueAtTime(0.0001, end);
-    // CreditsRun disposes the picture immediately. Let the ocean finish fading under the menu.
-    source.onended = disconnectAudio;
-    source.stop(end);
+    for (const [src, g] of loops) {
+      const level = g.gain.value;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(level, now);
+      g.gain.linearRampToValueAtTime(0, end);
+      src.stop(end);
+    }
+  };
+
+  const answer = async (signal: AbortSignal): Promise<void> => {
+    if (disposed || signal.aborted) return;
+    fadeOutCarry(0.65);
+    await prepare();
+    if (disposed || signal.aborted) return;
+    return new Promise(resolve => {
+      const caption = document.createElement('div');
+      caption.className = 'credits-scene-subtitles';
+      const row = document.createElement('p');
+      row.className = 'subtitle radio';
+      row.textContent = '[Radio] ' + REPLY.text;
+      caption.appendChild(row);
+      caption.hidden = true;
+      opts.parent.appendChild(caption);
+
+      // Leave an empty beat where the next ping should have been.
+      const at = 1.45;
+      const end = at + Math.max(REPLY.minDuration, reply?.duration ?? 0);
+      const start = performance.now();
+      const active: AudioBufferSourceNode[] = [];
+      const filters: BiquadFilterNode[] = [];
+      const play = (buffer: AudioBuffer, when: number, bus: AudioNode): void => {
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(bus);
+        active.push(src);
+        src.start(ctx.currentTime + when);
+      };
+      if (squelch) play(squelch, at - 0.45, out);
+      if (reply) {
+        const high = ctx.createBiquadFilter();
+        high.type = 'highpass';
+        high.frequency.value = 320;
+        const low = ctx.createBiquadFilter();
+        low.type = 'lowpass';
+        low.frequency.value = 3200;
+        high.connect(low);
+        low.connect(voice);
+        filters.push(high, low);
+        play(reply, at, high);
+      }
+      const finish = (): void => {
+        signal.removeEventListener('abort', finish);
+        finishReply = undefined;
+        for (const node of active) { node.stop(); node.disconnect(); }
+        for (const node of filters) node.disconnect();
+        caption.remove();
+        cleanupVisual();
+        resolve();
+      };
+      finishReply = finish;
+      signal.addEventListener('abort', finish, { once: true });
+      const tick = (now: number): void => {
+        const t = (now - start) / 1000;
+        if (t >= end + 1.15) return finish();
+        caption.hidden = t < at || t >= end + 0.25 || (!!reply && !opts.subtitles());
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    });
   };
 
   const prelude = (signal: AbortSignal): Promise<void> =>
@@ -209,18 +270,19 @@ export function createRelayBuoyScene(opts: RelayBuoySceneOptions): CreditsScene 
   return {
     prepare,
     prelude,
+    afterCards: answer,
     carry: {
       start: startCarry,
       fadeOut: fadeOutCarry,
     },
     dispose() {
+      if (disposed) return;
       disposed = true;
+      loader.abort();
+      finishReply?.();
       cleanupVisual();
-      buffer = null;
-      if (!fading) {
-        source?.stop();
-        disconnectAudio();
-      }
+      ocean = ping = squelch = reply = null;
+      if (!fading) for (const src of loops.keys()) src.stop();
     },
   };
 }

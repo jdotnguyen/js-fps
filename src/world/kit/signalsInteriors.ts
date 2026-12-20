@@ -2,8 +2,16 @@
  * Static parts go to the room batch. Only powered glass keeps its own material through the surge. */
 import * as THREE from 'three';
 import { canvasTex, hash } from './conservatory.ts';
-import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
+import { ceilingHousing } from './detail.ts';
+import { conduitFerrule } from './ceilingServices.ts';
+import { inspectionStrip } from './lightFixtures.ts';
+import { directoryPlate } from './stationSigns.ts';
+import { privacyPane, privacyWindow } from './privacyWindow.ts';
+import { deskKeyboard, deskTerminal, taskLamp } from './deskEquipment.ts';
+import { deskHeight, receptionPlate, serviceDesk } from './serviceDesk.ts';
+import { at, MergeBuilder, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
+import { floorPolish, patina } from './wornFinish.ts';
 import { PieceBuilder, type PieceDef, type PieceParams } from './types.ts';
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -28,6 +36,11 @@ function powered(b: PieceBuilder, name: string, color: number, strength: number,
     color: map ? 0x91918f : 0x302d27, roughness: 0.32, emissive: color, emissiveIntensity: strength,
     ...(map && { map, emissiveMap: map }),
   });
+  return powerMaterial(b, name, mat);
+}
+
+function powerMaterial(b: PieceBuilder, name: string, mat: THREE.MeshStandardMaterial) {
+  const strength = mat.emissiveIntensity;
   mat.name = 'signals-' + name;
   b.on('signals:dark', (p) => { mat.emissiveIntensity = (p as { dark: boolean }).dark ? 0 : strength; });
   b.on('level:reset', () => { mat.emissiveIntensity = strength; });
@@ -42,78 +55,54 @@ function dial(b: PieceBuilder, x: number, y: number, z: number, radius: number, 
   b.add(new THREE.CylinderGeometry(radius, radius, 0.024, 16), mat, at(x, y, z, PI / 2));
 }
 
-/** A call desk, built to the office desk's existing worktop and clearance. The chair rotates independently. */
+/** Both desks show the same held calls. The exchange can patch them, reception can only see the hold. */
+function deskScreen(b: PieceBuilder, reception: boolean) {
+  const draw = (ctx: CanvasRenderingContext2D, patched: readonly number[] = []) => {
+    ctx.fillStyle = '#061615';
+    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillStyle = '#91e2b0';
+    ctx.font = 'bold 25px monospace';
+    ctx.fillText(reception ? 'RECEPTION    /    09' : 'EXCHANGE    /    09', 26, 43);
+    ctx.fillRect(26, 59, 460, 3);
+    ctx.font = 'bold 54px monospace';
+    ctx.fillStyle = '#ffc27d';
+    ctx.fillText('07 HELD', 25, 126);
+    ctx.font = 'bold 25px monospace';
+    for (let i = 1; i <= 7; i++) {
+      const x = 26 + (i - 1) * 67;
+      ctx.fillStyle = patched.includes(i) ? '#91e2b0' : '#ffc27d';
+      ctx.fillRect(x, 156, 54, 10);
+      ctx.fillText('0' + i, x + 10, 204);
+    }
+    ctx.fillStyle = '#91e2b0';
+    ctx.fillText(reception ? 'RELEASE AT SURFACE RELAY' : 'PATCHED   ' + patched.length + ' / 7', 26, 277);
+    ctx.fillStyle = 'rgba(0, 8, 6, 0.26)';
+    for (let y = 0; y < 320; y += 4) ctx.fillRect(0, y, 512, 1);
+  };
+  const screen = canvasTex(512, 320, draw);
+  if (screen instanceof THREE.CanvasTexture) {
+    const ctx = (screen.image as HTMLCanvasElement).getContext('2d')!;
+    b.on('signals:board', payload => {
+      draw(ctx, (payload as { patched: number[] }).patched);
+      screen.needsUpdate = true;
+    });
+  }
+  // Keep the text on the phosphor alone so even a flashlight cannot read it after the surge.
+  const display = powered(b, 'queue', 0xffffff, 1.1);
+  display.color.setHex(0x071112);
+  display.emissiveMap = screen;
+  return display;
+}
+
+/** The Signals adapter owns the board events and power cycle. */
 function dutyDesk(p: PieceParams) {
   const b = new PieceBuilder();
-  const frontOffice = !!p.exec;
-  const w = frontOffice ? 2.2 : 1.8;
-  const finish = frontOffice ? walnut : olive;
-  const trim = frontOffice ? brass : steel;
-  b.solid(-w / 2, 0, -0.4, w / 2, 0.78, 0.4, 'metal');
-  b.add(rounded(w, 0.054, 0.8, 0.013, 1), finish, at(0, 0.748, 0));
-  b.add(rounded(w - 0.006, 0.014, 0.798, 0.006, 1), trim, at(0, 0.733, 0));
-  b.add(slab(w - 0.12, 0.52, 0.04), finish, at(0, 0.43, 0.352));
-  b.add(slab(w - 0.09, 0.09, 0.64), finish, at(0, 0.687, -0.031));
-  for (const s of [-1, 1]) {
-    const x = s * (w / 2 - 0.241);
-    b.add(rounded(0.395, 0.606, 0.71, 0.012, 1), finish, at(x, 0.415, 0));
-    b.add(slab(0.372, 0.566, 0.019), charcoal, at(x, 0.416, -0.35));
-    for (const z of [-0.3, 0.3]) for (const dx of [-0.15, 0.15]) {
-      b.add(slab(0.039, 0.12, 0.039), trim, at(x + dx, 0.06, z));
-      b.add(slab(0.046, 0.021, 0.046), rubber, at(x + dx, 0.011, z));
-    }
-    for (const y of [0.231, 0.416, 0.601]) {
-      b.add(rounded(0.364, 0.176, 0.026, 0.008, 1), finish, at(x, y, -0.366));
-      b.add(slab(0.128, 0.04, 0.007), trim, at(x, y + 0.007, -0.383));
-      b.add(slab(0.099, 0.022, 0.006), cream, at(x, y + 0.007, -0.39));
-      b.add(slab(0.134, 0.012, 0.031), trim, at(x, y + 0.033, -0.392));
-    }
-  }
-  // Cast base, tension rods, joint pins and an enamel reflector. The slot is in free space below the shade.
-  const x = -w / 2 + 0.14;
-  const z = 0.145;
-  b.add(new THREE.CylinderGeometry(0.096, 0.111, 0.032, 24), enamel, at(x, 0.791, z));
-  b.add(new THREE.CylinderGeometry(0.033, 0.052, 0.068, 14), brass, at(x, 0.833, z));
-  const arm = [V(x, 0.868, z), V(x - 0.09, 1.235, z), V(x + 0.242, 1.419, z)];
-  for (const [i, point] of arm.entries()) {
-    dial(b, point.x, point.y, z, 0.031, charcoal);
-    dial(b, point.x, point.y, z - 0.011, 0.015, brass);
-    const next = arm[i + 1];
-    if (!next) continue;
-    for (const side of [-1, 1]) {
-      b.add(cylinderBetween(point, next, 0.009, 8), steel, at(side * (i ? 0 : 0.022), side * (i ? 0.022 : 0), 0));
-    }
-  }
-  const lx = x + 0.309;
-  b.add(cylinderBetween(arm[2]!, V(lx, 1.358, z), 0.028), brass);
-  b.add(new THREE.LatheGeometry([[0, 0.11], [0.05, 0.108], [0.093, 0.088], [0.13, 0.038], [0.143, 0]]
-    .map(([r, h]) => new THREE.Vector2(r, h)).reverse(), 20), enamel, at(lx, 1.265, z, 0, 0, 0.16));
-  b.add(new THREE.TorusGeometry(0.142, 0.006, 6, 20), brass, at(lx, 1.265, z, PI / 2, 0, 0.16));
-  const lamp = powered(b, 'desk-reflector', 0xffc375, 2.3);
-  b.dynamic(b.add(new THREE.CylinderGeometry(0.14, 0.134, 0.013, 20), lamp, at(lx, 1.267, z, 0, 0, 0.16)));
-  b.light([lx + 0.025, 1.22, z - 0.03], 'wall', 0, undefined, { embedded: true, aim: [0.29, -0.91, -0.29], cone: 65, fill: true });
-  // Ivory CRT with a curved face and tuner controls.
-  b.add(rounded(0.418, 0.341, 0.384, 0.034), cream, at(0, 0.959, 0.164));
-  b.add(rounded(0.364, 0.258, 0.047, 0.023), charcoal, at(0, 0.989, -0.026));
-  const glass = powered(b, 'crt', 0x93cbb3, 0.32);
-  b.dynamic(b.add(rounded(0.336, 0.229, 0.075, 0.037, 3), glass, at(0, 0.989, -0.034)));
-  for (const side of [-1, 1]) {
-    b.add(slab(0.034, 0.023, 0.298), rubber, at(0.147 * side, 0.786, 0.16));
-    for (let i = 0; i < 9; i++) b.add(slab(0.012, 0.064, 0.009), charcoal, at(0.206 * side, 0.895, 0.07 + i * 0.024));
-    for (const dx of [0.05, 0.144]) {
-      dial(b, dx * side, 0.826, -0.03, 0.025, brass);
-      dial(b, dx * side, 0.826, -0.047, 0.02, rubber);
-    }
-  }
-  if (frontOffice) {
-    b.add(rounded(0.41, 0.078, 0.036, 0.006, 1), brass, at(0, 0.816, 0.366));
-    const tag = canvasTex(512, 80, (ctx) => {
-      ctx.fillStyle = '#201a17'; ctx.fillRect(0, 0, 512, 80);
-      ctx.fillStyle = '#f0da97'; ctx.font = 'bold 48px Georgia'; ctx.textAlign = 'center';
-      ctx.fillText('RECEPTION', 256, 58);
-    });
-    b.add(new THREE.PlaneGeometry(0.38, 0.059), new THREE.MeshStandardMaterial({ map: tag }), at(0, 0.816, 0.387));
-  }
+  const reception = !!p.exec;
+  serviceDesk(b, reception);
+  taskLamp(b, reception ? -0.562 : -0.76, deskHeight, 0.166, powered(b, 'desk-reflector', 0xffc375, 1.6));
+  deskTerminal(b, deskHeight, powered(b, 'crt', 0x37604c, 0.22), deskScreen(b, reception));
+  deskKeyboard(b, deskHeight + (reception ? 0.0043 : 0));
+  if (reception) receptionPlate(b, 0, deskHeight, 0.359);
   return b.build();
 }
 
@@ -123,7 +112,7 @@ function reelBank() {
   b.solid(-0.525, 0, -0.53, 0.525, 2.61, 0, 'metal');
   b.add(rounded(1.05, 2.61, 0.41, 0.023, 1), charcoal, at(0, 1.305, -0.205));
   const meters = new MergeBuilder();
-  const amber = powered(b, 'meter', 0xffab50, 1.3);
+  const amber = powered(b, 'meter', 0xffab50, 0.56);
   for (const s of [-1, 1]) {
     b.add(slab(0.038, 2.53, 0.09), enamel, at(0.499 * s, 1.305, -0.421));
     for (let k = 0; k < 10; k++) dial(b, 0.499 * s, 0.139 + 0.257 * k, -0.46, 0.011, steel);
@@ -177,7 +166,7 @@ function receiver(p: PieceParams) {
   b.add(rounded(w, h - 0.05, d - 0.081, 0.018, 1), charcoal, at(0, (h - 0.05) / 2, z - (d - 0.081) / 2));
   b.add(rounded(w, 0.05, d, 0.01, 1), steel, at(0, h - 0.025, z - d / 2));
   const bank = new MergeBuilder();
-  const amber = powered(b, 'tuner', 0xffb657, 1.15);
+  const amber = powered(b, 'tuner', 0xffb657, 0.5);
   const count = desk ? 3 : 2;
   for (let i = 0; i < count; i++) {
     const x = (i - (count - 1) * 0.5) * w / count;
@@ -260,58 +249,23 @@ function inspectionMonitor() {
 function directory(p: PieceParams) {
   const b = new PieceBuilder();
   const office = !!p.exec;
-  const plate = canvasTex(960, 384, (ctx) => {
-    ctx.fillStyle = office ? '#302627' : '#194046'; ctx.fillRect(0, 0, 960, 384);
-    ctx.fillStyle = office ? '#dfbc7f' : '#ece6d2';
-    ctx.fillRect(42, 271, 876, 5);
-    ctx.font = 'bold 45px Arial'; ctx.fillText('THALASSA    /    09', 45, 79);
-    ctx.font = office ? '102px Georgia' : 'bold 108px Arial';
-    ctx.fillText(office ? 'Director’s Office' : '←   EXCHANGE', 40, 217, 874);
-    ctx.font = 'bold 41px Arial';
-    ctx.fillText(office ? 'BY APPOINTMENT ONLY' : 'SIGNALS     /     SURFACE RELAY', 45, 341, 875);
-  });
-  const scale = office ? 1.95 : 1.34;
-  const y = office ? 1.865 : 1.749;
-  b.add(rounded(scale + 0.059, scale * 0.4 + 0.059, 0.092, 0.025, 1), office ? brass : steel, at(0, y, -0.049));
-  face(b, scale, scale * 0.4, 0, y, -0.102, plate);
-  for (const s of [-1, 1]) for (const t of [-1, 1]) dial(b, s * (scale / 2 - 0.025), y + t * (scale * 0.2 - 0.025), -0.11, 0.011, brass);
+  directoryPlate(b, office ? 1.73 : 1.16, office ? 1.865 : 1.749, 'THALASSA    /    09',
+    office ? 'Director’s Office' : '←   EXCHANGE',
+    office ? 'BY APPOINTMENT ONLY' : 'SIGNALS     /     SURFACE RELAY', office);
   if (!office) {
     for (let i = 0; i < 6; i++) {
-      const x = 0.69 - 0.074 * i;
+      const x = 0.55 - 0.074 * i;
       const top = 2.33 + 0.078 * i;
       b.add(pipe([V(x, 1.8, -0.032), V(x, top - 0.18, -0.05), V(x + 0.16, top, -0.064),
-        V(1.43 - i * 0.046, top, -0.072), V(1.63 - i * 0.046, top - 0.21, -0.089),
-        V(1.63 - i * 0.046, 2.03, -0.11)], 0.024, 1, 7), [rubber, steel, orange][i % 3]!);
+        V(1.88 - i * 0.046, top, -0.072), V(2.08 - i * 0.046, top - 0.21, -0.089),
+        V(2.08 - i * 0.046, 2.03, -0.11)], 0.024, 1, 12), [rubber, steel, orange][i % 3]!);
+      conduitFerrule(b, at(x, 2.045, -0.042), 0.024, steel, rubber);
     }
-    b.add(slab(0.065, 0.52, 0.086), enamel, at(1.015, 2.53, -0.097));
-  }
-  return b.build();
-}
-
-/** Keep the original seated actors' 54 cm cushion height and the paths past the chair backs. */
-function waitingSeat() {
-  const b = new PieceBuilder();
-  const fabric = paint(0x235466, 0.87, 0.015);
-  const welting = paint(0x3c6d77, 0.78, 0.01);
-  b.add(rounded(0.64, 0.142, 0.537, 0.063, 2), fabric, at(0, 0.469, -0.022));
-  b.add(rounded(0.637, 0.556, 0.147, 0.066, 2), fabric, at(0, 0.795, 0.235, 0.12));
-  b.add(rounded(0.629, 0.059, 0.486, 0.029, 1), cream, at(0, 0.388, -0.012));
-  for (const s of [-1, 1]) {
-    const x = 0.336 * s;
-    for (const z of [-0.218, 0.214]) {
-      b.add(slab(0.028, 0.625, 0.03), steel, at(x, 0.33, z));
-      b.add(slab(0.034, 0.035, 0.035), rubber, at(x, 0.018, z));
+    for (const x of [0.91, 1.39]) {
+      b.add(rounded(0.055, 0.518, 0.031, 0.007, 1), enamel, at(x, 2.53, -0.108));
+      for (const y of [2.298, 2.761]) dial(b, x, y, -0.12, 0.012, steel);
     }
-    // Tubular arm caps, steel cross-rails and the upholstery's stitched side seams.
-    b.add(rounded(0.037, 0.043, 0.468, 0.017, 1), steel, at(x, 0.639, 0));
-    b.add(rounded(0.042, 0.022, 0.37, 0.011, 1), walnut, at(x, 0.662, 0));
-    b.add(slab(0.672, 0.037, 0.022), steel, at(0, 0.352, 0.217 * s));
-    b.add(pipe([V(s * 0.294, 0.453, -0.273), V(s * 0.299, 0.519, -0.237),
-      V(s * 0.301, 0.531, -0.052), V(s * 0.298, 0.525, 0.138)], 0.004, 1, 5), welting);
-    b.add(pipe([V(s * 0.3, 0.562, 0.162), V(s * 0.301, 0.819, 0.185),
-      V(s * 0.3, 1.019, 0.216), V(s * 0.29, 1.063, 0.254)], 0.004, 1, 5), welting);
   }
-  b.solid(-0.28, 0, -0.28, 0.28, 1.07, 0.28, 'rubber');
   return b.build();
 }
 
@@ -373,67 +327,102 @@ function holidayPrint(p: PieceParams) {
       ctx.fillStyle = i % 2 ? '#3317092f' : '#fff5cc3a';
       ctx.fillRect(hash(i) * 512, hash(i + 456) * 720, 1 + hash(i + 832) * 4, hash(i + 62) * 3);
     }
+    // The lip of the frame has rubbed through the paper at the edges.
+    ctx.strokeStyle = '#6c462b72'; ctx.lineWidth = 5;
+    ctx.strokeRect(0, 0, 512, 720);
+    for (let i = 0; i < 180; i++) {
+      const n = i + (sail ? 931 : 317);
+      const inset = hash(n) ** 3 * 12;
+      ctx.fillStyle = i % 3 ? '#73472771' : '#fff6d1ac';
+      const length = 1 + 15 * hash(n + 37);
+      if (i % 2) ctx.fillRect(i % 4 === 1 ? inset : 509 - inset, hash(n + 11) * 720, 3, length);
+      else ctx.fillRect(hash(n + 23) * 512, i % 4 === 0 ? inset : 717 - inset, length, 3);
+    }
   }, [173, 150, 112]);
-  b.add(rounded(0.928, 1.27, 0.052, 0.011, 1), walnut, at(0, 1.927, -0.027));
-  b.add(slab(0.898, 1.24, 0.009), brass, at(0, 1.927, -0.055));
+  b.add(rounded(0.928, 1.27, 0.052, 0.011, 1), patina(walnut, 'wood'), at(0, 1.927, -0.027));
+  b.add(rounded(0.898, 1.24, 0.009, 0.004, 1), patina(brass, 'trim'), at(0, 1.927, -0.055));
   face(b, 0.864, 1.212, 0, 1.927, -0.065, poster);
+  for (const x of [-0.414, 0.414]) {
+    for (const y of [1.34, 2.514]) dial(b, x, y, -0.056, 0.009, patina(brass, 'trim'));
+  }
   return b.build();
+}
+
+// Clear the wall rib and the clock without moving the light or the waiting chairs.
+const paneCentre = V(0.14, 1.979, -0.15);
+const paneSize = new THREE.Vector2(3.69, 1.52);
+const spillCentre = V(-0.72, 0.006, -2.78);
+
+// The warm stripes stay fixed on the floor. The softer image of the corridor
+// slides over them as the eye moves. Both share one draw and the blackout switch.
+function blindReflection(pool: THREE.MeshBasicMaterial, frost: THREE.Texture) {
+  const polish = floorPolish();
+  pool.onBeforeCompile = (shader) => {
+    shader.uniforms.uPolish = new THREE.Uniform(polish);
+    shader.uniforms.uPane = new THREE.Uniform(frost);
+    shader.uniforms.uPaneOffset = new THREE.Uniform(paneCentre.clone().sub(spillCentre));
+    shader.uniforms.uPaneSize = new THREE.Uniform(paneSize);
+    const varyings = 'varying vec3 vBounce; varying vec2 vFloorUv, vLocal;\n';
+    shader.vertexShader = varyings + shader.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      // The plane's local +Y points toward the blinds and +Z points up.
+      vBounce = (mvPosition.xyz * mat3(modelViewMatrix)) * vec3(1.0, 1.0, -1.0);
+      vLocal = position.xy;
+      vec3 floorPoint = (modelMatrix * vec4(position, 1.0)).xyz;
+      vFloorUv = vec2(floorPoint.x, -floorPoint.z) * ${polish.repeat.x};
+    `);
+    shader.fragmentShader = varyings + `
+      uniform sampler2D uPolish, uPane;
+      uniform vec3 uPaneOffset;
+      uniform vec2 uPaneSize;
+    ` + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      vec4 wear = texture2D(uPolish, vFloorUv);
+      float travel = (uPaneOffset.z - vLocal.y) / max(vBounce.y, 0.01);
+      vec2 hit = vec2(vLocal.x, 0.0) + vBounce.xz * travel - uPaneOffset.xy;
+      vec2 paneUv = hit * vec2(-1.0, 1.0) / uPaneSize + 0.5;
+      paneUv += (wear.ra - 0.5) * 0.44;
+      vec2 fade = 1.0 - smoothstep(vec2(0.32, 0.28), vec2(0.63, 0.82), abs(paneUv - 0.5));
+      vec2 edge = smoothstep(vec2(0.0), vec2(0.12), min(vMapUv, 1.0 - vMapUv));
+      float gloss = clamp(1.42 - 1.35 * wear.g, 0.0, 1.0) * wear.r;
+      vec3 reflection = textureLod(uPane, paneUv, 5.5).rgb * fade.x * fade.y * edge.x * edge.y;
+      diffuseColor.rgb = diffuseColor.rgb * diffuseColor.a * (0.58 + 1.14 * gloss) + reflection * gloss * 0.18;
+      diffuseColor.a = 1.0;
+    `);
+  };
 }
 
 /** The corridor beyond the privacy glass is diffuse, only the shutter and pull strings are sharp. */
 function blind() {
   const b = new PieceBuilder();
-  const frost = canvasTex(1024, 384, (ctx) => {
-    const ramp = ctx.createLinearGradient(0, 0, 1024, 0);
-    ramp.addColorStop(0, '#333d41'); ramp.addColorStop(0.21, '#d19158'); ramp.addColorStop(0.36, '#514941');
-    ramp.addColorStop(0.54, '#324445'); ramp.addColorStop(0.8, '#ffb560'); ramp.addColorStop(1, '#604b3c');
-    ctx.fillStyle = ramp; ctx.fillRect(0, 0, 1024, 384);
-    ctx.shadowColor = '#ffc363'; ctx.shadowBlur = 40;
-    for (const x of [199, 819]) {
-      ctx.fillStyle = '#ffe9bb'; ctx.fillRect(x, 32, 33, 296);
-      ctx.fillStyle = '#ffd686'; ctx.fillRect(x - 48, 0, 6, 384);
-    }
-    ctx.shadowBlur = 9;
-    for (const x of [88, 426, 543, 662, 914]) {
-      ctx.fillStyle = '#31362d'; ctx.fillRect(x, 0, 19, 384);
-    }
-    for (let x = 0; x < 1024; x += 5) {
-      ctx.fillStyle = '#ffffff0b'; ctx.fillRect(x, 0, 2, 384);
-    }
-  });
-  b.add(rounded(3.84, 1.67, 0.083, 0.038), enamel, at(0, 1.979, -0.044));
-  const pane = powered(b, 'frosted-pane', 0xffffff, 1.54, frost);
-  b.dynamic(b.add(new THREE.PlaneGeometry(3.69, 1.52), pane, at(0, 1.979, -0.096, 0, PI)));
-  const slat = paint(0x665641, 0.49, 0.32);
-  for (let i = 0; i < 23; i++) {
-    const y = 1.247 + i * 0.066;
-    b.add(slab(3.69, 0.01, 0.079), slat, at(0, y, -0.146, 0.403));
-    b.add(slab(3.69, 0.006, 0.006), brass, at(0, y + 0.016, -0.183));
-  }
-  for (const x of [-1.641, -0.572, 0.523, 1.581]) {
-    b.add(slab(0.013, 1.517, 0.01), charcoal, at(x, 1.977, -0.187));
-  }
-  for (const y of [1.172, 2.783]) b.add(rounded(3.858, 0.086, 0.238, 0.018, 1), walnut, at(0, y, -0.111));
-  b.add(pipe([V(-1.877, 2.751, -0.172), V(-1.873, 1.918, -0.183), V(-1.878, 1.324, -0.179)], 0.006, 1, 6), brass);
-  b.add(new THREE.CylinderGeometry(0.015, 0.025, 0.08, 10), walnut, at(-1.877, 1.321, -0.18));
-  b.light([0.64, 2.38, -0.309], 'wall', 0, undefined, { embedded: true, aim: [-0.36, -0.6, -0.71], cone: 65, fill: true });
+  const pane = powerMaterial(b, 'frosted-pane', privacyPane());
+  const frost = pane.map!;
+  privacyWindow(b, paneCentre, paneSize, pane);
+  // Diffuse return from the blinds lifts the ceiling and the shaded side of the chairs.
+  b.light([0.16, 1.89, -1.72], 'wall', 0, undefined, { embedded: true });
   // The warm striping falls off before reaching the patient's feet. It shares the wing's blackout.
   const light = canvasTex(512, 512, (ctx) => {
-    for (let i = 0; i < 22; i++) {
-      const y = 32 + i * 20.7;
-      const dx = y * 0.19;
-      ctx.save(); ctx.translate(271 - dx, y); ctx.rotate(-0.091);
-      const ramp = ctx.createLinearGradient(-186, 0, 186, 0);
-      ramp.addColorStop(0, '#c4681f00'); ramp.addColorStop(0.18, '#f8ac5aad'); ramp.addColorStop(0.48, '#cd712538');
-      ramp.addColorStop(0.76, '#f6aa4aee'); ramp.addColorStop(1, '#c7692100');
-      ctx.fillStyle = ramp; ctx.shadowColor = '#ffa03280'; ctx.shadowBlur = 7;
-      ctx.globalAlpha = Math.sin(i / 22 * PI) * 0.83;
-      ctx.fillRect(-184, -4, 368, 9);
+    // The slats project wider, softer bands as the light travels away from the sill.
+    for (let i = 0; i < 14; i++) {
+      const y = 457 - i * 25 - i * i * 0.44;
+      ctx.save(); ctx.translate(212 + y * 0.18, y); ctx.rotate(-0.10);
+      const ramp = ctx.createLinearGradient(-208, 0, 208, 0);
+      ramp.addColorStop(0, '#cf651900'); ramp.addColorStop(0.20, '#ff9e49fc'); ramp.addColorStop(0.46, '#e187375e');
+      ramp.addColorStop(0.73, '#ffaf5680'); ramp.addColorStop(1, '#c7692100');
+      ctx.fillStyle = ramp; ctx.shadowColor = '#ff9d49e5'; ctx.shadowBlur = 17;
+      ctx.filter = 'blur(' + (1.2 + i * 0.23) + 'px)';
+      ctx.globalAlpha = Math.sin((i + 0.5) / 14 * PI) ** 2 * (0.83 + hash(i) * 0.17);
+      ctx.fillRect(-208, -5, 416, 10 + i * 0.48);
       ctx.restore();
     }
+    // Break up the reflected light where the polish has worn thin.
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#0003';
+    for (let i = 0; i < 3400; i++) ctx.fillRect(hash(i) * 512, hash(i + 3810) * 512, hash(i + 8700) * 11, 1.7);
   });
-  const pool = new THREE.MeshBasicMaterial({ map: light, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.52, depthWrite: false });
-  const spill = b.dynamic(b.add(new THREE.PlaneGeometry(5.1, 4.66), pool, at(-0.263, 0.006, -2.51, -PI / 2)));
+  const pool = new THREE.MeshBasicMaterial({ map: light, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.14, depthWrite: false, fog: false });
+  blindReflection(pool, frost);
+  const spill = b.dynamic(b.add(new THREE.PlaneGeometry(5.1, 4.66), pool, at(spillCentre.x, spillCentre.y, spillCentre.z, -PI / 2)));
   b.on('signals:dark', (p) => { spill.visible = !(p as { dark: boolean }).dark; });
   b.on('level:reset', () => { spill.visible = true; });
   return b.build();
@@ -450,8 +439,8 @@ function appointmentSheets() {
     ctx.strokeStyle = '#9e4739'; ctx.lineWidth = 3;
     ctx.translate(134, 202); ctx.rotate(-0.2); ctx.strokeRect(-30, -12, 60, 24);
   });
-  const stock = new THREE.MeshStandardMaterial({ map: paper, roughness: 0.83, side: THREE.DoubleSide });
-  for (let i = 0; i < 9; i++) {
+  const stock = new THREE.MeshStandardMaterial({ map: paper, color: 0xaaa08b, roughness: 0.9, side: THREE.DoubleSide });
+  for (const i of [0, 3, 5, 7]) {
     const sheet = new THREE.PlaneGeometry(0.21, 0.291, 4, 5);
     const pt = sheet.getAttribute('position');
     for (let v = 0; v < pt.count; v++) pt.setZ(v, Math.pow(Math.max(0, pt.getX(v) * 8 + pt.getY(v) * 5 - 0.7), 2) * 0.029);
@@ -470,19 +459,25 @@ export const signalsInteriors: readonly PieceDef[] = [
   def('signals_receiver', receiver),
   def('signals_inspection', inspectionMonitor),
   def('signals_directory', directory),
-  def('signals_seat', waitingSeat),
   def('signals_print', holidayPrint),
   def('signals_blind', blind),
   def('signals_papers', appointmentSheets),
+  // Offset from the ceiling grid so the diffuser stays clear of the sightline to the glass.
+  {
+    id: 'signals_exam_light', family: 'prop', footprint: [0, 0],
+    generate(_p, _rng, m) {
+      const b = new PieceBuilder();
+      ceilingHousing(b, m, 0, 3.1, 0, 0, enamel);
+      b.light([0, 3.1, 0], 'ceiling', 0, undefined, { aim: [-0.32, -0.94, 0.16], cone: 62, fill: true });
+      return b.build();
+    },
+  },
   // An inspection strip on the dry side of the mullion catches Mina's hand
   // as well as her face. The lamps on the far wall leave her in silhouette.
   def('signals_glass_lamp', () => {
     const b = new PieceBuilder();
-    b.add(slab(1.46, 0.10, 0.18), enamel, at(0, 2.34, 0));
-    const strip = new THREE.Mesh(slab(1.33, 0.035, 0.13), powered(b, 'visitor-strip', 0xffdb9c, 2));
-    strip.position.set(0, 2.28, 0);
-    b.dynamic(strip);
-    b.light([0, 2.22, 0], 'wall', 0, undefined, { embedded: true, aim: [-0.4, -0.85, 0.36], cone: 65, fill: true });
+    inspectionStrip(b, at(0, 2.162, 0), enamel, brass, rubber, powered(b, 'visitor-strip', 0xffa248, 1.35));
+    b.light([0.54, 2.12, -0.18], 'wall', 0, undefined, { embedded: true, aim: [-0.49, -0.8, 0.32], cone: 65, fill: true });
     return b.build();
   }),
 ];

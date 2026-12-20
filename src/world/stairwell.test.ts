@@ -8,7 +8,8 @@ import { readLevel } from '../data/levels/readLevel.ts';
 import { mergeDocuments } from '../data/types/documents.ts';
 import { levelValidator, roomContains } from '../data/types/level.ts';
 import type { P3 } from '../ai/nav.ts';
-import { BUOY_POS, HALE_GLASS_WALK, HALE_PATH, HALE_STAND, OCEAN_WINDOW_POS, RELAY_STAGING, VENT_POS } from './setpieces/relayClimax.ts';
+import { Interactions } from '../actors/interaction.ts';
+import { BUOY_POS, GILES_CONSOLE_WALK, HALE_GLASS_WALK, HALE_PATH, HALE_STAND, OCEAN_WINDOW_POS, RELAY_STAGING } from './setpieces/relayClimax.ts';
 import { WINDOW_HEAD, WINDOW_SILL } from './kit/types.ts';
 import { KitRegistry, validateKitManifest } from './registry.ts';
 
@@ -81,7 +82,7 @@ test('the rooms around the dome adjoin without gaps or overlaps, and the relay s
   // The Signals front office meets the bridge at a door (ep03-rootworks-to-relay: the bridge is reached through Signals,
   // not from the airlock). Open seams: the gallery into the booth, the lift lobby into the dome.
   assert.ok(has('E03_front_office', 1, -19) && has('B01_skybridge', 1, -20), 'the front office meets the Skybridge');
-  assert.ok(has('H01_relay_gallery', 2, -26) && has('H02_hale_booth', 3, -26), 'the gallery meets the booth');
+  assert.ok(has('H01_relay_gallery', 1, -26) && has('H02_hale_booth', 2, -26), 'the gallery meets the booth');
   assert.ok(has('C00_lift_lobby', -1, -2) && has('C01_conservatory', -1, -3), 'the lift lobby meets the dome');
   // The dome is 15 x 15 cells centred on cell (1, -10), world (4, 32, -40).
   assert.equal(cellsOf.get('C01_conservatory')!.size, 225);
@@ -107,7 +108,7 @@ test('the Signals wing moves no room and builds nothing beside the bridge', () =
   };
   assert.equal(span('B01_entry'), '1 1 -18 -18');
   assert.equal(span('B01_skybridge'), '1 1 -24 -20');
-  assert.equal(span('H01_relay_gallery'), '0 2 -27 -25');
+  assert.equal(span('H01_relay_gallery'), '1 1 -27 -25');
   for (const r of level.rooms) {
     for (const [x, , z] of cells(r.id)) assert.ok(!(x === 0 && z! <= -20 && z! >= -24), `${r.id} stands in the water beside the bridge`);
   }
@@ -134,7 +135,8 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
   const { initNavmesh } = await import('../ai/navmesh.ts');
   await initNavmesh();
   const registry = new KitRegistry({ glb: {} });
-  const built = await loadLevel(level, { materials: createMaterials(8, 4), registry, events: new EventBus(), scene: new THREE.Scene() });
+  const events = new EventBus();
+  const built = await loadLevel(level, { materials: createMaterials(8, 4), registry, events, scene: new THREE.Scene() });
   try {
     const doors = (built as unknown as { doors: Array<{ collider: { enabled: boolean } }> }).doors;
     for (const d of doors) d.collider.enabled = false;
@@ -144,6 +146,58 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
       assert.ok(a, `anchor ${id}`);
       return { x: a.pos.x, y: a.pos.y, z: a.pos.z };
     };
+    const entry = p('relay_entry');
+    const aisle = built.walk(GILES_CONSOLE_WALK);
+    assert.ok(aisle, 'Giles has a route around the Signal Lock operator');
+    const watch = p('relay_giles_console');
+    const seat = p('relay_giles_cctv');
+    assert.ok(Math.hypot(watch.x - seat.x, watch.z - seat.z) < 0.9, 'Giles can settle from the standing mark beside his chair');
+    const operator = p('relay_console_spot');
+    for (const [i, b] of aisle.points.entries()) {
+      const a = aisle.points[i - 1] ?? b;
+      for (let j = 0; j <= 10; j++) {
+        const t = j / 10;
+        assert.ok(Math.hypot(a.x + (b.x - a.x) * t - operator.x, a.z + (b.z - a.z) * t - operator.z) > 0.7, 'Giles clears the operator');
+      }
+    }
+    assert.ok(!nav.direct(entry, p('hale_booth_glass'), 0.35), 'observation glass seals the booth');
+    const gallery = level.rooms.find(room => room.id === 'H01_relay_gallery')!;
+    const monitor = gallery.props?.find(o => o.kit === 'security_monitor');
+    const overlay = gallery.props?.find(o => o.kit === 'relay_watch');
+    assert.ok(monitor && overlay && monitor.params?.id);
+    assert.deepEqual(overlay.pos, monitor.pos, 'watch hardware follows the monitor');
+    assert.equal(overlay.rot, monitor.rot);
+    assert.equal(overlay.params?.id, monitor.params.id, 'tally listens to the same feed');
+    // The loader reparents animated kit roots. A local-space tick must never
+    // move the desk contents to the world origin or across the pressure seal.
+    const booth = built.roomGroup('H02_hale_booth')!;
+    const checkContents = () => {
+      const loose = booth.getObjectsByProperty('name', 'relay:sheet');
+      const badge = booth.getObjectByName('relay:badge');
+      assert.ok(loose.length && badge);
+      for (const item of [...loose, badge]) {
+        const at = item.getWorldPosition(new THREE.Vector3());
+        assert.equal(built.roomAt(at)?.data.id, 'H02_hale_booth', item.name + ' stays in the booth');
+      }
+    };
+    events.emit('relay:state', { state: 'relay_ready', silent: true });
+    checkContents();
+    events.emit('relay:clear', {});
+    checkContents();
+    const goals = ['relay_console_spot', 'relay_mina_glass', 'relay_giles_console', 'relay_giles_approach', 'relay_mina_approach'].map(p);
+    for (const prop of gallery.props ?? []) {
+      if (prop.kit === 'document') goals.push({ x: prop.pos[0], y: 32, z: prop.pos[2] });
+    }
+    for (const goal of goals) {
+      const end = nav.findPath(entry, goal, { radius: 0.35 })?.at(-1);
+      assert.ok(end && Math.hypot(end.x - goal.x, end.z - goal.z) < 1.15, 'dry route to ' + JSON.stringify(goal));
+    }
+    for (const id of ['cp_relay_gallery', 'cp_relay_post_flood']) {
+      const cp = level.checkpoints!.find(c => c.id === id)!;
+      const [x, y, z] = cp.pos;
+      const end = nav.findPath(entry, { x, y, z }, { radius: 0.35 })?.at(-1);
+      assert.ok(end && Math.hypot(end.x - x, end.z - z) < 0.18, id + ' has standing clearance');
+    }
     const shaft = p('lift_lobby_mid');
     assert.equal(built.roomAt(new THREE.Vector3(shaft.x, shaft.y + 0.5, shaft.z))?.data.id, 'C00_lift_lobby');
     const from = p('lift_lobby_exit');
@@ -172,6 +226,21 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
     // The exterior hull leaves the ways through open: the lift's doorway into the shaft head, and the front office's north
     // door onto the Skybridge (both join rooms that are outside the hull).
     built.group.updateMatrixWorld(true);
+    // The schematic used to respond only at the base of its pedestal.
+    const screen = built.group.getObjectByName('skybridge:schematic');
+    assert.ok(screen);
+    const interactions = new Interactions();
+    const unregister = built.registerInteractions(interactions);
+    const eye = new THREE.Vector3().copy(p('skybridge_mid'));
+    eye.y += 1.7;
+    const toScreen = screen.getWorldPosition(new THREE.Vector3()).sub(eye).normalize();
+    assert.equal(interactions.pick(eye, toScreen)?.item.id, 'document:ep03_skybridge_map');
+    unregister();
+    for (const id of ['bridge_mina', 'bridge_giles_panel', 'skybridge_north']) {
+      const goal = p(id);
+      const end = nav.findPath(p('skybridge_start'), goal, { radius: 0.35 })?.at(-1);
+      assert.ok(end && Math.hypot(end.x - goal.x, end.z - goal.z) < 0.35, id + ' reachable past the schematic');
+    }
     const hull = built.group.getObjectByName('station-hull')!;
     const plates = (a: [number, number, number], b: [number, number, number]): number => {
       const from = new THREE.Vector3(...a);
@@ -189,7 +258,7 @@ test('the walkway outside the lift is nav-reachable to the dome and down a ramp 
   }
 });
 
-// ep03-relay-finale-polish 1.2: the relay is staged on the moved rooms. Hale, the Stalker and Giles walk only inside the
+// ep03-relay-finale-polish 1.2: the relay is staged on the moved rooms. Hale and Giles walk only inside the
 // rooms they belong to, the strike and the spray start at the booth's ocean pane, and the buoy rises from its cradle out
 // in the sea beyond the gallery's tall launch window.
 test('the relay actors stay in their rooms, the breach starts at the ocean pane and the buoy beyond the launch window', () => {
@@ -215,7 +284,7 @@ test('the relay actors stay in their rooms, the breach starts at the ocean pane 
   // Hale's marks are the booth anchors the session moves him between, and the set piece's path names the same points.
   const haleMarks = ['hale_booth_stand', 'hale_booth_glass', 'hale_booth_swept'].map((id) => anchor(booth, id));
   HALE_PATH.forEach((p, i) => assert.ok(Math.hypot(p.x - haleMarks[i]!.x, p.z - haleMarks[i]!.z) < 0.01, `Hale mark ${i} matches its anchor`));
-  assert.ok(booth.npcs?.some((n) => n.id === 'hale' && n.look === 'hale' && n.at === 'hale_booth_stand'), 'Hale stands at his intercom on his cast body');
+  assert.ok(booth.npcs?.some((n) => n.id === 'hale' && n.look === 'hale' && n.at === 'hale_booth_stand'), 'Hale sits at his intercom on his cast body');
   // His run to the glass goes round the desk's east end, by the booth's walk.
   const run = booth.walks?.find((w) => w.id === HALE_GLASS_WALK);
   assert.ok(run, `the booth has Hale's walk ${HALE_GLASS_WALK}`);
@@ -224,22 +293,22 @@ test('the relay actors stay in their rooms, the breach starts at the ocean pane 
   walk(booth, [...runPts, HALE_PATH[2]!], 'Hale');
   walk(gallery, ['relay_entry', 'relay_giles_spot', 'relay_giles_console', 'relay_giles_cctv'].map((id) => anchor(gallery, id)), 'Giles');
 
-  // The strike and the spray start at the window behind Hale: the north pane of booth cell (3, -27), on its glass.
+  // The strike and the spray start at the window behind Hale: the north pane of booth cell (2, -26), on its glass.
   const piece = (room: typeof booth, kit: string, x: number, z: number, rot: number): boolean =>
     room.pieces.some((p) => p.kit === kit && (p.rot ?? 0) === rot && (p.cells ?? (p.cell ? [p.cell] : [])).some((c) => c[0] === x && c[2] === z));
-  assert.ok(piece(booth, 'wall_window', 3, -27, 0), 'the booth has its ocean pane north of cell 3,-27');
-  assert.ok(OCEAN_WINDOW_POS.x > 10 && OCEAN_WINDOW_POS.x < 14 && Math.abs(OCEAN_WINDOW_POS.z + 110) < 0.6, 'strike and spray start at that pane');
+  assert.ok(piece(booth, 'wall_window', 2, -26, 0), 'the booth has its ocean pane north of cell 2,-26');
+  assert.ok(OCEAN_WINDOW_POS.x > 6 && OCEAN_WINDOW_POS.x < 10 && Math.abs(OCEAN_WINDOW_POS.z + 106) < 0.6, 'strike and spray start at that pane');
   assert.ok(OCEAN_WINDOW_POS.y - 32 > WINDOW_SILL && OCEAN_WINDOW_POS.y - 32 < WINDOW_HEAD, 'at the height of its glass');
   const cracks = booth.props?.find((p) => p.params?.['id'] === 'h02_ocean_window');
   assert.ok(cracks && Math.abs(cracks.pos[0] - OCEAN_WINDOW_POS.x) < 1 && Math.abs(cracks.pos[2] - OCEAN_WINDOW_POS.z) < 0.5, 'its cracks are on that pane');
-  // From the gallery door the pane is behind Hale, and the vent he turns to is above it.
+  // From the gallery door the pane is behind Hale.
   const door = anchor(gallery, 'relay_entry');
   const toHale = Math.atan2(HALE_STAND.x - door.x, -(HALE_STAND.z - door.z));
   const toPane = Math.atan2(OCEAN_WINDOW_POS.x - door.x, -(OCEAN_WINDOW_POS.z - door.z));
   assert.ok(Math.abs(toHale - toPane) < 0.12, 'the failing pane lies behind Hale seen from the door');
   assert.ok(toHale < (45 * Math.PI) / 180, 'Hale is within the arrival view');
-  const vent = booth.props?.find((p) => p.kit === 'relay_booth_vent');
-  assert.ok(vent && Math.hypot(vent.pos[0] - VENT_POS.x, vent.pos[2] - VENT_POS.z) < 0.3 && vent.pos[2] < -109.5, 'the vent is on the north wall where the Stalker comes from');
+  const pane = booth.props?.find(p => p.kit === 'relay_ocean_pane');
+  assert.ok(pane && Math.abs(pane.pos[2] - OCEAN_WINDOW_POS.z) < 0.03, 'spray starts on the struck pane');
 
   // The buoy's cradle: out in the sea north of the gallery, framed by its tall launch window.
   assert.ok(piece(gallery, 'wall_window_tall', 1, -27, 0), 'the gallery has its tall launch window north of cell 1,-27');

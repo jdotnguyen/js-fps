@@ -27,6 +27,31 @@ function minimalLevel(): LevelData {
   };
 }
 
+test('restoring inside an entry trigger counts as a fresh arrival only on relocation', () => {
+  const data = minimalLevel();
+  data.rooms[0]!.triggers = [{ id: 'entry', on: 'enter', box: [[-1, 0, -1], [1, 3, 1]], once: true, emit: 'conservatory:entered' }];
+  const events = new EventBus();
+  const materials = createMaterials(8, 4);
+  const registry = new KitRegistry({ glb: {} });
+  const level = new Level(data, { materials, registry, events, scene: new THREE.Scene() });
+  const arrivals: string[] = [];
+  events.on('trigger:fired', ({ id }) => arrivals.push(id));
+  const eye = new THREE.Vector3(0, 1.7, 0);
+  try {
+    level.update(0, 0.016, eye, false);
+    level.rearmTrigger('entry');
+    level.update(0.016, 0.016, eye, false);
+    assert.deepEqual(arrivals, ['entry']);
+    level.rearmTrigger('entry', { afterRelocation: true });
+    level.update(0.032, 0.016, eye, false);
+    level.update(0.048, 0.016, eye, false);
+    assert.deepEqual(arrivals, ['entry', 'entry']);
+  } finally {
+    level.dispose();
+    disposeMaterials(materials);
+  }
+});
+
 test('repeated station fittings retain flicker but isolate blackout, controls and disposal', async () => {
   const materials = createMaterials(8, 4);
   const registry = new KitRegistry({ glb: {} });

@@ -47,8 +47,23 @@ test('each live jack selects its own call, including on a nonsequential restore,
   assert.ok(glow(board).every((key) => !key.startsWith('signals-line-')));
 });
 
+test('attaching the transfer to a rotated wall keeps the pull in the vertical plane of its hinge', () => {
+  const p = piece('signals_breaker');
+  const grip = p.object.getObjectByName('signals-transfer-grip')!;
+  p.object.rotation.y = Math.PI / 2;
+  const room = new THREE.Group();
+  room.add(p.object);
+  for (const child of [...p.object.children]) if (child.userData.dynamic) room.attach(child);
+  const point = () => p.object.worldToLocal(grip.getWorldPosition(new THREE.Vector3()));
+  const up = point();
+  send(p, 'signals:breaker', { id: 'hall', thrown: true, instant: true });
+  const down = point();
+  assert.ok(down.y < up.y);
+  assert.ok(Math.abs(down.x - up.x) < 1e-6);
+});
+
 test('the blackout and silent restore reach the powered dressing, including simulated light through the blinds', () => {
-  for (const id of ['signals_desk', 'signals_reels', 'signals_receiver', 'signals_inspection', 'signals_blind', 'signals_board']) {
+  for (const id of ['signals_desk', 'signals_reels', 'signals_receiver', 'signals_inspection', 'signals_blind', 'signals_glass_lamp', 'signals_board', 'signals_phone']) {
     const p = piece(id);
     send(p, 'signals:board', { lit: [], patched: CALL_LINES, playing: null });
     const normal = glow(p);

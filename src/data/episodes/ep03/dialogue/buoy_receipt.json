@@ -1,0 +1,17 @@
+{
+  "chapter": "buoy_receipt",
+  "lines": [
+    {
+      "id": "buoy_receipt_01",
+      "speaker": "meridian_recovery",
+      "text": "Thalassa, we have all seven.",
+      "emote": "neutral",
+      "direction": "Quiet, matter-of-fact radio acknowledgement. Brief pause after the station name. Exactly as calm as the Meridian call.",
+      "channel": "radio",
+      "priority": "story",
+      "audio": "assets/vo/buoy_receipt_01.mp3",
+      "minDuration": 2.5,
+      "choices": []
+    }
+  ]
+}

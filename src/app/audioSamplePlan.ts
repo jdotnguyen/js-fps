@@ -182,6 +182,8 @@ export const FREIGHT_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 
 /** Episode 3 Main Stairwell vertical chase sample bank, registered with `S01`. */
 export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
+  // Giles fires on 8B via stairwell:cover, outside the squad combat director.
+  'squadPistolShot',
   'airlockHiss',
   'intercomClick',
   'intercomStatic',
@@ -239,6 +241,9 @@ export const SIGNALS_WING_SAMPLES: readonly SampleName[] = [
   'signalsTorchSmack',
   'signalsTorchRattle',
   'signalsTorchBuzz',
+  'flashlightOff',
+  'flashlightOn',
+  'freightJumpScareStinger',
   'powerDown',
   'signalsStitchTick',
   'signalsStitchPull',
@@ -253,11 +258,21 @@ export const CONSERVATORY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 
 /** Episode 3 Ocean Glass Skybridge & Surface Relay climax sample bank. */
 export const RELAY_ENCOUNTER_SAMPLES: readonly SampleName[] = [
+  'relayHaleCry',
+  'relayShepherdPass',
+  'relayShepherdImpact',
   'hullGroan',
   'concourseMetalTear',
   'signalsDuctDrag',
   'conservatoryRadioStatic',
-  'floodDoorSlam',
+  'wingKillGlassShatter',
+  'body_glass_hit',
+  'palm_glass_hit',
+  'waterSplashStomp',
+  'waterSplashBody',
+  'waterSplashTakeoff',
+  'waterSplashKick',
+  'cultureBubble',
   'archPass',
 ];
 
@@ -995,7 +1010,9 @@ export class AudioSamplePlan {
       if (prop.shownWhen && !ctx.flags[prop.shownWhen] && !ctx.includePhaseVariants) continue;
       if (prop.dynamic?.sound) addAllGameplay(out, PROP_IMPACT_SAMPLES[prop.dynamic.sound]);
       if (prop.kit === 'chem_synthesizer') addAllGameplay(out, CHEM_ENCOUNTER_SAMPLES);
-      else if (prop.kit === 'wall_terminal') for (const s of TERMINAL_MENU_SAMPLES) menuOut.add(s);
+      else if (prop.kit === 'wall_terminal' || prop.kit === 'relay_signal_console') {
+        for (const s of TERMINAL_MENU_SAMPLES) menuOut.add(s);
+      }
       else if (prop.kit === 'ceiling_vent' || prop.kit === 'vent_grate') addIfGameplay(out, 'grateClatter');
       else if (prop.kit === 'dehumidifier') addIfGameplay(out, 'humidityAlarm');
       else if (prop.kit === 'hydro_mister' || prop.kit === 'mist_bar') addAllGameplay(out, ['misterValve', 'misterSpray', 'misterSputter']);

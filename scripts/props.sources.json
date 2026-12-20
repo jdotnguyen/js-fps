@@ -206,7 +206,8 @@
       "title": "Island Tree 01",
       "url": "https://polyhaven.com/a/island_tree_01",
       "height": 6.8,
-      "triBudget": 6000,
+      "triBudget": 8650,
+      "materialBudget": { "name": "island_tree_01", "triangles": 3000 },
       "texturePxPerM": 256
     },
     {
@@ -217,7 +218,8 @@
       "title": "Island Tree 02",
       "url": "https://polyhaven.com/a/island_tree_02",
       "height": 6.2,
-      "triBudget": 6000,
+      "triBudget": 8650,
+      "materialBudget": { "name": "island_tree_02", "triangles": 3000 },
       "texturePxPerM": 256
     },
     {
@@ -511,6 +513,26 @@
       "keep": [
         "office_notepads_sticky_stack"
       ]
+    },
+    {
+      "id": "watering_can_metal_01",
+      "source": "watering_can_metal_01_2k.gltf/watering_can_metal_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Charles Nderitu (Poly Haven)",
+      "title": "Watering Can Metal 01",
+      "url": "https://polyhaven.com/a/watering_can_metal_01",
+      "height": 0.28,
+      "triBudget": 4500
+    },
+    {
+      "id": "trowel_01",
+      "source": "trowel_01_2k.gltf/trowel_01_2k.gltf",
+      "licence": "CC0",
+      "author": "Satyaki Mandal (Poly Haven)",
+      "title": "Trowel 01",
+      "url": "https://polyhaven.com/a/trowel_01",
+      "height": 0.1,
+      "triBudget": 1800
     },
     {
       "id": "pencil_cup",

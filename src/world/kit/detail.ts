@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import type { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { sanityScreen } from './sanityScreen.ts';
-import { at, cylinderBetween, pipe, rounded } from './geom.ts';
+import { pressureFrame } from './windowFrames.ts';
+import { pressureGlassFinish } from './wornFinish.ts';
+import { gasket, SurfaceProfile } from './surfaceProfile.ts';
+import { baseboard, chairRail, wallPlate } from './wallFinishes.ts';
+import { lightTray } from './lightFixtures.ts';
+import { hanger, pipeBands, pipeUnion } from './ceilingServices.ts';
+import { at, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { WALL_T, WINDOW_HEAD, WINDOW_SILL, type PieceBuilder } from './types.ts';
 import type { ResolvedPalette } from './palettes.ts';
@@ -197,7 +203,7 @@ function wallBase(pb: PieceBuilder, m: Materials, rng: Rng, f: THREE.Matrix4, o:
   const depth = o.depth ?? 0.12;
   const trim = o.pal?.trim ?? m.steel;
   pb.add(slab(L, h + 0.1, depth), backing, inFrame(f, 0, h / 2 - 0.05, -depth / 2));
-  pb.add(slab(L - 0.08, WALL_RELIEF.skirtingTop, WALL_RELIEF.skirting), o.pal?.metal ?? m.steelBrushed, inFrame(f, 0, WALL_RELIEF.skirtingTop / 2, WALL_RELIEF.skirting / 2));
+  baseboard(pb, f, L, WALL_RELIEF.skirtingTop, WALL_RELIEF.skirting, o.pal?.metal ?? m.steelBrushed);
   pb.add(slab(L, 0.06, WALL_RELIEF.trim), trim, inFrame(f, 0, wallTrimY(h), WALL_RELIEF.trim / 2));
   keepoutIn(pb, f, 0, wallTrimY(h), WALL_RELIEF.trim / 2, L, 0.06, WALL_RELIEF.trim);
   if (o.pilaster) pilaster(pb, trim, f, -L / 2 + 0.11, h);
@@ -209,11 +215,17 @@ function wallBase(pb: PieceBuilder, m: Materials, rng: Rng, f: THREE.Matrix4, o:
 }
 
 function pilaster(pb: PieceBuilder, trim: THREE.Material, f: THREE.Matrix4, x: number, h: number): void {
-  pb.add(rounded(WALL_RELIEF.pilasterWidth, h, WALL_RELIEF.pilaster, 0.03), trim, inFrame(f, x, h / 2, WALL_RELIEF.pilaster / 2));
+  const rib = new SurfaceProfile();
+  const depth = WALL_RELIEF.pilaster;
+  rib.panel(x, h / 2, WALL_RELIEF.pilasterWidth, h, 0, [
+    [0, depth - 0.035, trim], [0.02, depth - 0.006, trim], [0.032, depth, trim],
+    [0.042, depth, trim], [0.048, depth - 0.008, gasket],
+  ], trim);
   keepoutIn(pb, f, x, h / 2, WALL_RELIEF.pilaster / 2, WALL_RELIEF.pilasterWidth, h, WALL_RELIEF.pilaster);
   for (let y = 0.45; y < h - 0.3; y += 0.65) {
-    for (const dx of [-0.06, 0.06]) pb.add(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 6), trim, inFrame(f, x + dx, y, 0.165, Math.PI / 2, 0, 0));
+    for (const dx of [-0.038, 0.038]) rib.fastener(x + dx, y, depth - 0.007, 0.014);
   }
+  rib.build(pb, f);
 }
 
 /** Tray with three sagging cables (seeded sag). */
@@ -235,14 +247,19 @@ export function plainWall(pb: PieceBuilder, m: Materials, rng: Rng, f: THREE.Mat
   const L = o.length;
   const h = o.height;
   const mat = o.pal?.wallMain ?? m.paintDark;
+  const plates = new SurfaceProfile();
+  const high = new SurfaceProfile();
   const rows = h > 3.4 ? [0.3, 1.45, 2.7, 3.7] : [0.3, 1.45, 2.6];
   while (h > 5.0 && rows[rows.length - 1]! + 1.25 < h - 0.3) rows.push(rows[rows.length - 1]! + 1.25);
   for (let i = 0; i < rows.length; i++) {
     const y0 = rows[i]!;
     const y1 = Math.min(rows[i + 1] ?? h - 0.1, h - 0.1);
     if (y1 - y0 < 0.3) continue;
-    pb.add(rounded(L - 0.3, y1 - y0 - 0.06, WALL_RELIEF.plate, 0.015), mat, inFrame(f, 0, (y0 + y1) / 2, WALL_RELIEF.plate / 2));
+    wallPlate(y0 > 4 ? high : plates, 0, (y0 + y1) / 2, L - 0.3, y1 - y0 - 0.06, WALL_RELIEF.plate, mat);
+    if (i === 1) chairRail(plates, L, y0, WALL_RELIEF.plate, o.pal?.trim ?? m.steel, mat.userData?.surface === 'wall');
   }
+  plates.build(pb, f);
+  high.build(pb, f);
 }
 
 /** Panelled wall in ~2 m bays: consistent lower panels, upper accent panels, ribs at bay ends. */
@@ -250,6 +267,9 @@ export function panelWall(pb: PieceBuilder, m: Materials, rng: Rng, f: THREE.Mat
   wallBase(pb, m, rng, f, o, m.black);
   const lower = o.pal?.wallMain ?? m.paintDark;
   const upper = o.pal?.wallAlt ?? m.paintTeal;
+  const plates = new SurfaceProfile();
+  const high = new SurfaceProfile();
+  chairRail(plates, o.length, 1.345, WALL_RELIEF.panel, o.pal?.trim ?? m.steel, false);
   const L = o.length;
   const h = o.height;
   const bays = Math.max(1, Math.round(L / 2));
@@ -259,15 +279,15 @@ export function panelWall(pb: PieceBuilder, m: Materials, rng: Rng, f: THREE.Mat
     const pw = bayW / 2 - 0.1;
     for (const dx of [-bayW / 4, bayW / 4]) {
       const x = xc + dx;
-      pb.add(rounded(pw, 1.0, WALL_RELIEF.panel), lower, inFrame(f, x, 0.82, WALL_RELIEF.panel / 2));
-      pb.add(rounded(pw, 1.1, WALL_RELIEF.panel), upper, inFrame(f, x, 1.92, WALL_RELIEF.panel / 2));
+      wallPlate(plates, x, 0.815, pw, 0.99, WALL_RELIEF.panel, lower);
+      wallPlate(plates, x, 1.925, pw, 1.09, WALL_RELIEF.panel, upper);
       if (h > 3.4) {
         let y = 2.65;
         let band = 0;
         while (y < h - 0.35) {
           const bh = Math.min(1.2, h - 0.15 - y);
           if (bh < 0.3) break;
-          pb.add(rounded(pw, bh, WALL_RELIEF.panel), band % 2 === 0 ? lower : upper, inFrame(f, x, y + bh / 2, WALL_RELIEF.panel / 2));
+          wallPlate(y > 4 ? high : plates, x, y + bh / 2, pw, bh, WALL_RELIEF.panel, band % 2 === 0 ? lower : upper);
           y += bh + 0.12;
           band++;
         }
@@ -275,6 +295,8 @@ export function panelWall(pb: PieceBuilder, m: Materials, rng: Rng, f: THREE.Mat
     }
     if (b > 0) pilaster(pb, o.pal?.trim ?? m.steel, f, -L / 2 + bayW * b, h);
   }
+  plates.build(pb, f);
+  high.build(pb, f);
 }
 
 let oceanGlassMat: THREE.MeshPhysicalMaterial | null = null;
@@ -285,11 +307,12 @@ let oceanGlassMat: THREE.MeshPhysicalMaterial | null = null;
 function oceanGlass(): THREE.MeshPhysicalMaterial {
   oceanGlassMat ??= new THREE.MeshPhysicalMaterial({
     name: 'ocean-glass',
+    ...pressureGlassFinish(),
     color: 0x0b1418,
-    roughness: 0.03,
+    roughness: 0.24,
     metalness: 0,
     transparent: true,
-    opacity: 0.06,
+    opacity: 0.36,
     clearcoat: 1,
     clearcoatRoughness: 0.04,
     envMapIntensity: 0.35,
@@ -316,8 +339,10 @@ export function windowWall(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o: 
   const trim = o.pal?.trim ?? m.steel;
   pb.add(slab(L, sill + 0.1, 0.12), m.black, inFrame(f, 0, sill / 2 - 0.05, -0.06));
   pb.add(slab(L, h - head + 0.1, 0.12), m.black, inFrame(f, 0, (h + head) / 2 + 0.05, -0.06));
-  pb.add(slab(L - 0.08, 0.24, 0.03), o.pal?.metal ?? m.steelBrushed, inFrame(f, 0, 0.12, 0.015));
-  pb.add(rounded(L - 0.1, 0.48, 0.06), o.pal?.wallMain ?? m.paintDark, inFrame(f, 0, 0.58, 0.03));
+  baseboard(pb, f, L, WALL_RELIEF.skirtingTop, WALL_RELIEF.skirting, o.pal?.metal ?? m.steelBrushed);
+  const apron = new SurfaceProfile();
+  wallPlate(apron, 0, 0.58, L - 0.1, 0.48, WALL_RELIEF.panel, o.pal?.wallMain ?? m.paintDark);
+  apron.build(pb, f);
   pb.add(rounded(L, 0.14, 0.3, 0.03), trim, inFrame(f, 0, sill - 0.02, 0.06));
   pb.add(rounded(L, 0.18, 0.3, 0.03), trim, inFrame(f, 0, head + 0.06, 0.06));
   const mullions = Math.max(2, Math.round(L / 2) + 1);
@@ -325,7 +350,10 @@ export function windowWall(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, o: 
     const x = -L / 2 + 0.07 + ((L - 0.14) * i) / (mullions - 1);
     pb.add(rounded(0.14, head - sill, 0.24, 0.03), trim, inFrame(f, x, (head + sill) / 2, 0.02));
   }
-  if (view === 'ocean') oceanPane(pb, f, L, sill, head, o.flicker === true);
+  if (view === 'ocean') {
+    pressureFrame(pb, m, f, L, sill + 0.05, head - 0.03, mullions, trim);
+    oceanPane(pb, f, L, sill, head, o.flicker === true);
+  }
   else {
     const glass = pb.dynamic(new THREE.Mesh(new THREE.PlaneGeometry(L, head - sill), m.glass));
     glass.applyMatrix4(inFrame(f, 0, (head + sill) / 2, -0.04));
@@ -348,29 +376,28 @@ export function oceanPane(pb: PieceBuilder, f: THREE.Matrix4, width: number, sil
 
 /** Light housing (the loader adds the glowing diffuser for claimed slots). */
 export function ceilingHousing(pb: PieceBuilder, m: Materials, x: number, y: number, z: number, ry = 0, trim: THREE.Material = m.steel): void {
-  pb.add(rounded(1.3, 0.09, 0.34, 0.02), trim, at(x, y + 0.045, z, 0, ry, 0));
-  for (const dx of [-0.45, -0.15, 0.15, 0.45]) {
-    pb.add(slab(0.02, 0.02, 0.32), trim, new THREE.Matrix4().multiplyMatrices(at(x, y - 0.012, z, 0, ry, 0), at(dx, 0, 0)));
-  }
+  lightTray(pb, at(x, y, z, 0, ry), 1.2, 0.24, trim, m.steelBrushed, m.steelDark);
 }
 
 /** Pipe run between points with flanges every `flangeEvery` m and hangers to `ceilingY`. */
 export function pipeRun(pb: PieceBuilder, m: Materials, points: THREE.Vector3[], r: number, mat: THREE.Material, ceilingY: number | null, flangeEvery = 2, trim: THREE.Material = m.steel): void {
-  pb.add(pipe(points, r, 1, 14), mat);
   const curve = new THREE.CatmullRomCurve3(points);
+  // Keep the ends open where bays meet. A straight run needs only two rings.
+  if (points.length === 2) pb.add(new THREE.TubeGeometry(curve, 1, r, 20, false), mat);
+  else pb.add(pipe(points, r, 1, 16), mat);
   const len = curve.getLength();
   const n = Math.max(1, Math.floor(len / flangeEvery));
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) / n;
     const p = curve.getPointAt(u);
     const tan = curve.getTangentAt(u);
-    const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), tan);
-    const flange = new THREE.CylinderGeometry(r * 1.35, r * 1.35, 0.06, 14);
-    flange.applyQuaternion(q);
-    flange.translate(p.x, p.y, p.z);
-    pb.add(flange, trim);
-    if (ceilingY !== null && ceilingY > p.y + r + 0.02) {
-      pb.add(cylinderBetween(V(p.x, ceilingY, p.z), V(p.x, p.y + r, p.z), 0.012, 6), trim);
+    pipeUnion(pb, p, tan, r, trim);
+    if (points.length === 2 && len / n > 5 * r) {
+      pipeBands(pb, p.clone().addScaledVector(tan, r * 1.45), tan, r);
+    }
+    if (ceilingY !== null) {
+      const anchor = curve.getPointAt(u - Math.min(0.15 / n, 0.75 * r / len));
+      hanger(pb, anchor, ceilingY, r, trim);
     }
   }
 }

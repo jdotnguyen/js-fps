@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines Episode 3’s Signals Exchange. A ringing telephone draws an unseen threat through the ducts. Okafor then patches the held calls, treats Mina and restores power to the bridge.
+Defines Episode 3’s Signals Exchange. A ringing telephone draws something outside the hull. Its approach echoes through the duct. Okafor then patches the held calls, treats Mina and restores power to the bridge.
 
 ## Requirements
 
@@ -75,9 +75,18 @@ says to see to her first. Okafor SHALL only be able to treat Mina.
 During the stitching Elias SHALL be heard worsening and then going silent, and never seen. When the picture returns his
 chair SHALL be empty and he SHALL be on his feet as an ordinary infected with his own body, at least 3 m from the player.
 
+#### Scenario: The player pauses between stitches
+- **WHEN** the player pauses after Elias starts struggling to breathe
+- **THEN** his breathing continues at its current stage without advancing the cues or replaying speech
+- **AND** the final exhale silences his breathing before his chair creaks
+
+#### Scenario: Mina returns to the chair
+- **WHEN** Mina leaves the waiting room glass
+- **THEN** she approaches the front of the chair, turns once in the clear and lowers into the seat
+
 #### Scenario: The picture comes back
 - **WHEN** the last stitch is tied
-- **THEN** Elias's chair is empty, he stands at least 3 m away, and the player can fire (browser check: `?jump=signals_patient`)
+- **THEN** Elias's chair is empty, he stands at least 3 m away, Mina cries a warning and the player can fire (browser check: `?jump=signals_patient`)
 
 ### Requirement: The player kills Elias
 The player SHALL have the pistol for this fight. If it is empty, the player is badly hurt, or the fight has gone on for
@@ -208,7 +217,8 @@ Engagement SHALL extinguish the wing lights without increasing the light count. 
 
 #### Scenario: Taking the first step
 - **WHEN** the player engages the transfer in `signals_breakers`
-- **THEN** the waiting room and desks lose light, the beam fails and recovers on the floor and the player can orient toward the office before being attacked (browser check)
+- **THEN** the handle pulls down, the room goes dark and Okafor tries the switch audibly while looking slightly down
+- **AND** his light flickers back onto the nearest unobstructed standing infected with a sting before control returns and Giles calls out the route to the skybridge door
 
 #### Scenario: Dying in the dark
 - **WHEN** the player dies before crossing
@@ -248,7 +258,7 @@ The wing SHALL present one required objective and marker at a time through the c
 
 ### Requirement: A ringing telephone draws something overhead
 
-An orange service telephone at the entrance to Signals SHALL draw a second, unseen threat through the duct. The approach SHALL be legible before the impact. The scare SHALL occur once on the way into Signals with free movement and view. It SHALL require no interaction, pose no danger and leave all seven board calls intact.
+An orange service telephone at the entrance to Signals SHALL draw an unseen threat outside the hull. Its approach SHALL sound like scraping through the duct above the telephone. The approach SHALL be legible before the impact. The scare SHALL occur once on the way into Signals with free movement and view. It SHALL require no interaction, pose no danger and leave all seven board calls intact.
 
 #### Scenario: Walking in with August
 - **WHEN** Tomas approaches the Signals doorway from `skybridge_airlock` (browser check)
@@ -271,3 +281,37 @@ An orange service telephone at the entrance to Signals SHALL draw a second, unse
 - **WHEN** the game pauses, reloads or disposes the scene during the approach
 - **THEN** pause freezes progress and scene teardown cancels pending sound, movement and impact
 - **AND** the airlock checkpoint arms one approach while Signals entry and later saves restore a damaged, silent phone without replay
+
+### Requirement: Fallen staff fit the rooms
+Fallen staff SHALL rest on the floor with distinct silhouettes clear of walls, furniture, door travel and one another. Pools SHALL meet the injuries or bodies they belong to. Every staff member who can rise SHALL have a matching appearance and a walkable start.
+
+#### Scenario: First inspection
+- **WHEN** the player follows the phone from `skybridge_airlock` and inspects the board aisle and office from `signals` in the browser
+- **THEN** the hands, heads and boots read clearly from both directions and the guard, pistol, operator and glass remain easy to distinguish
+
+#### Scenario: Retrying the transfer
+- **WHEN** the player returns to the lit wing at `signals_breakers`
+- **THEN** staff return to their original resting places with the same models and poses, ready to rise once
+
+### Requirement: The office crossing waits for clearance
+During the dark crossing, office staff SHALL only begin rising outside the view and at least three metres from the player, after control returns. The player SHALL be able to reach power without waiting for any rise.
+
+#### Scenario: Entering while watching
+- **WHEN** the player enters with everyone visible or too close
+- **THEN** nobody in the office rises until eligible, even if the player backs through the doorway again
+- **AND** each eligible person rises at most once per attempt
+
+#### Scenario: Running straight through
+- **WHEN** the player reaches the exit with staff still down
+- **THEN** power returns once and cancels any pending rises, including on a later visit
+
+### Requirement: One patch owns the response
+The next accepted patch SHALL interrupt the previous response including Okafor's reply to 04. A cancelled response SHALL never advance the next recording or a restored session.
+
+#### Scenario: Patching rapidly
+- **WHEN** 04 is immediately followed by another available line
+- **THEN** the response and caption for 04 stop, both patches count and the new recording plays alone
+
+#### Scenario: Leaving during the last recording
+- **WHEN** playback is abandoned on restore or disposal
+- **THEN** no continuation or live knock leaks into the new session

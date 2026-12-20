@@ -91,15 +91,15 @@
       "id": "cp_signals_entry",
       "scripted": true,
       "room": "E01_signals_hall",
-      "pos": [1.1, 32, -72],
-      "yaw": 90
+      "pos": [1.12, 32, -72.18],
+      "yaw": 83
     },
     {
       "id": "cp_signals_patient",
       "scripted": true,
       "room": "E04_waiting_room",
-      "pos": [-7.6, 32, -72.6],
-      "yaw": 70
+      "pos": [-8.1, 32, -75.05],
+      "yaw": 124
     },
     {
       "id": "cp_signals_friend",
@@ -140,15 +140,15 @@
       "id": "cp_relay_gallery",
       "scripted": true,
       "room": "H01_relay_gallery",
-      "pos": [4.0, 32.0, -99.6],
+      "pos": [4.41, 32.0, -100.76],
       "yaw": 0
     },
     {
       "id": "cp_relay_post_flood",
       "scripted": true,
       "room": "H01_relay_gallery",
-      "pos": [6.62, 32.0, -107.08],
-      "yaw": -5
+      "pos": [4.23, 32.0, -101.02],
+      "yaw": 34
     }
   ],
   "pickups": [],

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { EventBus, type EventMap, type EventName } from '../../../core/events.ts';
-import { DARK_SCENE_LIMIT_S, DARK_STANDING, HALE_TALK_LIMIT_S, SIGNALS_STAFF, signalsWing } from '../signalsWing.ts';
+import { DARK_SCENE_LIMIT_S, DARK_STANDING, SIGNALS_STAFF, signalsWing } from '../signalsWing.ts';
 import type { SetPieceLevel } from '../types.ts';
 import { readLevel } from '../../../data/levels/readLevel.ts';
 import type { LevelData } from '../../../data/types/level.ts';
@@ -14,7 +14,7 @@ function rig() {
   const events = new EventBus();
   const log: Array<[string, unknown]> = [];
   const stage = new THREE.Group();
-  const view = { operator: false };
+  const view = { operator: false, office: false };
   const doors = new Map<string, string>();
   const lamps = new Map<string, string>();
   const ambient = new Map<string, string | null>();
@@ -34,7 +34,7 @@ function rig() {
       return true;
     },
     setPropTransform: () => true,
-    onScreen: (p: { y: number }) => p.y > 33 && view.operator,
+    onScreen: (p: { y: number }) => p.y > 33 ? view.operator : view.office,
     seen: () => view.operator,
   } as unknown as SetPieceLevel;
   const watch = <K extends EventName>(name: K): void => void events.on(name, ((p: EventMap[K]) => log.push([name, p])) as never);
@@ -166,6 +166,7 @@ test('the Exchange’s dead stand up unseen once the lamps are out, two more on 
   r.events.emit('signals:dark_ready', {});
   r.events.emit('signals:dark_ready', {});
   for (let i = 0; i < 3; i++) r.events.emit('signals:office_entered', {});
+  r.run(0.2);
   const woken = r.of('signals:wake') as Array<{ ids: string[]; stand?: boolean }>;
   assert.deepEqual(woken.map((w) => [w.ids.length, w.stand === true]), [[6, true], [2, false]]);
   assert.ok(woken[0]!.ids.includes('signals_operator'));
@@ -173,10 +174,38 @@ test('the Exchange’s dead stand up unseen once the lamps are out, two more on 
   r.inst.dispose();
 });
 
+test('office entry uses current feet, waits for control and clearance, and cancels pending rises on power', () => {
+  const r = rig();
+  r.events.emit('signals:restore', { step: 'breakers', hale: 'shut' });
+  r.use('breaker', 'hall');
+  r.run(1);
+  r.events.emit('signals:office_entered', {});
+  r.run(1);
+  assert.equal(r.of('signals:wake').length, 1, 'only the Exchange during the protected scene');
+  r.events.emit('signals:dark_ready', {});
+  r.events.emit('signals:office_entered', {});
+  Object.assign(r.feet, { x: -9, z: -74 });
+  r.run(0.1);
+  assert.equal(r.of('signals:wake').length, 1, 'all three too close this frame');
+  r.view.office = true;
+  r.feet.x = -6.9;
+  r.run(0.2);
+  assert.equal(r.of('signals:wake').length, 1, 'watching them');
+  r.view.office = false;
+  r.run(0.2);
+  assert.deepEqual(r.of('signals:wake')[1], { ids: ['signals_staff_7'] }, 'one clear, no second entry needed');
+  r.events.emit('signals:office_exit', {});
+  r.feet.x = 2;
+  r.events.emit('signals:office_entered', {});
+  r.run(1);
+  assert.equal(r.of('signals:wake').length, 2, 'unused slot cancelled');
+  r.inst.dispose();
+});
+
 test('the transfer is the only control; it puts every lamp of the wing out, without taking a light away', () => {
   const r = rig();
   r.events.emit('signals:restore', { step: 'breakers', hale: 'shut' });
-  const wing = ['signals_hall_l0', 'signals_ex_board', 'signals_ex_desk', 'signals_ex_west', 'signals_office_l0', 'signals_office_l1', 'signals_wait_l0', 'signals_wait_l1'];
+  const wing = ['signals_hall_l0', 'signals_ex_board', 'signals_ex_desk', 'signals_ex_west', 'signals_office_l0', 'signals_office_l1', 'signals_wait_l0', 'signals_wait_l1', 'signals_wait_glass'];
   const lit = [...r.lamps.keys()].sort();
   assert.deepEqual(r.armed, { armed: true, open: ['hall'] });
   for (const id of wing) assert.equal(r.lamps.get(id), 'steady', id);
@@ -270,14 +299,19 @@ test('Hale’s door opens by 150 s whatever becomes of the talk; loading past it
   r.events.emit('signals:duct_start', {});
   r.run(1);
   assert.ok((r.of('signals:duct_at').at(-1) as { at: unknown }).at);
-  r.run(HALE_TALK_LIMIT_S + 15);
+  r.run(150 - 1);
   assert.equal((r.of('signals:duct_at').at(-1) as { at: unknown }).at, null);
   assert.equal(r.doors.get('D_B01_H01'), 'open');
+  r.events.emit('signals:hale_talk_over', {});
+  r.events.emit('signals:hale_opened', {});
+  r.run(15);
+  assert.deepEqual(ids(r.of('checkpoint:reached')), ['cp_relay_door'], 'a late completion cannot reopen the door');
   r.log.length = 0;
   r.events.emit('signals:restore', { step: 'powered', hale: 'open' });
   r.run(5);
   assert.deepEqual(r.of('signals:hale'), [{ state: 'open', silent: true }]);
   assert.equal(r.doors.get('D_B01_H01'), 'closed', 'unlocked: it opens as he comes up to it');
+  assert.equal(r.of('checkpoint:reached').length, 0);
   r.inst.dispose();
 });
 
@@ -286,8 +320,14 @@ test('a skip in the middle of the dragging stops it', () => {
   r.events.emit('signals:restore', { step: 'powered', hale: 'talk' });
   r.events.emit('signals:duct_start', {});
   r.run(2);
+  const dust = r.stage.children[0]!;
+  assert.equal(dust.visible, true);
   r.events.emit('signals:hale_talk_over', {});
   assert.equal((r.of('signals:duct_at').at(-1) as { at: unknown }).at, null);
+  assert.equal(dust.visible, false, 'the skipped passage leaves no active particles');
+  r.events.emit('signals:hale_opened', {});
+  r.run(1);
+  assert.deepEqual(ids(r.of('checkpoint:reached')), ['cp_relay_door']);
   r.inst.dispose();
 });
 

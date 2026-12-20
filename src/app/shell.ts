@@ -220,12 +220,13 @@ export async function bootApp(): Promise<void> {
           reducedMotion: sceneReducedMotion,
         });
       },
-      // Episode 3's ambient-only credits (end-credits spec, ep03-skybridge-and-relay D5): pure deep-sea ambience, zero music.
+      // Episode 3 carries the buoy through the roll. A radio answers on black.
       relay_buoy: async () => {
         const [{ createRelayBuoyScene }, overlay] = await Promise.all([import('../cinematic/relayBuoyScene.ts'), loadCredits()]);
         return createRelayBuoyScene({
           parent: overlay.root,
-          audio: { ctx: menuAudio.ctx, out: menuAudio.buses.ambience },
+          audio: { ctx: menuAudio.ctx, out: menuAudio.buses.ambience, voice: menuAudio.buses.voice },
+          subtitles: () => settings.get().subtitles,
           baseUrl: import.meta.env.BASE_URL,
           reducedMotion: sceneReducedMotion,
         });

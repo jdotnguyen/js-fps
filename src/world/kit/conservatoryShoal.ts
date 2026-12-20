@@ -65,8 +65,8 @@ const vertexShader = /* glsl */ `
     vec3 n = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
     vec3 halfAngle = normalize(normalize(toEye) + normalize(vec3(-0.4, -0.7, 0.33)));
     float glint = pow(clamp(abs(dot(n, halfAngle)), 0., 1.), 16.);
-    vScale = color * vec3(0.42, 0.83, 1.) * (0.51 + 0.23 * sin(0.38 * local.x + 0.24 * local.z)) +
-      vec3(0.28, 0.64, 0.97) * glint * 0.66;
+    vScale = color * vec3(0.68, 1.06, 1.28) * (0.94 + 0.36 * sin(0.38 * local.x + 0.24 * local.z)) +
+      vec3(0.56, 0.86, 1.) * glint * 1.74;
     // Intersect the sightline with the glass ellipsoid. Only the section above
     // the cap travels through seawater. The rest crosses the indoor air.
     vec3 q = (local - vec3(0., uKnee, 0.)) / uRadii.xyx;
@@ -90,7 +90,7 @@ const fragmentShader = /* glsl */ `
  * with independent offsets and a small roll through its turns. */
 export function crownShoal(radius: number, height: number, knee: number) {
   const rng = new Rng('cons-silversides');
-  const total = 23;
+  const total = 37;
   const material = new THREE.ShaderMaterial({
     name: 'cons_silversides',
     uniforms: {
@@ -103,11 +103,11 @@ export function crownShoal(radius: number, height: number, knee: number) {
   fish.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   fish.boundingSphere = new THREE.Sphere(new THREE.Vector3(1.5, height + 3.6, -12), 25);
   const tracks = Array.from({ length: total }, (_, i) => ({
-    phase: (i < 15 ? -0.28 : 2.27) - (i % 15) * 0.047 + rng.next() * 0.1,
+    phase: (i < 21 ? -0.28 : 2.27) - (i % 21) * 0.047 + rng.next() * 0.1,
     rx: 15 + 3.6 * rng.next(),
     rz: 5 + 4.1 * rng.next(),
     y: height + 1.8 + 3.1 * rng.next(),
-    scale: 0.86 + rng.next() * 0.49,
+    scale: 1.05 + rng.next() * 0.64,
   }));
   const pose = new THREE.Object3D();
   const update = (t: number): void => {

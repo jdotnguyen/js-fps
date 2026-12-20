@@ -3,6 +3,9 @@ import { Rng } from '../../core/rng.ts';
 import { ManualCaster, shadowCasters } from '../../render/shadowCasters.ts';
 import { CLEARING_RADIUS, DOME_PATHS, DOME_RAMPS, RAMP_RUN, rampWidth } from './conservatory.ts';
 import { gardenWalk } from './conservatoryGarden.ts';
+import { gardenSun } from './conservatoryLight.ts';
+import { canopySprig } from './conservatoryLeaves.ts';
+import { matureTrees, matureTrunk, rootTriangles, spreadTriangles, trunkGrowth, trunkLeaves, TRUNK_LEAF_TRIS } from './conservatoryCanopy.ts';
 import { IMPORTED_PROPS } from './importedProps.ts';
 import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } from './types.ts';
 
@@ -21,7 +24,7 @@ import { numParam, PieceBuilder, strParam, type PieceDef, type PieceParams } fro
  * zones are `clear`, which a canopy tree's whole root flare keeps out of too. `rail` and `rim` keep a canopy tree's low
  * limbs and its crown inside a circle (the walkway's rail, the glass).
  *
- * Fixed plants (`fixed`, `;`-separated): `kind x z rot scale`, `rot` in degrees.
+ * Fixed plants (`fixed`, `;`-separated): `kind x z rot scale [spread]`, `rot` in degrees.
  *
  * Drawing: each plant kind is split into its separate plants (a fern set is four ferns), and each of those renders as
  * one `InstancedMesh` per material, sharing the loaded model's geometry, so instances add no geometry bytes. Each frame
@@ -88,12 +91,12 @@ const TREE_LOD = { drop: ['branches'], thin: ['leaves'], keep: 0.4 } as const;
 export const SCATTER_LAYERS: Readonly<Record<ScatterLayerId, ScatterLayer>> = {
   canopy: {
     kinds: [
-      { id: 'island_tree_01', weight: 1, scale: [1.5, 2.4], radius: 3, trunk: { half: 0.34, height: 1.8, foot: [-0.12, -0.22], sink: 0.1, roots: 0.7, limbs: 1.5, crown: 3.1 }, variants: 1, variantTris: 5379, lod: TREE_LOD },
-      { id: 'island_tree_02', weight: 1, scale: [1.5, 2.4], radius: 3.4, trunk: { half: 0.42, height: 1.8, foot: [0, -1.62], sink: 0.12, roots: 0.8, limbs: 1.5, crown: 3.4 }, variants: 1, variantTris: 5913, lod: TREE_LOD },
+      { id: 'island_tree_01', weight: 1, scale: [1.5, 2.4], radius: 3, trunk: { half: 0.34, height: 1.8, foot: [-0.12, -0.22], sink: 0.1, roots: 0.7, limbs: 1.5, crown: 3.1 }, variants: 1, variantTris: IMPORTED_PROPS['island_tree_01']!.triangles, lod: TREE_LOD },
+      { id: 'island_tree_02', weight: 1, scale: [1.5, 2.4], radius: 3.4, trunk: { half: 0.42, height: 1.8, foot: [0, -1.62], sink: 0.12, roots: 0.8, limbs: 1.5, crown: 3.4 }, variants: 1, variantTris: IMPORTED_PROPS['island_tree_02']!.triangles, lod: TREE_LOD },
     ],
     spacing: 1.6,
     solid: true,
-    lod: 26,
+    lod: 20,
     cull: Infinity,
     castShadow: true,
     shade: { crown: 0.5, crownRadius: 1, foot: 0.65, footRadius: 1.7, texels: 384 },
@@ -154,7 +157,7 @@ export interface ScatterSpec {
   rail: number;
   rim: number;
   zones: ScatterZone[];
-  fixed: Array<{ kind: number; x: number; z: number; rot: number; scale: number }>;
+  fixed: Array<Omit<ScatterPlacement, 'pick' | 'fixed'>>;
 }
 
 export interface ScatterPlacement {
@@ -168,6 +171,8 @@ export interface ScatterPlacement {
   /** Picks one of the kind's plants (stable whatever number of them the model has). */
   pick: number;
   fixed: boolean;
+  /** Add spreading limbs to a hand-placed tree over the Conservatory path. */
+  spread?: boolean;
 }
 
 /** Distance from (x, z) to a zone: 0 inside it. */
@@ -231,9 +236,10 @@ export function scatterSpec(p: PieceParams): ScatterSpec {
     const parts = raw.trim().split(/\s+/).filter(Boolean);
     if (!parts.length) continue;
     const kind = kinds.findIndex((k) => k.id === parts[0]);
-    const [x, z, rot, scale] = parts.slice(1).map(Number);
-    if (kind < 0 || parts.length !== 5 || ![x, z, rot, scale].every((v) => Number.isFinite(v))) throw new Error(`foliage_scatter: bad fixed plant "${raw.trim()}" for layer ${layer}`);
-    fixed.push({ kind, x: x!, z: z!, rot: (rot! * Math.PI) / 180, scale: scale! });
+    const spread = parts[5] === 'spread' && p['dome'] === true && spreadTriangles(parts[0]!) > 0;
+    const [x, z, rot, scale] = parts.slice(1, 5).map(Number);
+    if (kind < 0 || parts.length !== (spread ? 6 : 5) || ![x, z, rot, scale].every((v) => Number.isFinite(v))) throw new Error(`foliage_scatter: bad fixed plant "${raw.trim()}" for layer ${layer}`);
+    fixed.push({ kind, x: x!, z: z!, rot: (rot! * Math.PI) / 180, scale: scale!, spread });
   }
   return {
     layer,
@@ -253,13 +259,13 @@ export function scatterSpec(p: PieceParams): ScatterSpec {
 export const MAX_INSTANCES = 600;
 
 /** Half-width of a placement's trunk collider (canopy), 0 for a plant that does not collide. */
-export function trunkHalf(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale'>): number {
-  const t = layer.kinds[pl.kind]?.trunk;
-  return layer.solid && t ? t.half * pl.scale : 0;
+export function trunkHalf(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale' | 'spread'>): number {
+  const k = layer.kinds[pl.kind];
+  return layer.solid && k?.trunk ? (k.trunk.half + (pl.spread ? trunkGrowth(k.id) : 0)) * pl.scale : 0;
 }
 
 /** How far a plant's footprint must stay from a zone (canopy: the trunk collider's half-diagonal, or its root flare). */
-export function clearance(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale'>, zone?: ScatterZone): number {
+export function clearance(layer: ScatterLayer, pl: Pick<ScatterPlacement, 'kind' | 'scale' | 'spread'>, zone?: ScatterZone): number {
   if (!layer.solid) return layer.kinds[pl.kind]!.radius * pl.scale * 0.6;
   const collider = trunkHalf(layer, pl) * Math.SQRT2;
   return zone?.clear ? Math.max(collider, (layer.kinds[pl.kind]!.trunk?.roots ?? 0) * pl.scale) : collider;
@@ -419,7 +425,7 @@ export function scatterCost(spec: ScatterSpec, placements: readonly ScatterPlace
   const models = new Set<string>();
   for (const pl of placements) {
     const k = layer.kinds[pl.kind]!;
-    triangles += k.variantTris;
+    triangles += k.variantTris + (k.trunk ? TRUNK_LEAF_TRIS : 0) + (pl.spread ? spreadTriangles(k.id) + rootTriangles(pl) : 0);
     models.add(k.id);
   }
   return { triangles, models };
@@ -628,6 +634,117 @@ export function scatterMaterial(m: THREE.Material, copies: Map<THREE.Material, T
   return c;
 }
 
+// The simplified island trees have lost half of most leaf quads. Dress each
+// surviving triangle with a complete spray, including its twig, so a hard cut
+// through an atlas leaf never shows against the glass. Both LODs use the same UVs.
+function sprigCards(cards: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = cards.toNonIndexed();
+  const uv = out.getAttribute('uv');
+  for (let i = 0; i < uv.count; i += 3) {
+    const u = ((i / 3) % 4) / 4;
+    uv.setXY(i, u, .5);
+    uv.setXY(i + 1, u + .25, .5);
+    uv.setXY(i + 2, u + .125, 1);
+  }
+  out.userData.scatterOwned = true;
+  return out;
+}
+
+// Work in metres across the scan's UV seams. Warp long fibres around knots,
+// breaking them into shorter plates up in the spreading limbs.
+const barkField = /* glsl */ `
+  varying vec3 vBark;
+  vec4 barkHash(vec4 n) {
+    n = fract(n * .1031);
+    n *= n + 33.33;
+    return fract(n * (n + n));
+  }
+  float grain(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3. - 2. * f);
+    vec4 n = dot(i, vec3(1., 59., 157.)) + vec4(0., 1., 59., 60.);
+    vec4 a = mix(barkHash(n), barkHash(n + 157.), f.z);
+    vec2 b = mix(a.xy, a.zw, f.y);
+    return mix(b.x, b.y, f.x);
+  }
+`;
+
+const barkRelief = /* glsl */ `
+  float range = length(vViewPosition);
+  float detail = 1. - smoothstep(4., 14., range);
+  float height = 0.;
+  if (detail > 0.) {
+    vec3 q = vBark;
+    q.xz = mat2(.8, .6, -.6, .8) * q.xz;
+    float damp = grain(q * 3.6);
+    q.y *= mix(.14, .46, smoothstep(1.8, 4.8, vBark.y));
+    q.xz += vec2(.061, -.037) * damp + .014 * grain(q * 16.);
+    float ridge = grain(q * 23.);
+    float chip = grain(q * 66.);
+    float grit = grain((vBark + q.zxy * .53) * 174.);
+    float plate = ridge + .36 * (chip - .5) + .13 * (grit - .5);
+    float crack = 1. - smoothstep(.018, .115, abs(plate - .43));
+    // Pool moisture on the shoulders of the roots and follow the grain up
+    // the trunk. Use the unperturbed slope so bark detail stays continuous.
+    float up = max(0., dot(nonPerturbedNormal, viewMatrix[1].xyz));
+    float low = 1. - smoothstep(.37, 1.92, vBark.y + .34 * (ridge - .5));
+    float cushion = grain(vBark * 13. + damp);
+    float moss = smoothstep(.65, .95, damp + .22 * (grit - .5) + .21 * (chip - .5)
+        + low * (.16 + .23 * up + .58 * (cushion - .5)) + .05 * crack);
+    float tuft = smoothstep(.24, .91, .59 * grit + .27 * chip + .24 * cushion);
+    height = detail * mix(.005 * ridge + .002 * chip + .00065 * grit - .0021 * crack,
+        .004 + .007 * cushion + .0025 * tuft, moss);
+    vec3 wood = diffuseColor.rgb * (1.10 + .64 * (grit - .5) - .53 * crack);
+    vec3 velvet = mix(vec3(.022, .042, .012), vec3(.205, .26, .059), tuft * tuft) * (.51 + .79 * cushion);
+    velvet *= mix(.46, 1., smoothstep(.01, .43, vBark.y));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(wood, velvet, moss * .93), detail);
+  }
+  // Surface gradient in view space, added to the original scanned normals.
+  vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition);
+  vec3 rx = cross(dy, normal), ry = cross(normal, dx);
+  float det = dot(dx, rx);
+  vec3 slope = rx * dFdx(height) + ry * dFdy(height);
+  normal = normalize(normal - sign(det) * slope / max(abs(det), 1.e-9));
+`;
+
+// Instanced plants need the light pattern in bed coordinates, not model UVs.
+// Evaluate it per vertex, so overlapping cutouts do not each pay for another
+// texture lookup. Keep the shared models and their other uses untouched.
+function canopyLight(m: THREE.MeshStandardMaterial, trunk: boolean): void {
+  const compile = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  const bark = trunk && !m.name.includes('branches');
+  m.customProgramCacheKey = () => key + (bark ? '|dome-bark' : trunk ? '|dome-branch' : '|dome-leaves');
+  m.onBeforeCompile = (shader, renderer) => {
+    compile.call(m, shader, renderer);
+    const varying = 'varying vec3 vGardenTint;\n';
+    shader.vertexShader = varying + gardenSun + shader.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      vec3 bed = (instanceMatrix * vec4(transformed, 1.)).xyz;
+      ${bark ? 'vBark = bed;' : ''}
+      vec2 p = gardenProjection(bed);
+      float sun = smoothstep(.2, 1., clearing(p) + .22 * cos(dot(p, vec2(8.21, 5.33))));
+      ${trunk ? `
+        float moss = 1. - smoothstep(.3, 2.1, bed.y + .3 * sin(8. * p.x));
+        vGardenTint = mix(vec3(.51,.46,.43), vec3(1.64,1.07,.52), sun);
+        vGardenTint *= mix(vec3(1.), vec3(.63,.94,.53), moss);
+      ` : `
+        float high = smoothstep(.7, 5.6, bed.y);
+        vGardenTint = mix(vec3(.46,.59,.57), vec3(2.08,1.46,.62), sun);
+        vGardenTint *= mix(vec3(.87,.86,.84), vec3(1.36,1.14,.87), high);
+      `}
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight *= vGardenTint;\n#include <opaque_fragment>');
+    if (bark) {
+      shader.vertexShader = 'varying vec3 vBark;\n' + shader.vertexShader;
+      shader.fragmentShader = barkField + shader.fragmentShader.replace('#include <normal_fragment_maps>',
+        '#include <normal_fragment_maps>\n' + barkRelief);
+    }
+  };
+}
+
 function plantsOf(kind: ScatterKind, template: THREE.Object3D, solid: (m: THREE.Material) => THREE.Material, leafScale: number): Plant[] {
   const groups = splitPlants(template)
     .sort((a, b) => b.triangles - a.triangles)
@@ -644,8 +761,9 @@ function plantsOf(kind: ScatterKind, template: THREE.Object3D, solid: (m: THREE.
         if (matches(p.material, kind.lod.thin)) {
           // Thicken the actual leaf blades around their centres, preserving the trunk,
           // the branch structure and the same projected coverage across the LOD seam.
-          far.push({ ...p, geometry: thinCards(p.geometry, kind.lod.keep, gi + 1, leafScale) });
-          if (leafScale !== 1) p.geometry = thinCards(p.geometry, 1, gi + 1, leafScale);
+          const reduced = thinCards(p.geometry, kind.lod.keep, gi + 1, leafScale);
+          far.push({ ...p, geometry: leafScale === 1 ? reduced : sprigCards(reduced) });
+          if (leafScale !== 1) p.geometry = sprigCards(thinCards(p.geometry, 1, gi + 1, leafScale));
         } else far.push(p);
       }
     }
@@ -689,18 +807,32 @@ const foliageScatterPiece: PieceDef = {
     const g = new THREE.Group();
     g.name = `foliage_scatter:${spec.layer}`;
     g.userData.dynamic = true;
+    let sprig: THREE.Texture | undefined;
     const solidCopies = new Map<THREE.Material, THREE.Material>();
     const solid = (m: THREE.Material): THREE.Material => {
+      const cached = solidCopies.get(m);
+      if (cached) return cached;
       const plant = scatterMaterial(m, solidCopies, layer.roots);
+      if (params['dome'] === true && plant instanceof THREE.MeshStandardMaterial) {
+        canopyLight(plant, layer.solid && plant.alphaTest === 0);
+      }
       if (params['dome'] === true && plant instanceof THREE.MeshStandardMaterial && plant.alphaTest > 0) {
         // The undersides of the canopy receive filtered light. Tame the glitter
         // of hundreds of normal-mapped leaves under the hard horticulture lamps.
-        plant.color.setRGB(1.12, 1.68, 1.12);
+        plant.color.setRGB(1.24, 1.44, 1.03);
         plant.roughness = 0.91;
         plant.metalness = 0;
         plant.normalScale.setScalar(0.42);
         plant.roughnessMap = null;
-        if (layer.solid) plant.alphaTest = 0.22;
+        // Transmitted daylight keeps the undersides of the canopy green.
+        if (layer.solid && plant.name.includes('leaves')) {
+          plant.map = sprig ??= canopySprig(plant.map);
+          plant.normalMap = null;
+        }
+        plant.emissiveMap = plant.map;
+        plant.emissive.setHex(0xbdca51);
+        plant.emissiveIntensity = layer.solid ? 0.68 : 0.23;
+        if (layer.solid) plant.alphaTest = 0.32;
       }
       return plant;
     };
@@ -724,18 +856,62 @@ const foliageScatterPiece: PieceDef = {
         slots.push({ near: batch([{ geometry: geo, material: standIn, offset: new THREE.Matrix4() }], mine.length, layer.castShadow, `${g.name}:${kind.id}:stand-in`, g), far: null, list: mine });
         return;
       }
-      const plants = plantsOf(kind, template, solid, params['dome'] === true ? 1.76 : 1);
+      const plants = plantsOf(kind, template, solid, params['dome'] === true ? 3.12 : 1);
       plants.forEach((plant, pi) => {
         if (plant.triangles > kind.variantTris) console.warn(`[foliage] ${kind.id} plant ${pi} has ${plant.triangles} triangles, over its budgeted ${kind.variantTris}`);
         const list = mine.filter((p) => p.pick % plants.length === pi);
         if (!list.length) return;
-        slots.push({
-          near: batch(plant.parts, list.length, layer.castShadow, `${g.name}:${kind.id}:${pi}`, g),
-          far: plant.far.length ? batch(plant.far, list.length, layer.castShadow, `${g.name}:${kind.id}:${pi}:far`, g) : null,
-          list,
-        });
+        const name = `${g.name}:${kind.id}:${pi}`;
+        const draw = (label: string, near: Part[], far: Part[], trees: ScatterPlacement[]) => {
+          if (!trees.length) return;
+          slots.push({
+            near: batch(near, trees.length, layer.castShadow, label, g),
+            far: far.length ? batch(far, trees.length, layer.castShadow, label + ':far', g) : null,
+            list: trees,
+          });
+        };
+        const trunk = plant.parts.find(p => p.material.alphaTest === 0 && !matches(p.material, ['branches']));
+        const leaves = plant.parts.find(p => matches(p.material, ['leaves']));
+        if (!kind.trunk || params['dome'] !== true || !trunk || !leaves) {
+          draw(name, plant.parts, plant.far, list);
+          return;
+        }
+        // Share one crown across both trunk sizes. The near trunk also draws
+        // the little plants anchored to its bark, which drop out at tree LOD.
+        draw(name, plant.parts.filter(p => p !== trunk), plant.far.filter(p => p !== trunk), list);
+        for (const mature of [false, true]) {
+          const trees = list.filter(p => !!p.spread === mature);
+          if (!trees.length) continue;
+          const wood = mature ? {
+            geometry: matureTrunk(trunk.geometry, trunk.offset, kind.trunk.roots, kind.id),
+            material: trunk.material, offset: new THREE.Matrix4(),
+          } : trunk;
+          const rosettes = {
+            geometry: trunkLeaves(wood.geometry, wood.offset, kind.id, mature),
+            material: leaves.material, offset: new THREE.Matrix4(),
+          };
+          draw(name + (mature ? ':mature' : ':trunk'), [wood, rosettes], [wood], trees);
+        }
       });
     });
+
+    // These branches keep their silhouette across the tree LOD change. Both
+    // batches use the same materials and shadow passes as the scanned trees.
+    const spreading = placements.filter(p => p.spread).map(p => ({ ...p, id: layer.kinds[p.kind]!.id }));
+    if (spreading.length && models) {
+      const materials = [...solidCopies.values()];
+      const wood = materials.find(m => m.name === 'island_tree_01:scatter');
+      const leaves = materials.find(m => m.name === 'island_tree_01_leaves:scatter');
+      if (wood && leaves) {
+        const parts = matureTrees(spreading).map((geometry, i) => ({
+          geometry, material: i === 0 ? wood : leaves, offset: new THREE.Matrix4(),
+        }));
+        for (const { im } of batch(parts, 1, layer.castShadow, 'canopy:boughs', g).meshes) {
+          im.setMatrixAt(0, new THREE.Matrix4());
+          im.count = 1;
+        }
+      }
+    }
 
     if (placements.length) g.add(groundShadeMesh(bakeGroundShade(spec, placements)));
 
@@ -837,16 +1013,20 @@ function setCount(im: THREE.InstancedMesh, n: number): void {
  * stays with the registry. `Level.dispose` frees the same through its own sweep.
  */
 export function disposeScatter(root: THREE.Object3D): void {
+  const sprigs = new Set<THREE.Texture>();
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     if (o.geometry.userData['scatterOwned'] === true) o.geometry.dispose();
-    if (o instanceof THREE.InstancedMesh) o.dispose();
-    else {
+    if (o instanceof THREE.InstancedMesh) {
+      if (o.material.map?.name === 'dome_sprig') sprigs.add(o.material.map);
+      o.dispose();
+    } else {
       const mat = o.material as THREE.MeshBasicMaterial;
       mat.alphaMap?.dispose();
       mat.dispose();
     }
   });
+  for (const map of sprigs) map.dispose();
 }
 
 export const FOLIAGE_SCATTER_PIECES: readonly PieceDef[] = [foliageScatterPiece];

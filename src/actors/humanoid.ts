@@ -34,6 +34,8 @@ import { heldGripFor, type HeldGrip, type SolvedItem } from './heldGrip.ts';
 import { ManualCaster, shadowCasters, type ShadowCasterSet } from '../render/shadowCasters.ts';
 import { contactBodies, type ContactSample } from '../render/contactShadows.ts';
 import { bandageGeometry, bandageMaterial } from './bandage.ts';
+import { dressWorkwear } from './workwear.ts';
+import { WorkwearMotion } from './workwearMotion.ts';
 import { gripFrameFor, HELD_GRIP_RADIUS,heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, wandGripFrameFor, type HeldItem } from './heldProps.ts';
 import { isCarryPose, PistolSupport } from './pistolSupport.ts';
 import { AIM_CLAMP, aimSwing, ARM_AIM_CLAMP, ARM_AIM_EASE, MUZZLE_FLASH_TIME, pistolParts, SLIDE_CYCLE, slideOffset, type HeldPistolParts } from './squadPistol.ts';
@@ -364,6 +366,7 @@ export class Humanoid {
   private castsShadow = true;
   private readonly velocity = new THREE.Vector3();
   private time = 0;
+  private readonly workwearMotion?: WorkwearMotion;
   private trail = 0;
   private readonly glowPhase: number;
   private readonly tendrilRest = new Map<ExtraBone, THREE.Quaternion>();
@@ -397,6 +400,10 @@ export class Humanoid {
       seed: spec.seed,
       ...(spec.look ? { look: spec.look } : {}),
     });
+    if (model && spec.look?.workwear) {
+      dressWorkwear(this.geo, spec.look.workwear);
+      this.workwearMotion = new WorkwearMotion(spec.look.workwear);
+    }
     this.triangles = triangleCount(this.geo.parts);
     this.restAnkleHeight = model ? restAnkleHeightOf(this.geo.jointOffsets) : ANKLE_CLEARANCE;
     this.materials = createBodyMaterials(this.geo.surfaces);
@@ -505,6 +512,10 @@ export class Humanoid {
     return this.animator.poseName;
   }
 
+  get poseBlend(): number {
+    return this.animator.blendProgress;
+  }
+
   /** World position of a joint (e.g. 'head' for AI line of sight). */
   jointWorld(name: JointName, out = new THREE.Vector3()): THREE.Vector3 {
     return this.bones[name].getWorldPosition(out);
@@ -592,9 +603,9 @@ export class Humanoid {
    * (`npcOffer`, ai/carriedProps.ts), already placed in that hand's frame. Null puts it away; the old one's geometry is
    * freed (its materials are shared).
    */
-  setCarried(object: THREE.Object3D | null, side: 'L' | 'R' = 'R', wrap: SolvedItem | null = null): void {
-    // `wrap`: the right hand's fingers close round it with that item's solved wrap (no wrap: as the pose leaves them).
-    if (side === 'R') this.carriedWrapR = object ? wrap : null;
+  setCarried(object: THREE.Object3D | null, side: 'L' | 'R' = 'R', wrap: SolvedItem | HeldGrip | null = null): void {
+    // A carried item can supply its own contact solve or use one of the standard grips.
+    if (side === 'R') this.carriedWrapR = !object ? null : typeof wrap === 'string' ? heldGripFor(this.geo.handBones, wrap) : wrap;
     const old = this.handProps[side];
     if (old === object) return;
     if (old) {
@@ -672,8 +683,8 @@ export class Humanoid {
   speak(text: string, emote: Emote | null, duration: number, seed = text, loudness?: LoudnessEnvelope): void {
     if (this.state !== 'alive' || this.infectionLevel >= 1) return;
     const plan = planSpeech(text, emote, duration, seed);
-    // A mug in the right hand: gesture with the free left hand (upright-mug-grip D3b).
-    if (heldItemFor(this.idlePose) === 'mug') plan.side = 1;
+    // Gesture with the free left hand while the right holds a mug or radio.
+    if (heldItemFor(this.idlePose) === 'mug' || this.carrying()?.userData['item'] === 'station_radio') plan.side = 1;
     this.animator.speak(plan);
     if (this.kill?.screamJaw && emote === 'scream' && loudness) this.animator.screamLine(loudness);
     else this.animator.endScream();
@@ -1904,6 +1915,8 @@ export class Humanoid {
     this.animator.bladeWindupSide = this.state === 'alive' && this.locomotion.mode === 'walk' ? this.windupSide : null;
     this.animator.bladeGrabbing = this.state === 'alive' && this.grabbing;
     this.updateBloodTrail(dt);
+    // Both palms rest on the bowed head. Turning to watch a passerby or
+    // pushing the wrists clear of the torso breaks that contact.
     if (this.lookTarget && this.state === 'alive' && !this.locomotion.blind) {
       this.group.updateMatrixWorld();
       this.animator.lookLocal = this.group.worldToLocal(this.rayTmpA.copy(this.lookTarget)).divideScalar(this.geo.scale.y);
@@ -2023,7 +2036,7 @@ export class Humanoid {
       clipFingerWeight: this.animator.clipFingerW,
       // Solved contact wrap for mug, pistol, and wand when finger bones exist; radius fallback only for hands without solved grip.
       heldRadiusR: this.heldNow === 'wand' && !this.solvedGrips.wand ? HELD_GRIP_RADIUS.wand : null,
-      heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : this.carriedWrapR ? heldGripFor(this.geo.handBones, this.carriedWrapR) : null,
+      heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : this.carriedWrapR,
     });
     this.bladeArm?.keep();
     this.keepHandsOffFloor(dt);
@@ -2042,6 +2055,7 @@ export class Humanoid {
       hand: this.bones.hand_L,
     });
     this.updateSlide(dt);
+    this.workwearMotion?.update(this.time, this.bones, this.animator, uprightAlive && this.animator.infect < 0.35);
     this.updateFootsteps(dt);
   }
 
@@ -2250,7 +2264,7 @@ export class Humanoid {
   private smoothAccelZ = 0;
   private readonly footIk = new FootIkSolver();
   private readonly handProps: Record<'L' | 'R', THREE.Object3D | null> = { L: null, R: null };
-  private carriedWrapR: SolvedItem | null = null;
+  private carriedWrapR: HeldGrip | null = null;
   /** ADR-0029: a mug in the right hand while the pose is a mug or drink pose (made on first use). */
   private readonly heldItems = new Map<HeldItem, THREE.Object3D>();
   /** The solved item wrap for this body's hand, or null for a hand without finger bones. */
@@ -2909,6 +2923,7 @@ export class Humanoid {
       for (const g of list) g.dispose();
       if (!merged) throw new Error('humanoid: geometry merge failed (attribute mismatch)');
       const mesh = new THREE.SkinnedMesh(merged, this.materialFor(key));
+      this.workwearMotion?.bind(mesh, key, this.bindJoint, this.geo.scale.y);
       mesh.name = `${this.group.name}:${key}`;
       mesh.castShadow = true;
       mesh.receiveShadow = true;

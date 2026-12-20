@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { loadLevel } from '../../headlessSlice.ts';
+import { loadWithoutTextures, makeLib } from '../../../actors/castModelTestKit.ts';
+import { prepareBodyModel, type PreparedBodyModel } from '../../../actors/bodyModel.ts';
+import { prepareOptionsFor, validateBodyModelTable } from '../../../actors/bodyModelLibrary.ts';
+import { castSpec } from '../../../actors/castLooks.ts';
+import { Humanoid, RISE_CLIPS, RISE_CLIP_DEFAULT } from '../../../actors/humanoid.ts';
+import { ctx } from '../../../ai/enemyTestKit.ts';
+import { bodyModelsJson } from '../../../data/bodyModelFiles.ts';
+import { buildHeadlessLevel, type HeadlessLevel } from '../../headlessSlice.ts';
+import { readLevel } from '../../../data/levels/readLevel.ts';
+import type { LevelData } from '../../../data/types/level.ts';
+import { SIGNALS_STAFF } from '../signalsWing.ts';
 import { UNREACHABLE } from '../../../ai/enemyDirector.ts';
 import { operatorStandPoint } from '../../../app/signalsWiring.ts';
 import { CALL_LINES } from './steps.ts';
@@ -13,8 +23,15 @@ import { CALL_LINES } from './steps.ts';
 
 const P = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
-test('in the built level the wing has its anchors: the knocks come from Mina at the glass, and the operator faces the board, standing up on the floor', () => {
-  const { level, events } = loadLevel('stairwell');
+test('the built Signals wing', async (t) => {
+  const data = readLevel('stairwell') as LevelData;
+  const { level, events } = buildHeadlessLevel('stairwell', data);
+  t.after(() => level.dispose());
+  await t.test('resting poses clear the scenery and match walkable starts', () => checkStaff(level, data));
+  await t.test('the knock comes from the glass and the operator can stand', () => checkOperator(level, events));
+});
+
+function checkOperator(level: HeadlessLevel, events: ReturnType<typeof buildHeadlessLevel>['events']): void {
   const knocks: Array<{ x: number; z: number }> = [];
   const operator: number[] = [];
   const steps: string[] = [];
@@ -23,9 +40,9 @@ test('in the built level the wing has its anchors: the knocks come from Mina at 
   events.on('signals:step', ({ step }) => void steps.push(step));
   // In the airlock, away from the wing's triggers; no camera, so the operator is never on screen.
   const eye = P(4, 33.6, -72);
-  let t = 0;
+  let time = 0;
   const run = (seconds: number): void => {
-    for (let s = 0; s < seconds; s += 0.05) level.update((t += 0.05), 0.05, eye, false);
+    for (let s = 0; s < seconds; s += 0.05) level.update((time += 0.05), 0.05, eye, false);
   };
 
   events.emit('signals:restore', { step: 'calls', hale: 'shut' });
@@ -58,4 +75,55 @@ test('in the built level the wing has its anchors: the knocks come from Mina at 
   const desk = level.anchor('signals_op_seat')!;
   assert.ok(onFloor(operatorStandPoint(facingBoard)), 'up from the board-facing chair, on the floor');
   assert.ok(!onFloor(operatorStandPoint(desk)), 'up from the desk-facing chair, in the desk');
-});
+}
+
+// A walkable origin at the boots once left an entire torso inside a filing cabinet.
+async function checkStaff(level: HeadlessLevel, data: LevelData): Promise<void> {
+  const nav = level.navGraph();
+  const board = level.anchor('signals_board_spot')!;
+  const models = validateBodyModelTable(bodyModelsJson, 'body models');
+  const loaded: Record<string, PreparedBodyModel> = {};
+  const spawns = data.rooms.flatMap(r => r.spawns ?? []);
+  const bodies = data.rooms.flatMap(r => r.npcs ?? []);
+  for (const id of [...SIGNALS_STAFF, 'signals_guard']) {
+    const body = bodies.find(n => n.id === id)!;
+    const model = body.model!;
+    const def = models[model]!;
+    const url = new URL('../../../../public/' + def.url, import.meta.url);
+    loaded[model] ??= prepareBodyModel(await loadWithoutTextures(url), prepareOptionsFor(def));
+    const actor = new Humanoid({ ...castSpec(body.look, id), model, role: 'corpse', pose: body.pose! },
+      { ...ctx(), bodyModels: makeLib(loaded) });
+    if (typeof body.at === 'string') actor.group.position.copy(level.anchor(body.at)!.pos);
+    else actor.group.position.fromArray(body.at);
+    actor.setHeading(THREE.MathUtils.degToRad(body.yaw ?? 0));
+    actor.update(0);
+    actor.group.updateMatrixWorld(true);
+    const { x, y, z } = actor.group.position;
+    // Ignore floor coverings and allow a centimetre of contact at a solid surface.
+    const solids = level.collision.query(x - 3, z - 3, x + 3, z + 3, [])
+      .filter(b => b.max[1] > y + 0.05)
+      .map(b => new THREE.Box3(P(...b.min), P(...b.max)).expandByScalar(-0.01));
+    const vertex = new THREE.Vector3();
+    actor.group.traverseVisible(mesh => {
+      if (!(mesh instanceof THREE.Mesh)) return;
+      for (let i = 0; i < mesh.geometry.attributes.position!.count; i++) {
+        mesh.getVertexPosition(i, vertex).applyMatrix4(mesh.matrixWorld);
+        if (solids.some(box => box.containsPoint(vertex))) assert.fail(`${id} inside scenery at ${vertex.toArray()}`);
+      }
+    });
+    actor.dispose();
+    if (!SIGNALS_STAFF.includes(id)) continue;
+    const group = spawns.filter(s => s.group === id);
+    assert.equal(group.length, 1, id);
+    const spawn = group[0]!;
+    assert.deepEqual([spawn.pos, spawn.yaw, spawn.pose, spawn.look, spawn.model],
+      [[x, y, z], body.yaw, body.pose, body.look, body.model], id);
+    // A new face-up variant would otherwise silently start the face-down capture.
+    const facing = P(0, 0, -1).applyQuaternion(ctx().poses.get(body.pose!).rootRot);
+    const rise = facing.y > 0.5 ? 'supine' : facing.y < -0.5 ? 'prone' : 'side';
+    assert.equal(RISE_CLIPS[body.pose!] ?? RISE_CLIP_DEFAULT, 'infected_rise_' + rise, id);
+    const start = new THREE.Vector3(...spawn.pos);
+    const end = nav.findPath(board.pos, start, { radius: 0.4 })?.at(-1);
+    assert.ok(end && Math.hypot(end.x - start.x, end.z - start.z) < 0.1, id + ' can join the crossing');
+  }
+}

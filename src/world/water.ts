@@ -4,7 +4,9 @@
  * splashes, gore and the water renderer all read, so they can never disagree about where the surface is.
  */
 
-/** One 4 m grid cell of the footprint, in world metres. */
+import type { Vector3 } from 'three';
+
+/** One rectangular cell of the footprint, in world metres. */
 export interface WaterCell {
   minX: number;
   maxX: number;
@@ -46,6 +48,9 @@ export class WaterBody {
   readonly cells: readonly WaterCell[];
   /** World-space bounding box of the footprint (the ripple simulation and murk cover this). */
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  active = (): boolean => true;
+  private readonly wakes: Array<WaterStamp & { age: number }> = [];
+  revision = 0;
   private current: number;
   private from: number;
   private target: number;
@@ -98,6 +103,11 @@ export class WaterBody {
   }
 
   update(dt: number): void {
+    for (let i = this.wakes.length - 1; i >= 0; --i) {
+      const w = this.wakes[i]!;
+      w.age += dt;
+      if (w.age >= 1.25) this.wakes.splice(i, 1);
+    }
     if (!this.changing) return;
     this.elapsed = Math.min(this.duration, this.elapsed + dt);
     this.current = this.from + (this.target - this.from) * ease(this.elapsed / this.duration);
@@ -108,6 +118,34 @@ export class WaterBody {
     if (!this.contains(x, z)) return;
     if (this.pending.length >= MAX_STAMPS) this.pending.shift();
     this.pending.push({ x, z, radius, strength });
+    // Keep the physical wake independent of when the renderer takes its stamps.
+    if (Math.abs(strength) >= 0.002) {
+      if (this.wakes.length >= 48) this.wakes.shift();
+      this.wakes.push({ x, z, radius, strength: Math.min(0.14, Math.abs(strength)), age: 0 });
+    }
+  }
+
+  /** Local current in m/s. A short outward pulse spreads, then dissipates. */
+  flowAt(x: number, z: number, out: Vector3): Vector3 {
+    out.set(0, 0, 0);
+    if (!this.contains(x, z)) return out;
+    for (const w of this.wakes) {
+      const dx = x - w.x, dz = z - w.z;
+      const range = w.radius + 0.32 + w.age * 1.45;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= range * range || d2 < 1e-8 || !this.contains(x - dx / 2, z - dz / 2)) continue;
+      const u = Math.sqrt(d2) / range;
+      const gain = 40 * w.strength * (1 - u) * (1 - w.age / 1.25) ** 2 / range;
+      out.x += dx * gain;
+      out.z += dz * gain;
+    }
+    return out.clampLength(0, 1.65);
+  }
+
+  resetMotion(): void {
+    this.wakes.length = this.pending.length = 0;
+    this.shudder = 0;
+    this.revision++;
   }
 
   /** Take (and clear) the pending disturbances. */
@@ -139,6 +177,7 @@ export class WaterBody {
 
   /** Is (x, z) over this water's footprint? */
   contains(x: number, z: number): boolean {
+    if (!this.active()) return false;
     for (const c of this.cells) if (x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) return true;
     return false;
   }
@@ -148,7 +187,7 @@ export class WaterBody {
    * standing on something that reaches above the surface (a landing, a step, the top of a case).
    */
   depthAt(x: number, feetY: number, z: number): number {
-    if (!this.contains(x, z)) return 0;
+    if (feetY < this.floor - 0.1 || !this.contains(x, z)) return 0;
     return Math.max(0, this.current - feetY);
   }
 }

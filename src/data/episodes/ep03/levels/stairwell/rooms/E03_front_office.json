@@ -51,8 +51,8 @@
       "id": "signals_office_l0",
       "slot": "wall",
       "pattern": "steady",
-      "color": "#ffbd70",
-      "intensity": 4.6,
+      "color": "#ffb467",
+      "intensity": 1.85,
       "range": 5,
       "shadow": true,
       "backupScale": 1,
@@ -62,8 +62,9 @@
       "id": "signals_office_l1",
       "slot": 0,
       "pattern": "steady",
-      "color": "#ffe0b3",
-      "intensity": 26,
+      "color": "#d3e0d8",
+      "intensity": 23,
+      "cookie": "grille",
       "range": 9,
       "shadow": true,
       "backupScale": 1,
@@ -71,6 +72,24 @@
     }
   ],
   "props": [
+    {
+      "kit": "door_sign",
+      "pos": [ 4, 32, -77.64 ],
+      "rot": 180,
+      "params": { "door": "D_B01E_B01", "y": 2.86, "height": 0.56 }
+    },
+    {
+      "kit": "document",
+      "pos": [ 3.57, 32.003, -75.33 ],
+      "rot": -28,
+      "params": { "look": "papers" }
+    },
+    {
+      "kit": "document",
+      "pos": [ 3.28, 32.017, -75.84 ],
+      "rot": 14,
+      "params": { "look": "clipboard" }
+    },
     {
       "id": "signals_lift",
       "kit": "signals_lift_door",
@@ -81,8 +100,8 @@
       ],
       "rot": 0
     },
-    { "kit": "signals_directory", "pos": [0.75, 32, -74.32], "rot": 0, "params": { "exec": true } },
-    { "kit": "filing_cabinet", "pos": [1.56, 32, -74.55], "rot": 0 },
+    { "kit": "signals_directory", "pos": [0.84, 32, -74.32], "rot": 0, "params": { "exec": true } },
+    { "kit": "archive_cabinet", "pos": [1.56, 32, -74.55], "rot": 0 },
     {
       "id": "signals_mina_desk",
       "kit": "signals_desk",
@@ -137,26 +156,26 @@
     {
       "kit": "tag_poster",
       "pos": [
-        -1.68,
+        -1.58,
         32,
-        -74.75
+        -74.645
       ],
       "rot": 270,
       "params": {
         "slogan": "YOUR DIRECTOR IS LISTENING.",
-        "width": 0.8
+        "width": 0.67
       }
     },
     {
       "kit": "rug",
       "pos": [
-        1.6,
+        1.8,
         32,
-        -76.1
+        -76.08
       ],
       "params": {
-        "width": 3.4,
-        "depth": 2.2,
+        "width": 3.2,
+        "depth": 1.45,
         "tone": "warm"
       }
     },
@@ -174,100 +193,97 @@
       }
     },
     {
-      "kit": "office_phone",
+      "kit": "desk_telephone",
       "pos": [
-        4.9,
+        4.835,
         32.775,
-        -74.25
+        -74.502
       ],
-      "rot": 90
+      "rot": 84
     },
     {
-      "kit": "notepad",
+      "kit": "desk_call_pad",
       "pos": [
-        4.85,
-        32.775,
-        -74.55
+        4.812,
+        32.7793,
+        -75.468
       ],
-      "rot": 100
+      "rot": 83
     },
     {
-      "kit": "sticky_notes",
+      "kit": "desk_reminders",
       "pos": [
         4.75,
-        32.775,
-        -75.45
+        32.7793,
+        -75.279
       ],
       "rot": 75
     },
     {
-      "kit": "pencil_cup",
+      "kit": "desk_pencils",
       "pos": [
-        5.28,
+        5.138,
         32.775,
-        -75.52
+        -75.461
       ]
     },
     {
       "kit": "mug",
       "pos": [
-        5.1,
+        4.915,
         32.775,
-        -74.08
+        -75.804
       ],
+      "rot": 70,
       "params": {
+        "coffee": true,
+        "coaster": true,
         "color": "red"
       }
     },
     {
       "kit": "blood_decal",
       "pos": [
-        -1.0,
+        0.63,
         32,
-        -77.0
+        -77.14
       ],
       "params": {
         "seed": "of_b5",
         "variant": "pool",
-        "width": 0.5,
-        "height": 0.5,
-        "count": 22,
-        "spreadW": 1.5,
-        "spreadH": 1.3
+        "width": 0.92,
+        "height": 0.62,
+        "tex": "pool_03"
       }
     },
     {
       "kit": "blood_decal",
       "pos": [
-        0.9,
+        -0.09,
         32,
-        -75.0
+        -75.21
       ],
       "params": {
         "seed": "of_b6",
         "variant": "pool",
-        "width": 0.5,
-        "height": 0.5,
-        "count": 22,
-        "spreadW": 1.5,
-        "spreadH": 1.3
+        "width": 0.84,
+        "height": 0.78,
+        "tex": "pool_05"
       }
     },
     {
       "kit": "blood_decal",
       "pos": [
-        5.0,
+        4.94,
         32,
-        -77.3
+        -77.09
       ],
       "params": {
         "seed": "of_b7",
         "variant": "pool",
-        "width": 0.5,
-        "height": 0.5,
-        "count": 22,
-        "spreadW": 1.5,
-        "spreadH": 1.2
+        "width": 1.08,
+        "height": 0.81,
+        "tex": "pool_01"
       }
     },
     {
@@ -294,7 +310,7 @@
     {
       "kit": "blood_decal",
       "pos": [
-        -0.7,
+        -0.65,
         32,
         -75.0
       ],
@@ -303,25 +319,26 @@
         "variant": "smear",
         "width": 0.4,
         "height": 0.4,
-        "count": 16,
-        "spreadW": 1.8,
-        "spreadH": 1.6
+        "tex": "smear_01",
+        "count": 6,
+        "spreadW": 0.82,
+        "spreadH": 0.7
       }
     },
     {
       "kit": "blood_decal",
       "pos": [
-        1.6,
+        2.36,
         32,
-        -76.6
+        -76.95
       ],
       "rot": -20,
       "params": {
         "seed": "of_trail",
         "variant": "smear",
-        "width": 0.5,
-        "height": 0.5,
-        "count": 20,
+        "width": 0.38,
+        "height": 0.19,
+        "count": 12,
         "spreadW": 4.6,
         "spreadH": 0.5,
         "yawJitter": 14
@@ -372,12 +389,12 @@
       "look": "exec",
       "model": "office1",
       "at": [
-        -1.0,
-        32,
-        -77.0
+        -0.72,
+        32.038,
+        -77.04
       ],
-      "yaw": 75,
-      "pose": "corpseProne",
+      "yaw": -88,
+      "pose": "corpseProneFold",
       "dead": true,
       "blood": true
     },
@@ -386,12 +403,12 @@
       "look": "assistant",
       "model": "office3",
       "at": [
-        0.9,
+        1.04,
         32,
-        -75.0
+        -75.02
       ],
-      "yaw": 160,
-      "pose": "corpseSide",
+      "yaw": -99,
+      "pose": "corpseSupineSplayed",
       "dead": true,
       "blood": true
     },
@@ -400,12 +417,12 @@
       "look": "assistant",
       "model": "office2",
       "at": [
-        5.0,
-        32,
-        -77.3
+        3.61,
+        32.01,
+        -76.92
       ],
-      "yaw": -100,
-      "pose": "corpseProne",
+      "yaw": 83,
+      "pose": "corpseSupineBent",
       "dead": true,
       "blood": true
     }
@@ -414,19 +431,19 @@
     {
       "id": "signals_staff_5",
       "pos": [
-        -1.0,
-        32,
-        -77.0
+        -0.72,
+        32.038,
+        -77.04
       ],
       "kind": "floor",
       "group": "signals_staff_5",
       "active": false,
       "variant": "shambler",
-      "yaw": 75,
+      "yaw": -88,
       "look": "exec",
       "model": "office1",
       "start": "rise",
-      "pose": "corpseProne",
+      "pose": "corpseProneFold",
       "blood": "heavy",
       "infection": 1.4,
       "whiteEyes": true
@@ -434,19 +451,19 @@
     {
       "id": "signals_staff_6",
       "pos": [
-        0.9,
+        1.04,
         32,
-        -75.0
+        -75.02
       ],
       "kind": "floor",
       "group": "signals_staff_6",
       "active": false,
       "variant": "shambler",
-      "yaw": 160,
+      "yaw": -99,
       "look": "assistant",
       "model": "office3",
       "start": "rise",
-      "pose": "corpseSide",
+      "pose": "corpseSupineSplayed",
       "blood": "heavy",
       "infection": 1.4,
       "whiteEyes": true
@@ -454,19 +471,19 @@
     {
       "id": "signals_staff_7",
       "pos": [
-        5.0,
-        32,
-        -77.3
+        3.61,
+        32.01,
+        -76.92
       ],
       "kind": "floor",
       "group": "signals_staff_7",
       "active": false,
       "variant": "shambler",
-      "yaw": -100,
+      "yaw": 83,
       "look": "assistant",
       "model": "office2",
       "start": "rise",
-      "pose": "corpseProne",
+      "pose": "corpseSupineBent",
       "blood": "heavy",
       "infection": 1.4,
       "whiteEyes": true

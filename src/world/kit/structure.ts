@@ -2,12 +2,18 @@ import * as THREE from 'three';
 import type { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import type { ColliderAcoustic } from '../collision.ts';
-import { at, cylinderBetween, pipe, rounded } from './geom.ts';
+import { ventRim } from './ventHardware.ts';
+import { at, cylinderBetween, MergeBuilder, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
 import { bolts, ceilingHousing, inFrame, panelWall, pipeRun, plainWall, wallFrame, windowWall } from './detail.ts';
+import { deckPlates, grateFrame } from './floorFinishes.ts';
+import { ceilingBay, wheelFittings } from './ceilingServices.ts';
 import { resolvePalette, type ResolvedPalette } from './palettes.ts';
 import { commonsCeiling, commonsFloor, commonsScreenTrim, commonsWall } from './commonsHall.ts';
 import { galleryGlassFrame } from './galleryGlass.ts';
+import { partitionTrim } from './windowFrames.ts';
+import { doorCasing, doorFinishes, nickel } from './doorHardware.ts';
+import { patina, wipedGlass, wornPaint } from './wornFinish.ts';
 import { CORRIDOR_H, CORRIDOR_W, ROOM_H, TALL_WINDOW_TOP_GAP, WALL_INSET, WALL_T, PieceBuilder, boolParam, numParam, strParam, type PieceDef, type PieceOutput, type PieceParams } from './types.ts';
 
 /**
@@ -191,6 +197,7 @@ function rib(pb: PieceBuilder, m: Materials, x: number, z: number, ry: number): 
 }
 
 function valveWheel(pb: PieceBuilder, m: Materials, x: number, y: number, z: number, wheelMat: THREE.Material = m.paintTeal): void {
+  wheelFittings(pb, m, x, y, z);
   pb.add(cylinderBetween(V(x, y + 0.24, z), V(x, y, z), 0.022), m.steel);
   pb.add(new THREE.TorusGeometry(0.14, 0.016, 8, 28), wheelMat, at(x, y, z, PI / 2, 0, 0));
   for (let k = 0; k < 3; k++) pb.add(slab(0.28, 0.012, 0.02), m.steel, at(x, y, z, 0, (k * PI) / 3, 0));
@@ -281,10 +288,7 @@ function floorTile(p: PieceParams, rng: Rng, m: Materials, grate: boolean): Piec
   const pal = resolvePalette(p, m);
   pb.add(slab(4, 0.1, 4), m.paintDark, at(0, -0.17, 0));
   if (grate || strParam(p, 'style', '') === 'grate') {
-    pb.add(slab(4, 0.06, 0.12), pal.floorAlt, at(0, -0.03, -1.94));
-    pb.add(slab(4, 0.06, 0.12), pal.floorAlt, at(0, -0.03, 1.94));
-    pb.add(slab(0.12, 0.06, 3.76), pal.floorAlt, at(-1.94, -0.03, 0));
-    pb.add(slab(0.12, 0.06, 3.76), pal.floorAlt, at(1.94, -0.03, 0));
+    grateFrame(pb, pal.floorAlt);
     pb.add(slab(3.76, 0.03, 3.76, 1), m.grating, at(0, -0.015, 0));
     for (const x of [-0.94, 0, 0.94]) pb.add(slab(0.06, 0.08, 3.76), m.steel, at(x, -0.07, 0));
     pb.add(slab(3.8, 0.05, 3.8), m.black, at(0, -0.75, 0));
@@ -302,11 +306,7 @@ function floorTile(p: PieceParams, rng: Rng, m: Materials, grate: boolean): Piec
     if (pal.floor === m.deconFloor) {
       pb.add(slab(4, 0.08, 4), pal.floor, at(0, -0.04, 0));
     } else {
-      for (const sx of [-1, 1]) {
-        for (const sz of [-1, 1]) {
-          pb.add(slab(1.98, 0.08, 1.98), pal.floor, at(sx, -0.04, sz));
-        }
-      }
+      deckPlates(pb, pal.floor);
     }
     pb.solid(-2, -0.2, -2, 2, 0, 2, pal.floorSurface);
   }
@@ -318,9 +318,13 @@ function floorTile(p: PieceParams, rng: Rng, m: Materials, grate: boolean): Piec
 function ceilingTile(p: PieceParams, rng: Rng, m: Materials, withPipes: boolean): PieceOutput {
   const pb = new PieceBuilder();
   const pal = resolvePalette(p, m);
+  const acoustic = pal.ceiling === m.officeCeiling;
+  if (boolParam(p, 'patina', false)) {
+    pal.ceiling = patina(pal.ceiling, 'ceiling');
+    pal.trim = patina(pal.trim, 'trim');
+  }
   const h = height(p);
-  pb.add(slab(4, 0.12, 4), pal.ceiling, at(0, h + 0.06, 0));
-  for (const z of [-1, 1]) pb.add(rounded(4, 0.2, 0.22, 0.02), pal.trim, at(0, h - 0.1, z));
+  ceilingBay(pb, h, pal.ceiling, pal.trim, acoustic);
   pb.solid(-2, h, -2, 2, h + 0.12, 2);
   if (withPipes) {
     pipeRun(pb, m, [V(-1.3, h - 0.38, -2), V(-1.3, h - 0.38, 2)], 0.12, pal.trim, h, 2, pal.trim);
@@ -340,6 +344,17 @@ type WallStyle = 'plain' | 'panel' | 'window' | 'tall' | 'screen' | 'glass' | 'v
 function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): PieceOutput {
   const pb = new PieceBuilder();
   const pal = resolvePalette(p, m);
+  const worn = boolParam(p, 'worn', false);
+  if (worn && (style === 'plain' || style === 'panel')) {
+    pal.wallMain = wornPaint(pal.wallMain);
+    pal.wallAlt = wornPaint(pal.wallAlt);
+    if (boolParam(p, 'patina', false)) {
+      pal.wallMain = patina(pal.wallMain, 'wall');
+      pal.wallAlt = patina(pal.wallAlt, 'wall');
+      pal.trim = patina(pal.trim, 'trim');
+      pal.metal = patina(pal.metal ?? m.steelBrushed, 'trim');
+    }
+  }
   const h = height(p);
   const f = wallFrame(0, -HALF + WALL_T, 0);
   const o = { length: 4, height: h, depth: WALL_T - WALL_INSET, pilaster: true, pal };
@@ -356,9 +371,13 @@ function wallTile(p: PieceParams, rng: Rng, m: Materials, style: WallStyle): Pie
   } else {
     if (boolParam(p, 'ward', false)) galleryGlassFrame(pb, m, f, h, 'ward', boolParam(p, 'callPanel', false));
     else if (boolParam(p, 'observation', false)) galleryGlassFrame(pb, m, f, h, 'gallery', boolParam(p, 'plaque', false));
-    else partitionFrame(pb, m, f, h, pal, boolParam(p, 'antiGlare', false));
+    else {
+      const slim = boolParam(p, 'antiGlare', false);
+      partitionFrame(pb, m, f, h, pal, slim);
+      partitionTrim(pb, m, f, pal.trim, slim, boolParam(p, 'blind', false));
+    }
     const pane = boolParam(p, 'antiGlare', false) ? m.antiGlareGlass : m.glass;
-    glassPane(pb, pane, f, boolParam(p, 'oneWay', false));
+    glassPane(pb, worn ? wipedGlass(pane) : pane, f, boolParam(p, 'oneWay', false));
   }
   if (style === 'vent') wallVent(pb, m, inFrame(f, 0.9, 0.55, 0.0), pal.trim);
   if (style === 'plain' || style === 'panel' || style === 'vent') {
@@ -391,7 +410,8 @@ function partitionFrame(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, h: num
   pb.add(rounded(4, 0.35, 0.2, 0.02), wall, inFrame(f, 0, 0.175, -0.1));
   pb.add(rounded(4, 0.12, 0.2, 0.02), trim, inFrame(f, 0, 2.6, -0.1));
   if (h > 2.7) pb.add(slab(4, h - 2.66, 0.2), wall, inFrame(f, 0, (h + 2.66) / 2, -0.1));
-  for (const x of [-1.95, -0.65, 0.65, 1.95]) {
+  // The anti-glare partition has two wide viewing panes with a single narrow join.
+  for (const x of slim ? [-1.95, 0, 1.95] : [-1.95, -0.65, 0.65, 1.95]) {
     const bar = slim && Math.abs(x) < 1 ? rounded(0.025, 2.3, 0.03, 0.005) : rounded(0.1, 2.3, 0.22, 0.02);
     pb.add(bar, trim, inFrame(f, x, 1.45, -0.1));
   }
@@ -417,43 +437,31 @@ function glassPane(pb: PieceBuilder, material: THREE.MeshPhysicalMaterial, f: TH
 
 /** Wall vent with a spinning fan; its frame faces +Z in the given frame. */
 function wallVent(pb: PieceBuilder, m: Materials, f: THREE.Matrix4, trim: THREE.Material = m.steel): void {
-  for (const dy of [-0.28, 0.28]) pb.add(rounded(0.62, 0.06, 0.08, 0.01), trim, inFrame(f, 0, dy, 0.04));
-  for (const dx of [-0.28, 0.28]) pb.add(rounded(0.06, 0.62, 0.08, 0.01), trim, inFrame(f, dx, 0, 0.04));
-  pb.add(slab(0.5, 0.5, 0.015, 0.4), m.grating, inFrame(f, 0, 0, 0.05));
-  pb.add(slab(0.5, 0.5, 0.01), m.black, inFrame(f, 0, 0, -0.1));
-  const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12).rotateX(PI / 2)];
-  for (let k = 0; k < 4; k++) {
-    const a = (k * PI) / 2;
-    const blade = new THREE.BoxGeometry(0.06, 0.2, 0.006);
-    blade.rotateY(0.4);
-    blade.translate(0, 0.12, 0);
-    blade.rotateZ(a);
-    parts.push(blade.toNonIndexed());
+  ventRim(pb, inFrame(f, 0, 0, 0.038), 0.62, 0.62, 0.06, 0.075, trim, m.steelDark);
+  // The wall plate projects 40 mm into the room. Keep the rotor between it and the wire guard.
+  pb.add(slab(0.51, 0.51, 0.004), m.black, inFrame(f, 0, 0, 0.043));
+  pb.add(new THREE.RingGeometry(0.226, 0.248, 32), trim, inFrame(f, 0, 0, 0.05));
+  for (const r of [0.087, 0.149, 0.21]) {
+    pb.add(new THREE.TorusGeometry(r, 0.005, 5, 28), trim, inFrame(f, 0, 0, 0.074));
   }
-  const merged = mergeFan(parts);
-  const fan = new THREE.Mesh(merged, m.steel);
-  fan.applyMatrix4(inFrame(f, 0, 0, -0.03));
+  for (let i = 0; i < 4; i++) pb.add(slab(0.01, 0.504, 0.008), trim, inFrame(f, 0, 0, 0.069, 0, 0, i * PI / 4));
+  const blades = new MergeBuilder();
+  blades.add(new THREE.CylinderGeometry(0.052, 0.048, 0.017, 20), m.steel, at(0, 0, 0, PI / 2));
+  for (let i = 0; i < 6; i++) {
+    const blade = new THREE.RingGeometry(0.038, 0.222, 8, 3, 0, 0.63);
+    const pos = blade.getAttribute('position');
+    for (let j = 0; j < pos.count; j++) {
+      const r = Math.hypot(pos.getX(j), pos.getY(j));
+      const angle = Math.atan2(pos.getY(j), pos.getX(j));
+      pos.setXYZ(j, r * Math.cos(angle - r * 1.9), r * Math.sin(angle - r * 1.9), 0.013 * (angle - 0.31));
+    }
+    blade.computeVertexNormals();
+    blades.add(blade, m.steel, at(0, 0, 0, 0, 0, i * PI / 3));
+  }
+  const fan = blades.build('vent-rotor');
+  fan.applyMatrix4(inFrame(f, 0, 0, 0.055));
   pb.dynamic(fan);
-  pb.tick((_t, dt) => {
-    fan.rotateZ(dt * 9);
-  });
-}
-
-function mergeFan(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const list = parts.map((g) => (g.index ? g.toNonIndexed() : g));
-  const total = list.reduce((n, g) => n + g.getAttribute('position').count, 0);
-  const pos = new Float32Array(total * 3);
-  const nor = new Float32Array(total * 3);
-  let o = 0;
-  for (const g of list) {
-    pos.set(g.getAttribute('position').array as Float32Array, o * 3);
-    nor.set(g.getAttribute('normal').array as Float32Array, o * 3);
-    o += g.getAttribute('position').count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  return out;
+  pb.tick((_t, dt) => fan.rotateZ(dt * 9));
 }
 
 // ------------------------------------------------------------------ door frame
@@ -518,6 +526,11 @@ export function doorFrame(pb: PieceBuilder, m: Materials, width: number, h: numb
   const trimBack = mats.trimBack ?? trim;
   const splitTrim = trimBack !== trim;
   const trimOf = (fz: number): THREE.Material => (fz > 0 ? trim : trimBack);
+  doorFinishes();
+  for (const fz of [-1, 1]) {
+    const finish = trimOf(fz);
+    doorCasing(pb, at(0, 0, z, 0, fz > 0 ? 0 : PI), finish === m.steelBrushed ? nickel : finish, m.black);
+  }
   for (const s of [-1, 1]) {
     if (splitTrim) {
       for (const fz of [-1, 1]) pb.add(rounded(0.32, 2.76, 0.3, 0.03), trimOf(fz), at(s * 1.16, 1.38, z + fz * 0.15));

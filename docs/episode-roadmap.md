@@ -109,28 +109,27 @@ See the [Surface Relay handoff](episode-3-surface-relay.md) for the gameplay-led
      - The Stalker strikes the risers on Decks 1, 3, 5 and 7, taking out the lights as it climbs. Its roar and pounding steps carry up the shaft. Okafor and Giles shout in panic, spurring it on.
      - A catch returns Tomas to the secured foot. Giles sprints from the first flight and fires from Deck 9 when the Stalker charges up 8B. Once both men clear the span, the stairs shear away. The Stalker catches the rail, slips and dies on 4B. The broken edge remains open.
   4. **The Conservatory (Deep-Sea Forest / Arboretum Dome):**
-     - **The sanctuary.** Follow Giles to his bench or explore the garden. He hails Heins and Jay twice, gets static and answers Tomas. Leave early or take the north ramp together after the conversation.
-     - **Signals entrance.** An orange telephone rings across the west doorway. A low swell precedes scraping inside the duct. The grille buckles and the receiver drops. The ringing stops. This is the first sign of a second, unseen threat.
+     - **The sanctuary.** Visit the café and empty potting shed or follow Giles to his bench. He hails Heins and Jay twice, gets static and answers Tomas. Leave early or take the north ramp together after the conversation.
+     - **Signals entrance.** An orange telephone rings across the west doorway. A low swell precedes a scrape transmitted through the hull and ductwork. The grille buckles and the receiver drops. This is the first hint of the Shepherd outside.
   - **Between 4 and 5: the Signals wing, "Left Outside" `[Decided 2026-12-09, openspec ep03-left-outside]`:** a side wing off the airlock, about the staff Hale locked out when he crossed the bridge and cut its power.
      - **Signals Exchange:** Okafor patches the seven held calls and hears them. He will not listen to 04 (Medbay, 09:29). 07 (09:43) is Hale's assistant outside his door, then knocking. A dead operator is a little different every time the player looks back.
      - **"See to her first":** Okafor stitches the assistant, **Mina Castell**, in a full-screen scene while her friend **Elias**, the Episode 1 admin analyst, dies and turns behind him, heard and not seen. It repeats the welder in Okafor's past (`docs/characters.md`). Okafor has to shoot him with a dead guard's pistol.
      - **The transfer** (`ep03-rootworks-to-relay`, replacing three breakers): one breaker by the waiting room puts the wing dark and brings the dead staff up. Okafor and Giles cross to the front office, whose exit confirms power and frees Mina. The wing now runs forward: board, waiting room behind glass beside it, front office, bridge.
      - **On the way to Hale's door:** a skippable conversation that starts on the bridge approach and runs while walking. Okafor tells the welder's story, here and nowhere earlier. The same scrape passes overhead toward Hale and flexes the metal vent.
-     - **Mina and Hale:** when he begs to be let out: "I'm sorry, Director. All clearances are paused."
+     - **Mina and Hale.** At the open door Tomas overhears the Episode 1 Topside call. When Hale begs Mina to let him out, she tells him he locked it from inside.
      - **Planted for Episode 5:** Hale's private lift in his front office, one seat, no power.
   5. **Ocean Glass Skybridge -> Fresh Terminals -> Director Hale -> Surface Relay:**
-     - Cross toward Hale using **fresh terminal puzzles / new interactive menus** (Acoustic/Signal Lock oscilloscope terminal to drop Tokyo's `1.9 s` carrier hold and flush the 7 queued distress packets, and Hale's Booth Override / Security Log terminal).
-     - **Hale’s sealed booth.** The duct gives way above the booth. Hale runs to the partition and pleads with Mina as impacts spread cracks through the ocean pane. Mina finishes her answer before the window breaks. Hale is swept away while the gallery stays dry.
-     - **Visual tech prerequisite `[Decided]`:** Revisit and improve the **glass-crack shader/texture** before building Hale's window breach (current cracks look poor on large panes like the Juggernaut vault window `W5b`, whereas `R08` Med Lab's cracked glass works well and should be the quality bar).
+     - The gallery looks into the director’s sealed booth. Hale speaks through the intercom. After the flood interlock releases, use Signal Lock to drop Tokyo’s `1.9 s` carrier hold and flush the seven distress packets.
+     - **Hale’s sealed booth.** The upward survey light briefly catches the Shepherd in the blue water. It strikes the ocean pane from outside. Hale begs at the partition. Mina finishes her answer before the pane ruptures. The water takes Hale while the partition keeps the gallery dry. The Stalker remains dead on 4B.
+     - **Hale’s last beat.** His composure breaks when he sees the shadow. He pleads for his own release. Mina answers him with the clearance policy he used against the staff.
   6. **Episode 3 Ending & Credits `[Decided]`:**
      - **No area-transition ending** (avoid making every episode end on a vehicle/lift transition).
      - With the Main Stairwell collapsed and the flood interlock sealed behind Hale's booth, **Giles and Okafor remain stranded upstairs in the Relay Dome** — alive, with working station cameras and comms, watching the distress buoy rise into the dark ocean as the first surface static answers back.
      - **Credits roll over pure ambient noise — no music** (just the deep-sea hull flexes, dome/relay ambience, and quiet post-dialogue stillness).
      - **Episode 4 handoff:** Giles and Okafor stay active as **Mission Control / voices on radio & station cameras** during Jay and Heins's parallel Episode 4 run (relaying Nick Cousineau's surface traffic and giving Okafor live eyes on the feeds when Jay and Heins encounter risen Priya).
-     - **Mina stays with them** `[Decided]`, at the cameras with Okafor's notebook, until Episode 5's opening (below).
+     - **Mina stays with them** `[Decided]` until Episode 5’s opening. At the cameras she opens Okafor’s notebook and writes Elias’s name.
 - **Open Episode 3 / Series Questions `[Open]`:**
   - **The *Rogue One* flash-forward call + signature sound `[Decided: save for later]`:** Hold this strong narrative card for a later episode — do **not** spend it on Hale. `[Proposed]` Episode 6's cold open.
-  - **Director Hale's tone:** Dying unrepentant vs. cracking with too-late remorse before the breach.
   - **Reunion mechanism `[Decided]`:** `LIFT 01`, freed by Jay with the full-access card at the end of Episode 4 (see "The lift" there).
 
 ### Episode 4 — Parallel Timeline: Jay & Katie Heins on the Upper Deck

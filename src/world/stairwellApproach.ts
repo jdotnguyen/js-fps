@@ -389,7 +389,16 @@ function makeWallTexture(): THREE.Texture {
   );
 }
 
-/** 2.4 m of sealed concrete: saw-cut slab joints, aggregate, scuffs and standing water. */
+/** Local darkening at the drain elbow and the trench, baked into the existing
+ * floor vertices. The 2.4 m concrete texture repeats across the whole walk. */
+const shadeFloor: Shade = (p, n, a, emit, out) => {
+  shadeHall(p, n, a, emit, out);
+  const elbow = 1 - smooth(Math.hypot(p.x - (XL + 0.36), (p.z + 8.72) * 0.67), 0.2, 1.04);
+  const trench = 1 - smooth(Math.abs(p.x - 41.55), 0.31, 0.55 + 0.38 * hallNoise(p.x, 0, p.z));
+  out.multiplyScalar(1 - 0.32 * Math.max(elbow, trench));
+};
+
+/** 2.4 m of sealed concrete with saw-cut joints, aggregate and scuffs. */
 function makeFloorTexture(): THREE.Texture {
   const S = 512;
   return repeating(
@@ -406,12 +415,6 @@ function makeFloorTexture(): THREE.Texture {
         const v = Math.floor(70 + r() * 110);
         ctx.fillStyle = `rgba(${v},${v + 4},${v + 2},0.28)`;
         ctx.fillRect(r() * S, r() * S, 1 + r() * 1.5, 1 + r() * 1.5);
-      }
-      // Standing water: darker, smoother patches the lamps catch.
-      for (let i = 0; i < 8; i++) {
-        const x = r() * S;
-        const y = r() * S;
-        for (let j = 0; j < 5; j++) blot(ctx, S, x + (r() - 0.5) * 90, y + (r() - 0.5) * 140, 30 + r() * 60, 40 + r() * 90, 'rgba(30,38,38,0.32)');
       }
       // Trolley wheel and boot scuffs along the walk.
       ctx.lineCap = 'round';
@@ -692,7 +695,7 @@ function buildTrolley(plain: Baker): void {
   rod(plain, 0x6f8b86, 0.035, 0.2, 'y', [-0.16, 1.06, -0.34], { parent: T, radial: 8 });
 }
 
-/** Haze between the frames, cones under the lamps, halos and the wet floor's reflections. */
+/** Haze between the frames, cones under the lamps, halos and spill on the concrete. */
 function buildAtmosphere(glow: Baker): void {
   // Haze thickening toward the far end.
   const hazeCards = [[-7, 0.012], [-10.5, 0.016], [-14, 0.024], [-17.5, 0.036], [-19.4, 0.062], [-21.4, 0.13]] as const;
@@ -710,8 +713,7 @@ function buildAtmosphere(glow: Baker): void {
   }
   card(glow, C.exit, 0.9, 0.4, 0.18, [CX, EXIT_Y, BULKHEAD_Z + 0.32]);
 
-  // Reflections on the wet floor: where each light's mirror image meets the floor as this lens sees it,
-  // smeared along the walk as a rough wet surface does.
+  // The fixed lens sees each reflected lamp where its mirror image meets the floor.
   const floorFlat: V3 = [-Math.PI / 2, 0, 0];
   const mirror = (x: number, y: number, z: number): [number, number] => {
     const t = CAM.y / (CAM.y + y);
@@ -760,7 +762,7 @@ export function buildStairwellApproach() {
   });
 
   const walls = new Baker(shadeHall);
-  const floor = new Baker(shadeHall);
+  const floor = new Baker(shadeFloor);
   const grate = new Baker(shadeHall);
   const plain = new Baker(shadeHall);
   const glow = new Baker(shadeGlow);

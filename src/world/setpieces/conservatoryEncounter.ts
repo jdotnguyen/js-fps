@@ -1,3 +1,4 @@
+import { benchContacts } from './conservatory/bench.ts';
 import type { SetPiece, SetPieceActors } from './types.ts';
 
 export type ConservatoryState = 'breather' | 'cleared';
@@ -25,6 +26,8 @@ export function createConservatoryEncounter(): SetPiece {
       const room = level.roomGroup('C01_conservatory');
       if (!room) return null;
       const { events } = level;
+      const seat = level.anchor?.('cons_bench');
+      const contacts = seat && benchContacts(room, seat);
       const bench = level.anchor?.('cons_bench_player')?.pos ?? { x: 2.75, y: 30.812, z: -38.1 };
       let actors: SetPieceActors | null = null;
       let walking = false;
@@ -79,27 +82,31 @@ export function createConservatoryEncounter(): SetPiece {
       return {
         setActors(next) { actors = next; },
         update(dt, feet) {
+          const pose = actors?.pose?.('giles');
+          contacts?.update(dt, pose === 'sit_giles_bench', pose === 'sit_giles_brace');
           const p = actors?.playerFeet?.() ?? feet;
           // Past the north edge of the clearing, give him the whole path to catch up.
           if (p && p.z < -46) leaveBench();
           if (leaving && standTime >= 0) {
             standTime += dt;
-            if (standTime > 0.1) {
+            // Let him stow the radio, put his weight on his hands and rise
+            // before squad follow takes the body back from the seated actor.
+            const seated = pose === 'sit_giles_bench' || pose === 'sit_giles_brace';
+            if ((standTime > 0.1 && !seated && pose !== 'idle') || standTime >= 3.6) {
               standTime = -1;
               events.emit('conservatory:sanctuary', { beat: 'follow' });
             }
           }
           if (!waiting) return;
           wait += dt;
-          const giles = actors?.feet('giles');
-          const seat = level.anchor?.('cons_bench')?.pos;
-          if (giles && seat && Math.hypot(giles.x - seat.x, giles.z - seat.z) > 0.5) return;
+          if (pose && pose !== 'sit_giles_bench') return;
           if (wait < 8 && (!p || Math.hypot(p.x - bench.x, p.z - bench.z) > 3.5)) return;
           waiting = false;
           events.emit('conservatory:sanctuary', { beat: 'bench' });
         },
         reset,
         dispose() {
+          contacts?.dispose();
           for (const fn of off) fn();
         },
       };
