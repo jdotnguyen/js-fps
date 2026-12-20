@@ -314,3 +314,16 @@ Voice generation SHALL NOT destroy an earlier raw batch recording. When a new re
 #### Scenario: Two retakes for one speaker
 - **WHEN** a speaker's lines are retaken twice, in separate runs
 - **THEN** both raw recordings exist afterwards, and re-splitting without new voice requests uses the newer one
+
+### Requirement: Clue words show in clue yellow
+A line's text MAY mark words as a clue by wrapping them in single asterisks. Its subtitle SHALL show those words bold and
+in a clue yellow that differs from every speaker's name colour, and SHALL NOT show the asterisks. Text with no marks, or an
+unpaired asterisk, SHALL show as written.
+
+#### Scenario: Jay notices the worn cap
+- **WHEN** the line `"Thumb's worn the paint off *right there*."` plays with subtitles on
+- **THEN** the subtitle reads "Thumb's worn the paint off right there." with "right there" bold and in clue yellow
+
+#### Scenario: Unpaired asterisk
+- **WHEN** a line's text is `"Level *3 only"`
+- **THEN** the subtitle shows `Level *3 only` unchanged
