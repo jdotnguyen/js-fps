@@ -117,7 +117,7 @@ test('gates take the most restrictive answer across modules', async () => {
   let armed = true;
   const runner = new EpisodeSessionRunner([
     fake('allows', 'lvl', log, () => ({ gates: { sidearm: () => true, paFree: () => true, squad: () => 'with', playerBody: () => true } })),
-    fake('blocks', 'lvl', log, () => ({ gates: { sidearm: () => armed, paFree: () => false, squad: () => 'hidden' } })),
+    fake('blocks', 'lvl', log, () => ({ gates: { sidearm: () => armed, paFree: () => false, tutorials: () => false, markers: () => false, squadReady: () => false, squadVisible: () => false, squad: () => 'hidden' } })),
     fake('none', 'lvl', log),
   ]);
   await runner.load(start);
@@ -128,6 +128,10 @@ test('gates take the most restrictive answer across modules', async () => {
   assert.equal(runner.paFree(), false);
   assert.equal(runner.squad(), 'hidden');
   assert.equal(runner.playerBody(), true);
+  assert.equal(runner.tutorials(), false);
+  assert.equal(runner.markers(), false);
+  assert.equal(runner.squadReady(), false);
+  assert.equal(runner.squadVisible(), false);
 });
 
 test('with no module every gate allows, and a static squad rule holds before wiring', async () => {
@@ -136,6 +140,10 @@ test('with no module every gate allows, and a static squad rule holds before wir
   assert.equal(empty.paFree(), true);
   assert.equal(empty.squad(), 'with');
   assert.equal(empty.playerBody(), true);
+  assert.equal(empty.tutorials(), true);
+  assert.equal(empty.markers(), true);
+  assert.equal(empty.squadReady(), true);
+  assert.equal(empty.squadVisible(), true);
   assert.equal(empty.menuButtons(), null);
   assert.deepEqual(empty.view({ dt: 0, time: 0, flying: false }), {});
 

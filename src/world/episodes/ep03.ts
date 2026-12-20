@@ -20,7 +20,6 @@ export const pieces = [
   ...SIGNALS_WING_PIECES, ...FOLIAGE_SCATTER_PIECES, ...SKYBRIDGE_PROPS,
 ];
 export const scenes = [stairwellChase, conservatoryEncounter, signalsWing, relayClimax];
-export const sessions = {};
 export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [{
   id: 'ep03.signalsVoices',
   applies: level => level.source.rooms.some(room => room.id === 'E02_signals_exchange'),

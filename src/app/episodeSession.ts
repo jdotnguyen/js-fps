@@ -65,7 +65,8 @@ export interface SessionJump {
 /** A module's debug jumps, read before anything is wired (the start room, the entry audio plan). */
 export interface SessionJumpTable {
   readonly delayMs?: number;
-  readonly openingPlayed?: boolean;
+  readonly initialFlags?: SessionJump['flags'];
+  readonly snapPacers?: boolean;
   /** Flags every jump of the table deletes first (story flags, `obj:`, `read:`, `gave:` and `held:` ones included). */
   readonly clearFlags: readonly string[];
   /** Items every jump of the table takes away first. */

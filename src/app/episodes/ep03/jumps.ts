@@ -2,6 +2,7 @@ import type { SessionJump, SessionJumpTable } from '../../episodeSession.ts';
 
 // These jumps used to follow the station finale in one cumulative table. Preserve the flags saved by those landings.
 const carried = {
+  introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true,
   contact_done: true, cover_done: true, 'weapon:shotgun': true, armory_open: true, glass_near: true, sec_done: true,
   medlab_open: true, tunnel_started: true, valve_done: true, station_power: 'backup', r11_powered: true, climax_done: true,
   r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true,

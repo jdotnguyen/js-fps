@@ -44,4 +44,4 @@ for (const [key, target, add, scene] of steps) {
   };
 }
 
-export const stationJumps: SessionJumpTable = { jumps, clearFlags: [], takeItems: [], delayMs: 400, openingPlayed: false };
+export const stationJumps: SessionJumpTable = { jumps, clearFlags: [], takeItems: [], delayMs: 400 };

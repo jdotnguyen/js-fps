@@ -165,6 +165,8 @@ function jumpTable(): Record<string, SessionJump> {
 
 /** Episode 2's jumps, as its research wing session module carries them. */
 export const EP02_JUMPS: SessionJumpTable = {
+  initialFlags: { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true },
+  snapPacers: true,
   clearFlags: [
     ...FREIGHT_FLAGS,
     ...WING_STORY_FLAGS,

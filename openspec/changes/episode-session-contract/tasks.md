@@ -54,8 +54,8 @@ Model and effort: Opus, high for groups 1 to 7 (a large refactor of shared code)
 
 ## 8. Episode 5 and closing (phase 5; after groups 5 to 7)
 
-- [ ] 8.1 Port `south` to a session module in `src/app/episodes/ep05/`; verify with `npm run typecheck`, `npm test -- ep05 src/game/southLine.test.ts` and a browser check of the South Line jumps on a scoped Episode 5 copy
-- [ ] 8.2 Delete the `sessions` export from every episode world file and `all.ts`, and replace the guard's ported list with "no episode id and no import under an episode folder"; verify with `npm run typecheck` and the guard
+- [x] 8.1 Port `south` to a session module in `src/app/episodes/ep05/`; verify with `npm run typecheck`, `npm test -- ep05 src/game/southLine.test.ts` and a browser check of the South Line jumps on a scoped Episode 5 copy
+- [x] 8.2 Delete the `sessions` export from every episode world file and `all.ts`, and replace the guard's ported list with "no episode id and no import under an episode folder"; verify with `npm run typecheck` and the guard
 - [ ] 8.3 Run `npm test` and `npm run build`; verify both pass
 
 ## Workflow follow-up

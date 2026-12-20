@@ -45,7 +45,6 @@ export const pieces = [
   ...WARD_STATION_PROPS,
 ];
 export const scenes = [labBFloor, labBPane, r06CeilingClaw];
-export const sessions = {};
 export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [{
   id: 'ep01.commons',
   applies: level => level.source.id === 'slice01',

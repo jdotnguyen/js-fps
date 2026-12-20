@@ -26,5 +26,4 @@ export const pieces = [
   ...FIELD_ART_PIECES,
 ];
 export const scenes = [freightStorage, synthesisHide, spineDebris];
-export const sessions = {};
 export { sessionModules } from '../../app/episodes/ep02/sessionModules.ts';

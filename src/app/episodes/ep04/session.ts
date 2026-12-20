@@ -31,6 +31,7 @@ function wire(s: Services, visit: Visit): SessionHooks {
 
   return {
     gates: {
+      squad: () => level.source.rooms.some(r => r.id === 'U14') ? 'hidden' : 'with',
       sidearm: () => !artReview && level.currentRoomId() !== 'U10',
       tutorials: () => !(game.flags.ud_split && !game.flags.ud_defeated),
       markers: () => !(level.currentRoomId() === 'U10' && player.body.z > 8.8),

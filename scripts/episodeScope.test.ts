@@ -53,10 +53,11 @@ test('a typo or absent test list cannot silently start a full run', () => {
 });
 
 test('the full registry includes each episode definition once and keeps duplicate ID checks', async () => {
-  const { pieces, scenes, sessions } = await import('../src/world/episodes/all.ts');
+  const { pieces, scenes, sessionModules } = await import('../src/world/episodes/all.ts');
   const { KitRegistry } = await import('../src/world/registry.ts');
   const { SHARED_PIECES } = await import('../src/world/kit/shared.ts');
   const seen = new Set<string>();
+  const moduleIds = new Set<string>();
   for (const id of episodeIds) {
     const entry = await import(new URL('../src/world/episodes/' + id + '.ts', import.meta.url).href);
     for (const piece of entry.pieces) {
@@ -65,8 +66,13 @@ test('the full registry includes each episode definition once and keeps duplicat
       seen.add(piece.id);
     }
     for (const scene of entry.scenes) assert.ok(scenes.includes(scene), id + ': missing ' + scene.id);
-    for (const [key, loader] of Object.entries(entry.sessions)) assert.equal(Reflect.get(sessions, key), loader);
+    for (const mod of entry.sessionModules) {
+      assert.ok(sessionModules.includes(mod), id + ': missing session module ' + mod.id);
+      assert.ok(!moduleIds.has(mod.id), 'session module registered twice: ' + mod.id);
+      moduleIds.add(mod.id);
+    }
   }
+  assert.equal(moduleIds.size, sessionModules.length);
   assert.equal(seen.size, pieces.length);
   const defs = [...SHARED_PIECES, ...pieces];
   assert.doesNotThrow(() => new KitRegistry({ glb: {} }, defs));
@@ -91,12 +97,15 @@ function reachedFrom(entry: string, world: string): Set<string> {
   return seen;
 }
 
-test('an Episode 4 scope does not reach Episode 2\'s session modules (episode-session-contract)', () => {
-  const world = (id: string) => fileURLToPath(new URL('../src/world/episodes/' + id + '.ts', import.meta.url));
-  const ep02Modules = fileURLToPath(new URL('../src/app/episodes/ep02/', import.meta.url));
-  const reached = (id: string) => [...reachedFrom(world(id), world(id))];
-  // The walk follows the lazy bodies: Episode 2's own scope reaches its freight module.
-  assert.ok(reached('ep02').some((f) => f === ep02Modules + 'freight.ts'));
-  const into = reached('ep04').filter((f) => f.startsWith(ep02Modules.endsWith(sep) ? ep02Modules : ep02Modules + sep));
-  assert.deepEqual(into, []);
+test('a scoped play session reaches only its own episode modules, including lazy bodies', () => {
+  const session = fileURLToPath(new URL('../src/app/session.ts', import.meta.url));
+  const root = fileURLToPath(new URL('../src/app/episodes/', import.meta.url));
+  for (const id of episodeIds) {
+    const world = fileURLToPath(new URL('../src/world/episodes/' + id + '.ts', import.meta.url));
+    const reached = [...reachedFrom(session, world)].filter(file => file.startsWith(root));
+    assert.ok(reached.length > 0, id + ': did not follow lazy session imports');
+    const own = resolve(root, id) + sep;
+    assert.deepEqual(reached.filter(file => !file.startsWith(own)), [], id);
+    if (id === 'ep02') assert.ok(reached.includes(own + 'freight.ts'));
+  }
 });

@@ -11,5 +11,4 @@ import * as ep05 from './ep05.ts';
 const episodes = [ep01, ep02, ep03, ep04, ep05];
 export const pieces = episodes.flatMap(episode => episode.pieces);
 export const scenes = episodes.flatMap(episode => episode.scenes);
-export const sessions = { ...ep01.sessions, ...ep02.sessions, ...ep03.sessions, ...ep04.sessions, ...ep05.sessions };
 export const sessionModules = episodes.flatMap(episode => episode.sessionModules);

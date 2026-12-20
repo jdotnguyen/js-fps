@@ -289,15 +289,8 @@ function clearSessionUi(uiRoot: HTMLElement): void {
   if (crosshair) crosshair.hidden = true;
 }
 
-/**
- * Create, asynchronously load, GPU pre-warm, and start a full 3D `PlaySession`.
- * If any step fails, partially allocated resources are disposed before rethrowing.
- */
-
 /** Seconds after a story line ends before a tutorial pop-up may open (none between the lines of one exchange). */
 const TUTORIAL_STORY_GAP = 1.5;
-/** A jump past the opening: Episode 1's opening counts as played so none of it starts. */
-const OPENING_PLAYED = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true } as const;
 
 /** Recover old saves stranded by a layout or access change. */
 function recoveredSaveEye(level: Level, save: SaveData): RecoveredEye | null {
@@ -369,8 +362,7 @@ function resolveEntryAudioState(
     const owned = opts.modules.jump(jump);
     if (owned) {
       const { table, jump: to } = owned;
-      if (table.openingPlayed !== false) Object.assign(flags, OPENING_PLAYED);
-      Object.assign(flags, to.flags);
+      Object.assign(flags, table.initialFlags, to.flags);
       pendingScenes.push(...(to.scenes ?? []), ...(to.audioScenes ?? []), ...(to.entryScenes?.(opts.search) ?? []));
       for (const id of to.doors ?? []) doorStates.set(id, 'open');
     }
@@ -388,6 +380,10 @@ function resolveEntryAudioState(
   };
 }
 
+/**
+ * Create, asynchronously load, GPU pre-warm, and start a full 3D `PlaySession`.
+ * If any step fails, partially allocated resources are disposed before rethrowing.
+ */
 export async function createPlaySession(shell: SessionShellDeps, intent: SessionIntent, preload: TitlePreload | null = null): Promise<PlaySession> {
   const { settings, saves, keymap, difficulties, itemTable, uiText, scores, audio, menuAudio, audioBytes, menuMusic, shellEvents, memProbe, launch, loading } = shell;
   const canvas = el<HTMLCanvasElement>('#game');
@@ -933,6 +929,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       flags: intent.kind === 'load' ? intent.save.flags : null,
     });
     const { profiles, models: pinnedModels } = episodeModules.cast();
+    const ambientRoom = episodeModules.ambientRoom();
     if (profiles.length) {
       const motion = await mocapPromise;
       await loadMocapPacks(motion, profiles);
@@ -966,7 +963,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         roomFoley: validatedRoomFoley,
         soundLoops: lvl.soundLoops(),
         hasSquad: !levelSolo,
-        ...(episodeModules.ambientRoom() ? { overheardRoom: episodeModules.ambientRoom()! } : {}),
+        ...(ambientRoom ? { overheardRoom: ambientRoom } : {}),
       });
       audioStreamer = new AudioSampleStreamer({
         audio,
@@ -1485,8 +1482,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         get dialogue() { return dialogue; },
         get audioStreamer() { return audioStreamer; },
       };
-      episodeModules.wire(services);
       cleanups.push(() => episodeModules.dispose());
+      episodeModules.wire(services);
     }
     solo = episodeModules.squad() === 'hidden';
     /** Hide the mates' bodies, never the squad's group: a hidden body keeps its weapon light in the scene, dark,
@@ -1773,7 +1770,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       });
       // Keep the coffee aisle clear even if Jay spends a long time in the dock.
       // The diners keep talking at their own tables until the hand-off releases control.
-      npcs.enableAmbientLife(level.spots(), room => room !== 'R02' || !!game.flags.introSeen);
+      npcs.enableAmbientLife(level.spots(), room => room !== ambientRoom || !!game.flags.introSeen);
       // The ROV's lamp follows the working hand, including after the streamed body is rebuilt.
       const inspection = level.roomGroup('R13b')?.getObjectByName('rov-inspection');
       if (inspection) inspection.userData['technician'] = () => {
@@ -2886,9 +2883,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const jump = entryJump;
       const owned = jump && level ? episodeModules.jump(jump) : null;
       if (jump && level && owned) {
-        // A jump an episode session module owns (episode-session-contract; ep02-research-wing D5, D7): Episode 1's opening
-        // counts as played so none of it starts. It first clears the story its table names (the episode's opening may
-        // already have started and spawned someone), then sets the flags before its landing.
+        // Clear any opening actors and flags the module names before applying its landing.
         const { table, jump: to } = owned;
         const off = events.on('game:mode', ({ mode }) => {
           if (mode !== 'playing') return;
@@ -2897,7 +2892,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             setTimeout(() => {
               sequences?.cancelAll();
               hud.setFade(0, 0.4);
-              if (table.openingPlayed !== false) Object.assign(game.flags, OPENING_PLAYED);
+              Object.assign(game.flags, table.initialFlags);
               for (const f of table.clearFlags) delete game.flags[f];
               for (const it of table.takeItems) inventory.take(it);
               for (const npc of to.despawn ?? []) if (npcs?.has(npc)) void npcs.command('despawn', { npc });
@@ -2921,7 +2916,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               for (const name of to.emit ?? []) events.emit(name as never, {} as never);
               episodeModules.afterJump(jump);
               // The flags came after the landing: a creature they hide goes now, as on a load, even if it is in view.
-              pacers?.snap();
+              if (table.snapPacers) pacers?.snap();
             }, table.delayMs ?? 200),
           );
         });
