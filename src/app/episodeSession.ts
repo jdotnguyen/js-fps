@@ -41,6 +41,9 @@ export interface SessionJump {
   readonly flags: Readonly<Record<string, boolean | string | number>>;
   /** A checkpoint landing instead of a named anchor. */
   readonly checkpoint?: string;
+  readonly fallbackAnchor?: string;
+  readonly scene?: { seq: string; at: string };
+  entryScenes?(search: string): readonly string[];
   /** Characters sent away, when present (they started with the level and do not belong where the jump lands). */
   readonly despawn?: readonly string[];
   /** Sequences started before the landing (a scene that puts a room as it was). */
@@ -62,6 +65,7 @@ export interface SessionJump {
 /** A module's debug jumps, read before anything is wired (the start room, the entry audio plan). */
 export interface SessionJumpTable {
   readonly delayMs?: number;
+  readonly openingPlayed?: boolean;
   /** Flags every jump of the table deletes first (story flags, `obj:`, `read:`, `gave:` and `held:` ones included). */
   readonly clearFlags: readonly string[];
   /** Items every jump of the table takes away first. */
@@ -89,7 +93,12 @@ export interface SessionModuleEntry {
 }
 
 /** The lazy half of a module (D1). */
+export type SessionStage = 'systems' | 'speech' | 'scenes';
+
 export interface SessionModuleBody {
+  /** Wire only when the services the body needs have been created. */
+  readonly stage?: SessionStage;
+  readonly ambientRoom?: string;
   wire(services: SessionServices): SessionHooks;
 }
 
@@ -124,6 +133,13 @@ export interface SessionGates {
 /** The hook points (D2). Every member is optional; the session calls each for every active module in registration order. */
 export interface SessionHooks {
   beforeGuidance?(): void;
+  scenesReady?(): void;
+  sequencesReady?(): void;
+  beforeJump?(jump: string): void;
+  relayedToPlayer?(from: THREE.Vector3): boolean;
+  talking?(): boolean;
+  beforePa?(dt: number): void;
+  afterPa?(dt: number): void;
   afterEnemies?(dt: number): void;
   beforeActors?(dt: number): void;
   afterGameRender?(): void;
@@ -168,6 +184,8 @@ export interface SessionServices {
   readonly sequences: import('../script/runtime.ts').SequenceManager | null;
   readonly guidance: import('../game/guidance.ts').Guidance | null;
   readonly gameHost: ReturnType<typeof import('../script/gameHost.ts').createGameHost>;
+  say(id: string, opts?: import('../dialogue/speech.ts').SayOptions): void;
+  freeControl(): boolean;
   readonly tutorialBlocking: boolean;
   readonly reducedGore: boolean;
   resetController(): void;

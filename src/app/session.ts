@@ -177,17 +177,8 @@ import type { ScriptSpeechOptions } from '../script/host.ts';
 import { WebAudioVoicePlayer } from '../dialogue/voicePlayer.ts';
 import { PlayerHurtAudio } from '../audio/playerHurt.ts';
 import { StoryDucker } from '../audio/storyDuck.ts';
-import { OverheardDirector } from '../ai/overheard.ts';
 import { AmbientPaDirector } from '../ai/ambientPa.ts';
-import { ConversationMurmur } from '../audio/murmur.ts';
-import { COMMONS_OPEN_FLAG, CommonsSounds } from '../audio/commonsSounds.ts';
 import { RoomFoleyDirector } from '../audio/roomFoley.ts';
-import { COOK_BREW_TUNING, CookBrew } from '../ai/cookBrew.ts';
-import { commonsStage, restoreCommons } from '../game/commonsStage.ts';
-import { GrowHall } from '../game/growHall.ts';
-import { setCommonsLunch } from '../world/commonsLunch.ts';
-import commonsDepartures from '../data/episodes/ep01/commonsDepartures.json';
-import overheardJson from '../data/episodes/ep01/overheard.json';
 import { ActLoadout } from '../game/actLoadout.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
 import { EPISODES, episode as episodeManifest, episodeAfter, episodeForLevel, loadEpisodeCredits } from './episodes.ts';
@@ -198,7 +189,6 @@ import type { CreditsRun, CreditsShowOptions } from './creditsRun.ts';
 import type { ProfileStore } from '../game/profile.ts';
 import { DEFAULT_EPISODE } from '../game/game.ts';
 import roomFoleyJson from '../data/roomFoley.json';
-import { validateOverheard } from '../data/types/overheard.ts';
 import { validateRoomFoley } from '../data/types/roomFoley.ts';
 import { Subtitles } from '../ui/hud/subtitles.ts';
 import type { LoadingScreen } from '../ui/loadingScreen.ts';
@@ -303,33 +293,6 @@ function clearSessionUi(uiRoot: HTMLElement): void {
  * Create, asynchronously load, GPU pre-warm, and start a full 3D `PlaySession`.
  * If any step fails, partially allocated resources are disposed before rethrowing.
  */
-/**
- * The debug jumps (`?jump=<key>`): where each lands (a checkpoint id, or `anchor:<id>`), the story flags it sets on top
- * of the ones before it and, for a jump into the middle of a scene, the sequence to start at a tagged step (scene-jumps).
- */
-const DEBUG_JUMPS: ReadonlyArray<readonly [string, string, Record<string, boolean | number | string>, { seq: string; at: string }?]> = [
-    ['r05', 'cp_first_contact', {}],
-    ['r06_entry', 'anchor:r06_entry_start', { contact_done: true }],
-    ['r06', 'cp_cover_me', { contact_done: true }],
-    ['r07', 'cp_security', { cover_done: true }],
-    // One beat before the surgery latch in R08 (openspec priya-backstab-at-glass D11): the rescue fast-forwarded to its
-    // end state, Jay holding the armory's shotgun.
-    ['r08_attack', 'anchor:r07_glass_jay', { 'weapon:shotgun': true }, { seq: 'sec_glass', at: 'r08_creature_in' }],
-    ['r09', 'cp_flooded', { armory_open: true, glass_near: true, sec_done: true, medlab_open: true, 'weapon:shotgun': true }],
-    // Just before the valve and the flood cutscene (overhaul-flooded-tunnel): an anchor, not a checkpoint.
-    ['r10_flood', 'anchor:r10_valve_stand', { tunnel_started: true }],
-    // Right after the valve slam, facing the R09/R11 doors just outside trig_r10_ambush.
-    ['r10_ambush', 'anchor:r10_run_stop', { valve_done: true }],
-    ['r11', 'cp_climax', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, 'weapon:shotgun': true }],
-    // Just after the Power Bay: Jay at its exit with the squad, `r11:walk_to_train` started so the R13d banter and the boarding play.
-    ['r13d', 'anchor:r11_jay_end', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, climax_done: true, 'weapon:shotgun': true }],
-    ['r15a', 'anchor:r15a_platform', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, 'weapon:shotgun': true }],
-    ['transit_ride', 'anchor:r15a_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, 'weapon:shotgun': true }],
-    ['r16', 'anchor:r16_train_exit', { tunnel_started: true, valve_done: true }],
-    ['r16b', 'anchor:r16_concourse', { tunnel_started: true, valve_done: true }],
-    ['r16_finale', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, 'weapon:shotgun': true }],
-    ['stinger_priya', 'anchor:r16_train_inside', { station_power: 'backup', contact_done: true, tunnel_started: true, valve_done: true, r11_powered: true, r15a_ready_to_depart: true, r15a_boarded: true, transit_ride_done: true, r16_finale_done: true, 'weapon:shotgun': true }],
-];
 
 /** Seconds after a story line ends before a tutorial pop-up may open (none between the lines of one exchange). */
 const TUTORIAL_STORY_GAP = 1.5;
@@ -363,8 +326,8 @@ function sessionStartRoom(level: Level, intent: SessionIntent, jump: string | nu
   if (jump) {
     // A jump an episode session module owns lands at its anchor (episode-session-contract).
     const target = modules.jump(jump)?.jump;
-    const ref = target?.anchor ? `anchor:${target.anchor}` : target?.checkpoint ??
-      (jump === 'drop' ? 'anchor:kitchen_stand' : jump === 'hydro' ? (level.anchor('cp_round_hydro') ? 'anchor:cp_round_hydro' : 'anchor:hydro_entry') : DEBUG_JUMPS.find(([k]) => k === jump)?.[1]);
+    const anchorId = target?.anchor && (level.anchor(target.anchor) ? target.anchor : target.fallbackAnchor);
+    const ref = anchorId ? `anchor:${anchorId}` : target?.checkpoint;
     if (ref?.startsWith('anchor:')) {
       const anchor = level.anchor(ref.slice(7));
       if (anchor) return roomOf(anchor.pos.x, anchor.pos.y, anchor.pos.z);
@@ -403,28 +366,13 @@ function resolveEntryAudioState(
 
   const jump = opts.jump;
   if (jump) {
-    const owned = opts.modules.jump(jump)?.jump;
-    if (jump === 'drop') {
-      Object.assign(flags, { introSeen: true, priya_met: true, briefingSeen: true, rounds_done: true });
-    } else if (jump === 'hydro') {
-      Object.assign(flags, { introSeen: true, briefingSeen: true });
-    } else if (owned) {
-      Object.assign(flags, OPENING_PLAYED, owned.flags);
-      pendingScenes.push(...(owned.scenes ?? []), ...(owned.audioScenes ?? []));
-      for (const id of owned.doors ?? []) doorStates.set(id, 'open');
-    } else {
-      const upto = DEBUG_JUMPS.findIndex(([key]) => key === jump);
-      if (upto >= 0) {
-        Object.assign(flags, { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true });
-        for (const [, , add] of DEBUG_JUMPS.slice(0, upto + 1)) Object.assign(flags, add);
-        if (level.source.id === 'slice01') pendingScenes.push('action_restore');
-        const into = DEBUG_JUMPS[upto]![3];
-        if (into) pendingScenes.push(into.seq);
-        if (jump === 'r10_ambush') pendingScenes.push('flood_alarm_restore');
-        if (jump === 'stinger_priya') pendingScenes.push('stinger_priya');
-        if (jump === 'r16_finale') pendingScenes.push('r16_restore');
-        if (jump === 'r11' && new URLSearchParams(opts.search).get('power') !== 'on') pendingScenes.push('r11_power_bay');
-      }
+    const owned = opts.modules.jump(jump);
+    if (owned) {
+      const { table, jump: to } = owned;
+      if (table.openingPlayed !== false) Object.assign(flags, OPENING_PLAYED);
+      Object.assign(flags, to.flags);
+      pendingScenes.push(...(to.scenes ?? []), ...(to.audioScenes ?? []), ...(to.entryScenes?.(opts.search) ?? []));
+      for (const id of to.doors ?? []) doorStates.set(id, 'open');
     }
     if (flags['weapon:shotgun'] === true) ownsShotgun = true;
   }
@@ -553,12 +501,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   let storyDucker: StoryDucker | null = null;
   let score: ScorePlayer | null = null;
   let speech: SpeechManager | null = null;
-  let overheard: OverheardDirector | null = null;
   let ambientPa: AmbientPaDirector | null = null;
-  let murmur: ConversationMurmur | null = null;
-  let commonsSounds: CommonsSounds | null = null;
   let roomFoley: RoomFoleyDirector | null = null;
-  let cookBrew: CookBrew | null = null;
   let sequences: SequenceManager | null = null;
   let cutscene: CutsceneController | null = null;
   let guidance: Guidance | null = null;
@@ -604,16 +548,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     sequences = null;
     speech?.stopAll();
     speech = null;
-    overheard = null;
     ambientPa = null;
-    murmur?.dispose();
-    murmur = null;
-    commonsSounds?.reset();
-    commonsSounds = null;
     roomFoley?.dispose();
     roomFoley = null;
-    cookBrew?.reset();
-    cookBrew = null;
     if (score && !shell.releaseActiveScore(score)) score.stopAll();
     score = null;
     // A credits scene prepared for an end this session never reached (ep02-ending-and-credits D6). One the credits
@@ -643,7 +580,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     audioStreamer = null;
     audio.releaseGameplayBuffers();
     audio.setOccluder(null);
-    audio.clearIntercoms();
     // Last of the audio: every stop above was immediate if held. Drop what is left of it and release.
     freeze?.dispose();
     freeze = null;
@@ -988,9 +924,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const sequenceDefs = loadSequences(sessionEpisode);
     const validatedKills = validate(validateKillTable, killsJson, 'data/kills.json');
     const validatedRoomFoley = validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json');
-    const validatedOverheard = validate(validateOverheard, overheardJson, 'data/episodes/ep01/overheard.json');
     // The episode session modules that apply to this level (episode-session-contract): selected now, wired below.
     const episodeModules = EpisodeSessionRunner.select(sessionModules, level, launch);
+    await episodeModules.load();
     const restoring = intent.kind === 'load' && episodeModules.entries.some(e => e.ignoreJumpOnLoad);
     const entryJump = launch.debug.enabled && !restoring ? new URLSearchParams(location.search).get('jump') : null;
     const savedVisit = intent.kind === 'load' ? intent.save.flags.ud_visit : null;
@@ -1033,7 +969,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         roomFoley: validatedRoomFoley,
         soundLoops: lvl.soundLoops(),
         hasSquad: !levelSolo,
-        overheardRoom: validatedOverheard.room,
+        ...(episodeModules.ambientRoom() ? { overheardRoom: episodeModules.ambientRoom()! } : {}),
       });
       audioStreamer = new AudioSampleStreamer({
         audio,
@@ -1509,9 +1445,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     };
     const earlyReset = episodeModules.entries.some(e => e.resetCastFirst);
     if (earlyReset) cleanups.push(events.on('game:restarted', resetCast));
+    let services: SessionServices | undefined;
     if (level) {
-      await episodeModules.load();
-      const services: SessionServices = {
+      services = {
+        say: (id, opts) => void say(id, opts),
+        freeControl: () => freeControl(),
         npcBody: id => npcs?.actor(id, false)?.body ?? null,
         get npcs() { return npcs; },
         get squad() { return squad; },
@@ -1929,26 +1867,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       audioBytes: () => audioBytes() + (voicePlayer?.decodedBytes() ?? 0),
     });
 
-    // Room intercoms (overhaul-priya-r08-death D25): each grille relays its source rooms while live.
-    audio.clearIntercoms();
-    const intercomGrilles = level?.intercoms() ?? [];
-    for (const g of intercomGrilles) {
-      const sources = new Set(g.sources);
-      audio.addIntercom(g.id, g.position, (p) => sources.has(level!.roomAt(p)?.data.id ?? ''), g.level);
-    }
-    const tapAt = new THREE.Vector3();
-    voicePlayer.setIntercomTap((p) => audio.intercomInputs(tapAt.set(p.x, p.y, p.z)));
-    /** Whether the player hears a live grille relaying `from`: in the grille's room or a room opening onto it. */
-    const relayedToPlayer = (from: THREE.Vector3): boolean => {
-      if (!level || intercomGrilles.length === 0) return false;
-      const here = level.roomAt(camera.position)?.data.id;
-      if (!here) return false;
-      for (const g of intercomGrilles) {
-        if (!audio.intercom(g.id)?.relays(from)) continue;
-        if (here === g.room || level.neighbours(g.room).includes(here)) return true;
-      }
-      return false;
-    };
     // voiceProject steps (voice-playback: A scene can project a voice), by NPC id.
     const projectedVoices = new Map<string, number>();
     // A "clear" projection also lifts the wall muffling and attenuation (the voice carries as if in the open).
@@ -1991,7 +1909,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const projectAt = projectedVoices.size > 0 ? projectedVoices.get(speakerId) : undefined;
       const clear = projectAt !== undefined && clearVoices.has(speakerId);
       const gain = projectAt !== undefined ? (clear ? Math.max(a.gain, 1) : a.gain) * projectionGain(distance, projectAt) : a.gain;
-      const relayed = relayedToPlayer(voiceFrom);
+      const relayed = episodeModules.relayedToPlayer(voiceFrom);
       return { gain, cutoffHz: clear ? 20000 : a.cutoffHz, distance, audible: a.level >= EARSHOT_LEVEL, ...(relayed ? { relayed } : {}) };
     };
     speech = new SpeechManager(events, dialogue, voicePlayer, { hearing });
@@ -2094,67 +2012,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     // Jay can act: not on rails or in a cutscene.
     const freeControl = (): boolean => player.alive && !player.onRails && !(sequences?.skippable ?? false);
-    /** A line is audible or a Commons pair is saying an exchange. */
-    const commonsTalk = (): boolean => speech!.speaking() !== null || overheard!.current !== null;
-    /** The intro is over, so the Commons is Jay's to walk round. */
-    const commonsOpen = (): boolean => !!game.flags[COMMONS_OPEN_FLAG];
-    // Live departures wait for an occluded view. A load or jump starts with the room already settled.
-    let breakfast: number | null = null;
-    const commonsQuiet = (): boolean => breakfast === 3 || !!game.flags.drop_started;
-    const syncCommons = (instant = false): void => {
-      if (level?.source.id !== 'slice01') return;
-      const stage = commonsStage(game.flags);
-      if (stage === breakfast && !instant) return;
-      for (let i = instant ? 0 : breakfast ?? 0; i < stage; i++) {
-        for (const npc of commonsDepartures[i]!) {
-          void npcs!.command('despawn', { npc, whenUnseen: !instant });
-        }
-      }
-      if (stage === 3) cookBrew?.interrupt(COOK_BREW_TUNING.npc);
-      if (instant) level.setFlagSource(() => game.flags);
-      setCommonsLunch(level, stage === 3);
-      breakfast = stage;
-    };
+    if (services) episodeModules.wire(services, 'speech');
+    const introOver = (): boolean => !!game.flags.introSeen;
     const currentStationPhase = (): StationPhase =>
       game.flags['station_power'] === 'backup' ? 'blackout' : game.flags['drop_started'] ? 'lockdown' : 'morning';
-
-    // The Grow Hall pair can leave their posts after the catch screen, between exchanges.
-    const growHall = level?.anchor('hydro_log') ? new GrowHall() : null;
-    if (growHall) {
-      events.on('hydro:inspect', ({ focus }) => growHall.inspect(npcs!.actor('botanist_2', false), focus));
-      events.on('level:reset', () => growHall.reset());
-    }
-
-    // The voiced station pairs/groups and solo ambient speakers (in-world-audio: Multi-room overheard).
-    const overheardData = validatedOverheard;
-    npcs!.keepInPlace(
-      overheardData.exchanges.map((x) => x.chat).filter((c): c is string => c !== undefined),
-      chat => !game.flags['drop_started'] && (chat !== 'hydro_grow' || !!growHall?.gathered ||
-        overheard?.speakingChat === chat || !!sequences?.runningIn('R12b')),
-    );
-    overheard = new OverheardDirector(overheardData, {
-      say: (id, channel) => void say(id, { channel }),
-      stop: (id) => speech!.stop(id),
-      ready: (id) => voicePlayer!.hasRecorded(dialogue.line(id)),
-      flag: (name) => !!game.flags[name],
-      setFlag: (name) => void (game.flags[name] = true),
-      playerRoom: () => level?.roomAt(camera.position)?.data.id ?? null,
-      freeControl,
-      sceneRunning: (room) => sequences?.runningIn(room) ?? false,
-      higherSpeech: () => speech!.speaking() !== null,
-      pair: (chat) => {
-        const g = npcs!.chatGroup(chat);
-        return g ? { distance: g.position.distanceTo(camera.position), free: g.free } : null;
-      },
-      solo: (npcId) => {
-        const s = npcs!.soloSpeaker(npcId);
-        return s ? { distance: s.position.distanceTo(camera.position), free: s.free } : null;
-      },
-      suspend: (chat, on) => npcs!.suspendChat(chat, on),
-    });
-    events.on('speech:ended', (e) => overheard?.lineOver(e.id, e.reason));
-    events.on('speech:dropped', (e) => overheard?.lineOver(e.id, 'dropped'));
-    events.on('game:restarted', () => overheard!.reset());
 
     // Periodic ambient Station PA announcements (in-world-audio & dialogue-channels specs).
     const allPaLines = dialogue.allLines().filter((l) => l.channel === 'pa' && l.priority === 'background');
@@ -2168,14 +2029,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         stop: (id) => speech!.stop(id),
         ready: (id) => voicePlayer!.hasRecorded(dialogue.line(id)),
         phase: currentStationPhase,
-        introOver: commonsOpen,
+        introOver,
         // Pause the background director and cut off a notice already playing. Scripted PA lines use say() directly.
         freeControl: () => freeControl() && episodeModules.paFree(),
         inCombat: () => guidance?.barks.inCombat ?? false,
         playerRoom: () => level?.roomAt(camera.position)?.data.id ?? null,
         sceneRunning: (room) => sequences?.runningIn(room) ?? false,
         higherSpeech: () => speech!.speaking() !== null,
-        overheardRunning: () => overheard!.current !== null,
+        overheardRunning: () => episodeModules.talking(),
         grilleDistance: () => {
           const g = level?.paSpeakerAt(camera.position);
           return g ? g.distanceTo(camera.position) : null;
@@ -2186,48 +2047,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     events.on('speech:dropped', (e) => ambientPa?.lineOver(e.id));
     events.on('game:restarted', () => ambientPa?.reset());
     events.on('level:reset', () => ambientPa?.reset());
-    // The other Commons conversations, and the pairs between exchanges (in-world-audio: Conversation murmur).
-    murmur = new ConversationMurmur(audio, (at) => (level ? voiceAudibility(level.voicePath(at, camera.position)).gain : 1));
-    // The room itself (in-world-audio: Chairs scrape, Cups and cutlery, Kitchen sounds, Bram makes a brew).
-    commonsSounds = new CommonsSounds(audio, { room: overheardData.room, counter: level?.anchor('counter')?.pos ?? null });
     roomFoley = new RoomFoleyDirector(audio, validatedRoomFoley);
-    npcs!.watchSpots((_, spot) => commonsSounds?.chair(spot));
-    const cookStand = level?.anchor('cook_stand');
-    const cookCoffee = level?.anchor('cook_coffee');
-    const machine = level?.anchor('coffee_machine')?.pos;
-    if (cookStand && cookCoffee && machine) {
-      cookBrew = new CookBrew(
-        {
-          cook: npcs!.routineBody(COOK_BREW_TUNING.npc),
-          introOver: commonsOpen,
-          over: commonsQuiet,
-          playerFree: () => level?.roomAt(camera.position)?.data.id === overheardData.room && freeControl(),
-          talking: commonsTalk,
-          sceneRunning: () => sequences?.runningIn(overheardData.room) ?? false,
-          soundReady: () => audio.hasSample('coffeeBrew'),
-          playSound: () => audio.play('coffeeBrew', { bus: 'sfx', position: machine, ...COOK_BREW_TUNING.sound }),
-        },
-        cookStand,
-        cookCoffee,
-      );
-      npcs!.onScripted((id) => cookBrew?.interrupt(id));
-    }
-    events.on('game:restarted', () => {
-      commonsSounds?.reset();
-      roomFoley?.reset();
-      cookBrew?.reset();
-      // The quiet restore sequence reads the reconciled flags when it replays.
-      if (level?.source.id === 'slice01') restoreCommons(game.flags);
-    });
-    // A new game or a title load puts the level back without a death restart.
-    events.on('level:reset', () => {
-      breakfast = null;
-      overheard?.reset();
-      murmur?.reset();
-      commonsSounds?.reset();
-      roomFoley?.reset();
-      cookBrew?.reset();
-    });
+    events.on('game:restarted', () => roomFoley?.reset());
+    events.on('level:reset', () => roomFoley?.reset());
 
     const episodeObjectiveFiles = import.meta.glob<Record<string, unknown>>('../data/episodes/*/objectives.json', { eager: true, import: 'default' });
     checkObjectiveIdsUnique(episodeObjectiveFiles);
@@ -2319,12 +2141,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       menuMusic.setMode(mode);
       ambience?.setMode(mode);
       propAudio?.setMode(mode);
-      murmur?.setMode(mode);
       roomFoley?.setMode(mode);
-      if (mode === 'title') {
-        commonsSounds?.reset();
-        cookBrew?.reset();
-      }
       if (mode !== 'title') {
         shellEvents.emit('game:mode', from === undefined ? { mode } : { mode, from });
       }
@@ -2755,8 +2572,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
 
     // The finale creature's CAM 10 entrance: loaded and hidden since the loading screen.
     const loadedCreature = juggernaut as Juggernaut | null; // assigned in the load's callback, which TS cannot follow
-    const tagDesks = level?.source.id === 'slice01' ? sessions.wireTagDesks(level, npcs!, events) : null;
-    if (tagDesks) cleanups.push(() => tagDesks.dispose());
+    if (services) episodeModules.wire(services, 'scenes');
     const south = level?.source.id === 'south_line' ? (await sessions.south()).wireSouthLine({
       level, game, events, interactions, player, camera, ui: uiRoot, speech: speech!, squad, npcs: npcs!,
       creature: loadedCreature, hasLine: id => dialogue.hasLine(id),
@@ -3124,44 +2940,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         });
       }
       const jump = entryJump;
-      if (jump === 'drop' && level) {
-        const off = events.on('game:mode', ({ mode }) => {
-          if (mode !== 'playing') return;
-          off();
-          timers.push(
-            setTimeout(() => {
-              sequences?.cancelAll();
-              Object.assign(game.flags, { introSeen: true, priya_met: true, briefingSeen: true, rounds_done: true });
-              restoreCommons(game.flags);
-              // Use the same settled room, TV, blinds and Voss as a third-errand checkpoint.
-              sequences?.start('quiet_restore');
-              syncCommons(true);
-              hud.setFade(0, 0.4);
-              const at = level!.anchor('kitchen_stand');
-              const door = level!.anchor('gallery_door');
-              if (!at || !door) return console.warn('[debug] jump=drop: no anchor kitchen_stand or gallery_door');
-              const yaw = Math.atan2(-(door.pos.x - at.pos.x), -(door.pos.z - at.pos.z));
-              player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), yaw);
-            }, 400),
-          );
-        });
-      }
-      if (jump === 'hydro' && level) {
-        const off = events.on('game:mode', ({ mode }) => {
-          if (mode !== 'playing') return;
-          off();
-          timers.push(
-            setTimeout(() => {
-              sequences?.cancelAll();
-              Object.assign(game.flags, { introSeen: true, briefingSeen: true });
-              hud.setFade(0, 0.4);
-              const at = level!.anchor('cp_round_hydro') ?? level!.anchor('hydro_entry');
-              if (!at) return console.warn('[debug] jump=hydro: no hydro anchor');
-              player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
-            }, 400),
-          );
-        });
-      }
       const owned = jump && level ? episodeModules.jump(jump) : null;
       if (jump && level && owned) {
         // A jump an episode session module owns (episode-session-contract; ep02-research-wing D5, D7): Episode 1's opening
@@ -3175,11 +2953,13 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             setTimeout(() => {
               sequences?.cancelAll();
               hud.setFade(0, 0.4);
-              Object.assign(game.flags, OPENING_PLAYED);
+              if (table.openingPlayed !== false) Object.assign(game.flags, OPENING_PLAYED);
               for (const f of table.clearFlags) delete game.flags[f];
               for (const it of table.takeItems) inventory.take(it);
               for (const npc of to.despawn ?? []) if (npcs?.has(npc)) void npcs.command('despawn', { npc });
               Object.assign(game.flags, to.flags);
+              episodeModules.beforeJump(jump);
+              if (to.scene) sequences?.start(to.scene.seq, { at: to.scene.at });
               for (const id of to.before ?? []) sequences?.start(id);
               for (const it of to.items ?? []) inventory.give(it, 'debug');
               for (const id of to.objectives ?? []) {
@@ -3187,7 +2967,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
                 events.emit('objective:set', { id });
               }
               for (const id of to.doors ?? []) level!.setDoor(id, 'open');
-              const at = to.anchor ? level!.anchor(to.anchor) : null;
+              const at = to.anchor ? level!.anchor(to.anchor) ?? (to.fallbackAnchor && level!.anchor(to.fallbackAnchor)) : null;
               if (at) player.placeAtEye(new THREE.Vector3(at.pos.x, at.pos.y + PLAYER_TUNING.eyeHeight, at.pos.z), at.yaw);
               if (to.checkpoint) {
                 const spot = level!.checkpointSpot(to.checkpoint);
@@ -3199,85 +2979,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
               // The flags came after the landing: a creature they hide goes now, as on a load, even if it is in view.
               pacers?.snap();
             }, table.delayMs ?? 200),
-          );
-        });
-      } else if (!visit && jump && jump !== 'drop' && jump !== 'hydro' && level) {
-        const base: Record<string, boolean | number> = { introSeen: true, briefingSeen: true, rounds_done: true, drop_started: true, drop_done: true };
-        const steps = DEBUG_JUMPS;
-        const off = events.on('game:mode', ({ mode }) => {
-          if (mode !== 'playing') return;
-          off();
-          timers.push(
-            setTimeout(() => {
-              const upto = steps.findIndex(([key]) => key === jump);
-              const key = upto >= 0 ? steps[upto]![1] : '';
-              const anchor = key.startsWith('anchor:') ? level!.anchor(key.slice(7)) : null;
-              const cp = anchor ? { pos: [anchor.pos.x, anchor.pos.y, anchor.pos.z], yaw: (anchor.yaw * 180) / Math.PI } : upto >= 0 ? level!.source.checkpoints?.find((c) => c.id === key) : undefined;
-              if (!cp) return console.warn(`[debug] jump=${jump}: use ${steps.map(([k]) => k).join(', ')}`);
-              sequences?.cancelAll();
-              hud.setFade(0, 0.4);
-              Object.assign(game.flags, base);
-              for (const [, , add] of steps.slice(0, upto + 1)) Object.assign(game.flags, add);
-              if (level!.source.id === 'slice01') sequences?.start('action_restore');
-              // A jump into a scene starts it at its tag before Jay is placed, so the landing wins over any place the
-              // fast-forwarded steps put him.
-              const into = steps[upto]![3];
-              if (into) sequences?.start(into.seq, { at: into.at });
-              if (jump === 'r11' && new URLSearchParams(location.search).get('power') === 'on') {
-                events.emit('r11:power_up' as never, {} as never);
-              }
-              if (jump === 'r16' || jump === 'r16b') {
-                const r16mode = new URLSearchParams(location.search).get('r16mode');
-                if (r16mode === 'blackout') {
-                  level!.tintRoomLights('R16a', 'black');
-                  level!.tintRoomLights('R16b', 'black');
-                  events.emit('transit:r16_beacons' as never, { on: false } as never);
-                } else if (r16mode === 'emergency') {
-                  level!.tintRoomLights('R16a', 'black');
-                  level!.tintRoomLights('R16b', 'black');
-                  for (const id of ['r16a_beacon_n', 'r16a_beacon_s']) {
-                    level!.setLight(id, 'alarm', '#ff2218', 1);
-                  }
-                  events.emit('transit:r16_beacons' as never, { on: true } as never);
-                }
-              }
-              player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), ((cp.yaw ?? 0) * Math.PI) / 180);
-              if (jump === 'r06_entry') level!.setDoor('D_R05_R06', 'open');
-              if (jump === 'r13d') {
-                level!.setDoor('D_R13d_R11', 'open');
-                level!.setDoor('D_R13d_R15a', 'closed');
-                // Scripted walks take ownership before the squad's first placement tick.
-                // Start at the same marks as the end of the Power Bay scene.
-                void npcs?.command('npcMoveTo', { npc: 'giles', to: 'anchor:r11_giles_task', instant: true });
-                void npcs?.command('npcMoveTo', { npc: 'okafor', to: 'anchor:r11_okafor_end', instant: true });
-                events.emit('r11:walk_to_train' as never, {} as never);
-              }
-              if (jump === 'r15a') {
-                void npcs?.command('npcMoveTo', { npc: 'giles', to: 'anchor:r15a_giles_console', instant: true });
-                void npcs?.command('npcMoveTo', { npc: 'okafor', to: 'anchor:r15a_okafor_console', instant: true });
-              }
-              if (jump === 'r10_ambush') {
-                // Face west toward D_R09_R10 & D_R10_R11 with the post-valve alarm active so walking forward triggers r10_ambush immediately.
-                player.placeAtEye(new THREE.Vector3(cp.pos[0], cp.pos[1] + PLAYER_TUNING.eyeHeight, cp.pos[2]), Math.PI / 2);
-                sequences?.start('flood_alarm_restore');
-              }
-              if (jump !== 'r16_finale' && jump !== 'stinger_priya') squad!.requestPlacement();
-              if (jump === 'stinger_priya') {
-                hud.setFade(1, 0);
-                sequences?.start('stinger_priya');
-              }
-              // The same scene a load at `cp_r16_arrived` plays: the squad in Car B, R16 dark, then the finale.
-              if (jump === 'r16_finale') sequences?.start('r16_restore');
-              // The Power Bay scene starts from its door, which this jump lands beyond.
-              if (jump === 'r11' && new URLSearchParams(location.search).get('power') !== 'on') sequences?.start('r11_power_bay');
-              if (jump === 'transit_ride') {
-                if (new URLSearchParams(location.search).get('raw') === '1' || !sequences) {
-                  events.emit('transit:start_ride' as never, {} as never);
-                } else {
-                  events.emit('trigger:r15a_boarded' as never, {} as never);
-                }
-              }
-            }, 400),
           );
         });
       }
@@ -3503,11 +3204,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           pacers?.update(dt, camera.position, camera);
           if (!solo && (!south || south.squadReady())) squad!.update(dt, camera.position);
           episodeModules.beforeActors(dt);
-          syncCommons();
-          growHall?.update(dt, level?.currentRoomId() === 'R12b', !!game.flags.round_hydro_done);
-          tagDesks?.update(dt, game.flags, camera.position);
           npcs!.update(dt, camera.position, cameraForwardXZ(camera, npcCamFwd), cameraFeeds?.liveCameras());
-          tagDesks?.afterActors();
           episodeModules.afterActors();
           // After the director: it moves and animates held mates, and hides the ones out of range.
           if (solo || (south && !game.flags.sl_done_south)) hideMates();
@@ -3516,24 +3213,14 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           episodeModules.update(dt);
           squad!.syncWeaponLights();
           syncAmbiencePhase();
-          overheard!.update(dt);
+          episodeModules.beforePa(dt);
           ambientPa?.update(dt);
-          murmur!.update(npcs!.conversations(), overheard!.speakingChat, !!game.flags['drop_started']);
-          cookBrew?.update(dt);
-          commonsSounds!.update(dt, {
-            listener: camera.position,
-            over: commonsQuiet(),
-            talking: commonsTalk(),
-            seats: npcs!.seated(overheardData.room, 'sit_chair'),
-            introOver: commonsOpen(),
-            cookAtStation: cookBrew?.atStation() ?? false,
-            sceneRunning: sequences?.runningIn(overheardData.room) ?? false,
-          });
+          episodeModules.afterPa(dt);
           roomFoley!.update(dt, {
             listener: camera.position,
             phase: currentStationPhase(),
-            talking: commonsTalk(),
-            introOver: commonsOpen(),
+            talking: speech!.speaking() !== null || episodeModules.talking(),
+            introOver: introOver(),
           });
           gore!.update(dt);
           guidance!.update(dt);
@@ -3774,8 +3461,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     });
     sequences = new SequenceManager(gameHost, sequenceDefs);
-    // Reapply individual fixture patterns after the manager restores each room's single checkpoint pattern.
-    events.on('game:restarted', () => syncCommons(true));
+    episodeModules.sequencesReady();
     sequences.registerHook('jayArmed', ({ flags: f }) => {
       f['jay_armed'] = viewmodel!.owns('pistol') || viewmodel!.owns('shotgun');
     });

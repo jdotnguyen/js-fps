@@ -15,7 +15,7 @@ import { WARD_BED_PROPS } from '../kit/wardBeds.ts';
 import { WARD_STATION_PROPS } from '../kit/wardStation.ts';
 import { labBFloor } from '../setpieces/labBFloor.ts';
 import { labBPane } from '../setpieces/labBPane.ts';
-import { wireTagDesks } from '../setpieces/tagDesks.ts';
+import { stationJumps } from '../../app/episodes/ep01/jumps.ts';
 import { r06CeilingClaw } from '../setpieces/r06CeilingClaw.ts';
 
 export const pieces = [
@@ -45,5 +45,14 @@ export const pieces = [
   ...WARD_STATION_PROPS,
 ];
 export const scenes = [labBFloor, labBPane, r06CeilingClaw];
-export const sessions = { wireTagDesks };
-export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [];
+export const sessions = {};
+export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [{
+  id: 'ep01.commons',
+  applies: level => level.source.id === 'slice01',
+  jumps: stationJumps,
+  load: () => import('../../app/episodes/ep01/commons.ts'),
+}, {
+  id: 'ep01.intercoms',
+  applies: level => level.source.id === 'slice01',
+  load: () => import('../../app/episodes/ep01/intercoms.ts'),
+}];

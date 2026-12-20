@@ -13,6 +13,7 @@ import type {
   SessionModuleBody,
   SessionModuleEntry,
   SessionServices,
+  SessionStage,
   SessionView,
 } from './episodeSession.ts';
 import type { LaunchPlan } from './launch.ts';
@@ -22,6 +23,7 @@ export class EpisodeSessionRunner {
   readonly entries: readonly SessionModuleEntry[];
   private bodies: readonly SessionModuleBody[] | null = null;
   private hooks: SessionHooks[] = [];
+  private readonly wired = new Set<SessionStage>();
   private disposed = false;
 
   constructor(entries: readonly SessionModuleEntry[]) {
@@ -48,11 +50,44 @@ export class EpisodeSessionRunner {
     this.bodies = await Promise.all(this.entries.map((entry) => entry.load()));
   }
 
-  /** Wire every loaded body with the session's services, in registration order. */
-  wire(services: SessionServices): void {
+  ambientRoom(): string | undefined {
+    return this.bodies?.find(body => body.ambientRoom)?.ambientRoom;
+  }
+
+  /** Leave slots for later stages so hooks always run in registration order. */
+  wire(services: SessionServices, stage: SessionStage = 'systems'): void {
     if (!this.bodies) throw new Error('Episode session modules must be loaded before they are wired');
-    if (this.hooks.length > 0 || this.disposed) return;
-    for (const body of this.bodies) this.hooks.push(body.wire(services));
+    if (this.wired.has(stage) || this.disposed) return;
+    this.wired.add(stage);
+    for (const [i, body] of this.bodies.entries()) {
+      this.hooks[i] ??= {};
+      if ((body.stage ?? 'systems') === stage) this.hooks[i] = body.wire(services);
+    }
+    if (stage === 'scenes') for (const h of this.hooks) h.scenesReady?.();
+  }
+
+  sequencesReady(): void {
+    for (const h of this.hooks) h.sequencesReady?.();
+  }
+
+  relayedToPlayer(from: import('three').Vector3): boolean {
+    return this.hooks.some(h => h.relayedToPlayer?.(from));
+  }
+
+  talking(): boolean {
+    return this.hooks.some(h => h.talking?.());
+  }
+
+  beforePa(dt: number): void {
+    for (const h of this.hooks) h.beforePa?.(dt);
+  }
+
+  afterPa(dt: number): void {
+    for (const h of this.hooks) h.afterPa?.(dt);
+  }
+
+  beforeJump(jump: string): void {
+    for (const h of this.hooks) h.beforeJump?.(jump);
   }
 
   beforeGuidance(): void {

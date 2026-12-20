@@ -38,12 +38,12 @@ Model and effort: Opus, high for groups 1 to 7 (a large refactor of shared code)
 - [x] 5.1 Port `stairwellWiring.ts` (chase and objectives), `stairwellCheckpoints.ts` and `conservatoryWiring.ts` to `src/app/episodes/ep03/` as session modules, with the inline `stairwell` code around them (the brace, the death screen hand-off), adding any hook or service member they need to the contract, and remove their calls and imports from `session.ts`; verify with `npm run typecheck` and their existing tests under an `ep03` scope
 - [x] 5.2 Port `signalsWiring.ts` and `relayClimaxWiring.ts` the same way; verify with `npm run typecheck` and their existing tests under an `ep03` scope
 - [x] 5.3 Add the ported names to the guard's ported list and verify the guard passes
-- [ ] 5.4 Browser check on a scoped Episode 3 copy: the stairwell chase, conservatory, signals wing and relay climax jumps in `docs/PLAYTEST.md` play as before, including a checkpoint restart in each
+- [x] 5.4 Browser check on a scoped Episode 3 copy: the stairwell chase, conservatory, signals wing and relay climax jumps in `docs/PLAYTEST.md` play as before, including a checkpoint restart in each
 
 ## 6. Episode 1 (phase 3; start only when no agent is working on Episode 1)
 
-- [ ] 6.1 Port the inline commons, Grow Hall, tag-desk and intercom code to session modules in `src/app/episodes/ep01/`, and move the `commonsDepartures` and `overheard` imports out of `session.ts`; verify with `npm run typecheck` and the commons and overheard tests
-- [ ] 6.2 Add the ported names to the guard and verify it passes
+- [x] 6.1 Port the inline commons, Grow Hall, tag-desk and intercom code to session modules in `src/app/episodes/ep01/`, and move the `commonsDepartures` and `overheard` imports out of `session.ts`; verify with `npm run typecheck` and the commons and overheard tests
+- [x] 6.2 Add the ported names to the guard and verify it passes
 - [ ] 6.3 Browser check on a scoped Episode 1 copy: the commons breakfast, Grow Hall and tag-desk jumps in `docs/PLAYTEST.md` play as before
 
 ## 7. Episode 4 (phase 4; start only when no agent is working on Episode 4)

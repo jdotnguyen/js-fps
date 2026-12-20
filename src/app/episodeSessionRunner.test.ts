@@ -164,6 +164,33 @@ test('jumps are found in the active entries only', () => {
   assert.equal(EpisodeSessionRunner.select([wing], levelWith('research_wing'), launch).jump('r05'), null);
 });
 
+test('late services are read at their stage and frame hooks retain registration order', async () => {
+  const log: string[] = [];
+  const runner = new EpisodeSessionRunner((['scenes', 'systems', 'speech'] as const).map(stage => ({
+    id: stage, applies: () => true,
+    load: async () => ({
+      stage,
+      wire() {
+        log.push(stage);
+        return { update: () => log.push(stage + '.frame'), dispose: () => log.push(stage + '.dispose') };
+      },
+    }),
+  })));
+  await runner.load();
+  runner.wire(services);
+  assert.deepEqual(log, ['systems']);
+  runner.wire(services, 'speech');
+  runner.wire(services, 'speech');
+  runner.wire(services, 'scenes');
+  runner.update(0.1);
+  runner.dispose();
+  assert.deepEqual(log, [
+    'systems', 'speech', 'scenes',
+    'scenes.frame', 'systems.frame', 'speech.frame',
+    'scenes.dispose', 'systems.dispose', 'speech.dispose',
+  ]);
+});
+
 test('wiring before loading is refused', () => {
   assert.throws(() => new EpisodeSessionRunner([fake('a', 'lvl', [])]).wire(services), /loaded before/);
 });
