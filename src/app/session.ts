@@ -1022,7 +1022,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     }
     bodyModels = bodyLibrary;
     level?.setBodyModels(bodyModels);
-    const sequenceDefs = loadSequences();
+    const sequenceDefs = loadSequences(sessionEpisode);
     const validatedKills = validate(validateKillTable, killsJson, 'data/kills.json');
     const validatedRoomFoley = validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json');
     const validatedOverheard = validate(validateOverheard, overheardJson, 'data/episodes/ep01/overheard.json');

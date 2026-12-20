@@ -145,6 +145,21 @@ test('loops must be able to end; ids must be unique', () => {
   );
 });
 
+test('only shared and current episode scripts listen for a restart, but ids remain campaign-wide', () => {
+  const restore = (id: string) => ({ id, trigger: { event: 'game:restarted' }, steps: [] });
+  const files = {
+    'data/sequences/common.json': restore('common'),
+    'data/episodes/ep01/sequences/restore.json': [restore('commons'), restore('dock')],
+    'data/episodes/ep03/sequences/restore.json': restore('gallery'),
+  };
+  assert.deepEqual(validateSequences(files, 'ep03').map(d => d.id), ['common', 'gallery']);
+  assert.deepEqual(validateSequences(files, 'ep01').map(d => d.id), ['common', 'commons', 'dock']);
+  assert.equal(validateSequences(files).length, 4);
+  assert.throws(() => validateSequences({
+    ...files, 'data/episodes/ep02/sequences/restore.json': restore('dock'),
+  }, 'ep03'), /duplicate sequence id "dock"/);
+});
+
 test('scene-jumps "Duplicate label": two steps with one tag fail loading, naming the sequence and the tag', () => {
   const steps = [
     { do: 'wait', s: 1, tag: 'creature_in' },

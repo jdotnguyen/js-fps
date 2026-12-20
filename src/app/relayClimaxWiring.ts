@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SoundName } from '../audio/sounds.ts';
 import type { EventBus } from '../core/events.ts';
+import { getSignalLock } from '../game/signalLock.ts';
 import { HALE_GLASS, HALE_GLASS_WALK, HALE_STAND, MINA_EYE, MINA_GLASS, VENT_POS, type HaleBeat, type MinaBeat } from '../world/setpieces/relayClimax.ts';
 
 /**
@@ -254,7 +255,8 @@ export function wireRelayClimax(deps: RelayClimaxWiringDeps): () => void {
         if (!silent) onToast?.('Flood interlock tripped', 'Surface Relay Console unlocked');
       } else if (state === 'buoy_launched' && !silent) {
         prepareCredits?.();
-        onToast?.('Distress buoy deployed', '7 of 7 distress packets transmitted');
+        const { packets } = getSignalLock('relay_tokyo_hold');
+        onToast?.('Distress buoy deployed', `${packets} of ${packets} distress packets transmitted`);
       }
     }),
     events.on('relay:finished', () => {

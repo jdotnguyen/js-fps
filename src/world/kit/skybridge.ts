@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { getSignalLock } from '../../game/signalLock.ts';
 import { numParam, PieceBuilder, type PieceDef, type SurfaceMaterial, type Vec3 } from './types.ts';
 import { at, cylinderBetween, rounded } from './geom.ts';
 import { buildPressureTube } from './skybridgeTube.ts';
@@ -80,6 +81,8 @@ function makeCanvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2
   return fb;
 }
 
+const relayLock = getSignalLock('relay_tokyo_hold');
+
 function makeRelayConsoleTexture(status: 'locked' | 'ready' | 'flushed'): THREE.Texture {
   return makeCanvasTex(512, 256, (ctx) => {
     const border = status === 'locked' ? '#ff985d' : status === 'ready' ? '#ffcd72' : '#a1ffc5';
@@ -96,7 +99,9 @@ function makeRelayConsoleTexture(status: 'locked' | 'ready' | 'flushed'): THREE.
     ctx.fillStyle = green;
     ctx.fillText(`TOKYO CARRIER HOLD: ${status === 'flushed' ? 'SEVERED' : 'ACTIVE (1.9s)'}`, 22, 60);
     ctx.fillStyle = border;
-    ctx.fillText(`QUEUED DISTRESS CALLS: ${status === 'flushed' ? '0 / 7 (TRANSMITTED)' : '7 HELD'}`, 22, 83);
+    const { packets } = relayLock;
+    const delivery = status === 'flushed' ? `${packets} OF ${packets} TRANSMITTED` : `${packets} HELD`;
+    ctx.fillText(`DISTRESS PACKETS: ${delivery}`, 22, 83);
 
     ctx.fillStyle = '#327d4c';
     for (let i = 0; i <= 24; i++) ctx.fillRect(16 + i * 20, 97, 1, 121);
@@ -126,7 +131,7 @@ function makeRelayConsoleTexture(status: 'locked' | 'ready' | 'flushed'): THREE.
       status === 'locked'
         ? 'LOCAL LOCKOUT: DIRECTOR HALE BOOTH (H02)'
         : status === 'ready'
-          ? 'FLOOD INTERLOCK TRIPPED · PRESS [E] TO TUNE'
+          ? 'FLOOD INTERLOCK TRIPPED · READY TO TUNE'
           : 'BUOY DEPLOYED · SURFACE CHANNEL OPEN';
     ctx.fillText(footer, 22, 244);
   });
@@ -440,10 +445,10 @@ const relaySignalConsolePiece: PieceDef = {
           ? 'Surface Relay Locked (Booth H02 Override Active)'
           : status === 'ready'
             ? 'Operate Surface Relay Signal Lock'
-            : 'Surface Relay Transmitting (7/7 Sent)',
+            : `Surface Relay (${relayLock.packets}/${relayLock.packets} Sent)`,
       box: { min: [-0.95, 0.4, -0.6], max: [0.95, 1.9, 0.75] },
       enabled: () => status === 'ready',
-      use: (emit) => emit('signal:open', { id: 'relay_signal_console', lockId: 'relay_tokyo_hold' }),
+      use: (emit) => emit('signal:open', { id: 'relay_signal_console', lockId: relayLock.id }),
     });
 
     b.on('relay:console_state', (payload) => {

@@ -32,12 +32,14 @@ export const sequenceV = obj({
 
 /**
  * Validate every sequence file. A file holds one sequence or an array of them; ids must
- * be unique across all files.
+ * be unique across all files. Only return scripts for the requested episode and shared
+ * scripts when loading a session. Otherwise another episode's restore hooks run here too.
  */
-export function validateSequences(files: Record<string, unknown>): SequenceDef[] {
+export function validateSequences(files: Record<string, unknown>, episode?: string): SequenceDef[] {
   const out: SequenceDef[] = [];
   const seen = new Map<string, string>();
   for (const [name, raw] of Object.entries(files)) {
+    const owner = /(?:^|\/)episodes\/([^/]+)\/sequences\//.exec(name)?.[1];
     const list = Array.isArray(raw) ? arr(sequenceV)(raw, name) : [sequenceV(raw, name)];
     for (const [i, def] of list.entries()) {
       const where = Array.isArray(raw) ? `${name}[${i}]` : name;
@@ -51,7 +53,7 @@ export function validateSequences(files: Record<string, unknown>): SequenceDef[]
         tags.set(tag, at);
       }
       seen.set(def.id, where);
-      out.push(def);
+      if (!episode || !owner || owner === episode) out.push(def);
     }
   }
   return out;
