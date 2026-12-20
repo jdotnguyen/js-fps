@@ -12,7 +12,7 @@ import { SequenceManager } from '../script/runtime.ts';
 import { validateSequences } from '../script/schema.ts';
 import { signalsWing } from '../world/setpieces/signalsWing.ts';
 import type { SetPieceLevel } from '../world/setpieces/types.ts';
-import { wireSignalsWing } from './signalsWiring.ts';
+import { wireSignalsWing } from './episodes/ep03/signalsWiring.ts';
 
 // openspec ep03-left-outside D5, D12: skipping the stitching leaves the wing as finishing it does.
 

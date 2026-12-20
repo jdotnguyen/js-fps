@@ -31,13 +31,13 @@ Model and effort: Opus, high for groups 1 to 7 (a large refactor of shared code)
 - [x] 4.2 Extend `scripts/episodeScope.test.ts` so an Episode 4 scope does not reach `src/app/episodes/ep02/`; verify the test passes
 - [x] 4.3 Add an "episode session module" row to the "Where Things Live" table in `AGENTS.md`, pointing to `src/app/episodes/<episode>/`, its registration in `src/world/episodes/epNN.ts` and the guard test; verify the row reads correctly beside the set-piece row
 - [x] 4.4 Build the opening credits from the running episode's headline (`loadEpisodeCredits`, awaited during loading) and remove the Episode 1 `credits.json` import from `session.ts` (design.md D10); add a test that the headline handed to the opening credits is the running episode's, and browser-check on a scoped Episode 1 copy that a new game's intro still shows its five cards as the `intro-sequence` spec describes
-- [ ] 4.5 Run `npm test` and `npm run build` once phase 1 is in, at a time no other agent is mid-edit; verify both pass
+- [x] 4.5 Run `npm test` and `npm run build` once phase 1 is in, at a time no other agent is mid-edit; verify both pass
 
 ## 5. Episode 3 (phase 2; start only when no agent is working on Episode 3)
 
-- [ ] 5.1 Port `stairwellWiring.ts` (chase and objectives), `stairwellCheckpoints.ts` and `conservatoryWiring.ts` to `src/app/episodes/ep03/` as session modules, with the inline `stairwell` code around them (the brace, the death screen hand-off), adding any hook or service member they need to the contract, and remove their calls and imports from `session.ts`; verify with `npm run typecheck` and their existing tests under an `ep03` scope
-- [ ] 5.2 Port `signalsWiring.ts` and `relayClimaxWiring.ts` the same way; verify with `npm run typecheck` and their existing tests under an `ep03` scope
-- [ ] 5.3 Add the ported names to the guard's ported list and verify the guard passes
+- [x] 5.1 Port `stairwellWiring.ts` (chase and objectives), `stairwellCheckpoints.ts` and `conservatoryWiring.ts` to `src/app/episodes/ep03/` as session modules, with the inline `stairwell` code around them (the brace, the death screen hand-off), adding any hook or service member they need to the contract, and remove their calls and imports from `session.ts`; verify with `npm run typecheck` and their existing tests under an `ep03` scope
+- [x] 5.2 Port `signalsWiring.ts` and `relayClimaxWiring.ts` the same way; verify with `npm run typecheck` and their existing tests under an `ep03` scope
+- [x] 5.3 Add the ported names to the guard's ported list and verify the guard passes
 - [ ] 5.4 Browser check on a scoped Episode 3 copy: the stairwell chase, conservatory, signals wing and relay climax jumps in `docs/PLAYTEST.md` play as before, including a checkpoint restart in each
 
 ## 6. Episode 1 (phase 3; start only when no agent is working on Episode 1)

@@ -13,7 +13,7 @@ import { readLevel } from '../../../data/levels/readLevel.ts';
 import type { LevelData } from '../../../data/types/level.ts';
 import { SIGNALS_STAFF } from '../signalsWing.ts';
 import { UNREACHABLE } from '../../../ai/enemyDirector.ts';
-import { operatorStandPoint } from '../../../app/signalsWiring.ts';
+import { operatorStandPoint } from '../../../app/episodes/ep03/signalsWiring.ts';
 import { CALL_LINES } from './steps.ts';
 
 // openspec ep03-left-outside D4, D8 revised: the Signals wing in the built `stairwell` level, not a stub. The set piece

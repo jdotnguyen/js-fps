@@ -19,7 +19,7 @@ import { SaveStore } from '../game/save.ts';
 import { ObjectiveTracker, type LooseBus } from '../ui/objectives.ts';
 import { signalsWing } from '../world/setpieces/signalsWing.ts';
 import type { SetPieceLevel } from '../world/setpieces/types.ts';
-import { signalsRestoreForCheckpoint, stairwellJumpCheckpoint, wireStairwellCheckpoints } from './stairwellCheckpoints.ts';
+import { signalsRestoreForCheckpoint, stairwellJumpCheckpoint, wireStairwellCheckpoints } from './episodes/ep03/stairwellCheckpoints.ts';
 
 const LEVEL = readLevel('stairwell') as LevelData;
 const EYE = 1.7;

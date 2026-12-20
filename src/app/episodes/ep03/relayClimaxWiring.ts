@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import type { SoundName } from '../audio/sounds.ts';
-import type { EventBus } from '../core/events.ts';
-import { Rng } from '../core/rng.ts';
-import { getSignalLock } from '../game/signalLock.ts';
-import { HALE_GLASS, HALE_GLASS_WALK, GILES_CONSOLE_WALK, HALE_STAND, GILES_CCTV, MINA_CCTV, MINA_EYE, MINA_GLASS, PASS_POS, type HaleBeat, type MinaBeat } from '../world/setpieces/relayClimax.ts';
+import type { SoundName } from '../../../audio/sounds.ts';
+import type { EventBus } from '../../../core/events.ts';
+import { Rng } from '../../../core/rng.ts';
+import { getSignalLock } from '../../../game/signalLock.ts';
+import { HALE_GLASS, HALE_GLASS_WALK, GILES_CONSOLE_WALK, HALE_STAND, GILES_CCTV, MINA_CCTV, MINA_EYE, MINA_GLASS, PASS_POS, type HaleBeat, type MinaBeat } from '../../../world/setpieces/relayClimax.ts';
 
 /**
  * Runtime session wiring for Episode 3's Skybridge & Surface Relay climax (`relayClimax`,

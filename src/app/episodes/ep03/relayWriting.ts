@@ -3,7 +3,7 @@ import type { Humanoid } from '../../../actors/humanoid.ts';
 import { solveTwoBone } from '../../../actors/ik.ts';
 import type { WatchNotebook } from '../../../world/kit/watchNotebook.ts';
 import type { SessionHooks, SessionServices } from '../../episodeSession.ts';
-import { MINA_WRITE_POSE, NOTEBOOK_ITEM } from '../../relayClimaxWiring.ts';
+import { MINA_WRITE_POSE, NOTEBOOK_ITEM } from './relayClimaxWiring.ts';
 import { writingHands } from './writingHands.ts';
 
 const left = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, -0.52, -Math.PI / 2, 'YZX'));

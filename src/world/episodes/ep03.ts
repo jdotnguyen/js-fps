@@ -1,3 +1,4 @@
+import { stairwellJumps } from '../../app/episodes/ep03/jumps.ts';
 import { CONSERVATORY_PROPS } from '../kit/conservatory.ts';
 import { FOLIAGE_SCATTER_PIECES } from '../kit/foliageScatter.ts';
 import { SIGNALS_WING_PIECES } from '../kit/signalsWing.ts';
@@ -32,4 +33,23 @@ export const sessionModules: readonly import('../../app/episodeSession.ts').Sess
   id: 'ep03.relayWriting',
   applies: level => level.source.rooms.some(room => room.id === 'H01_relay_gallery'),
   load: () => import('../../app/episodes/ep03/relayWriting.ts'),
+}, {
+  id: 'ep03.stairwell',
+  applies: level => level.source.id === 'stairwell',
+  jumps: stairwellJumps,
+  ignoreJumpOnLoad: true,
+  resetCastFirst: true,
+  load: () => import('../../app/episodes/ep03/stairwell.ts'),
+}, {
+  id: 'ep03.conservatory',
+  applies: level => level.source.id === 'stairwell',
+  load: () => import('../../app/episodes/ep03/conservatory.ts'),
+}, {
+  id: 'ep03.relay',
+  applies: level => level.source.id === 'stairwell',
+  load: () => import('../../app/episodes/ep03/relay.ts'),
+}, {
+  id: 'ep03.signals',
+  applies: level => level.source.id === 'stairwell',
+  load: () => import('../../app/episodes/ep03/signals.ts'),
 }];

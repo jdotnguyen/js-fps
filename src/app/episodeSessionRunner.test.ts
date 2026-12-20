@@ -23,6 +23,11 @@ function fake(id: string, onLevel: string, log: string[], hooks: (log: string[])
 }
 
 const recording = (id: string) => (log: string[]): SessionHooks => ({
+  beforeGuidance: () => log.push(`${id}.beforeGuidance`),
+  afterEnemies: () => log.push(`${id}.afterEnemies`),
+  beforeActors: () => log.push(`${id}.beforeActors`),
+  afterGameRender: () => log.push(`${id}.afterGameRender`),
+  afterJump: jump => log.push(`${id}.${jump}`),
   beforeGame: () => log.push(`${id}.beforeGame`),
   physics: () => log.push(`${id}.physics`),
   update: () => log.push(`${id}.update`),
@@ -58,24 +63,34 @@ test('each hook is called for every active module in registration order, and dis
   );
   await runner.load();
   runner.wire(services);
+  runner.beforeGuidance();
+  runner.afterJump('landing');
   runner.beforeGame(0.016);
   runner.physics(0.016);
+  runner.afterEnemies(0.016);
+  runner.beforeActors(0.016);
   runner.update(0.016);
   runner.afterActors();
+  runner.afterGameRender();
   runner.view({ dt: 0.016, time: 1, flying: false });
   runner.dispose();
   runner.dispose();
   assert.deepEqual(log, [
+    'a.beforeGuidance', 'b.beforeGuidance',
+    'a.landing', 'b.landing',
     'a.beforeGame', 'b.beforeGame',
     'a.physics', 'b.physics',
+    'a.afterEnemies', 'b.afterEnemies',
+    'a.beforeActors', 'b.beforeActors',
     'a.update', 'b.update',
     'a.afterActors', 'b.afterActors',
+    'a.afterGameRender', 'b.afterGameRender',
     'a.view', 'b.view',
     'a.dispose', 'b.dispose',
   ]);
   // Disposed modules are no longer called.
   runner.update(0.016);
-  assert.equal(log.length, 12);
+  assert.equal(log.length, 22);
 });
 
 test('a module that throws on dispose does not keep the others from going', async () => {

@@ -17,9 +17,9 @@ import { SequenceManager } from '../script/runtime.ts';
 import { validateSequences } from '../script/schema.ts';
 import { resumeChoice } from '../ui/menus/episodeScreens.ts';
 import { createConservatoryEncounter, type ConservatoryState } from '../world/setpieces/conservatoryEncounter.ts';
-import { conservatoryRestoreForCheckpoint } from './conservatoryWiring.ts';
+import { conservatoryRestoreForCheckpoint } from './episodes/ep03/conservatoryWiring.ts';
 import { StairwellDesk } from './stairwellDesk.ts';
-import { wireStairwellObjectives } from './stairwellWiring.ts';
+import { wireStairwellObjectives } from './episodes/ep03/stairwellWiring.ts';
 import { createStairwellChase, type StairwellChaseState } from '../world/setpieces/stairwellChase.ts';
 import type { RelayRestorePayload } from '../world/setpieces/relayClimax.ts';
 import type { SetPieceLevel } from '../world/setpieces/types.ts';
@@ -31,7 +31,7 @@ import {
   stairwellRestoreForCheckpoint,
   triggersAheadOf,
   wireStairwellCheckpoints,
-} from './stairwellCheckpoints.ts';
+} from './episodes/ep03/stairwellCheckpoints.ts';
 
 // ep03-conservatory-overhaul, integration playtest bug 1: the stairwell level's checkpoints save when reached, and a death
 // restarts at the last one with the set pieces as it had them.

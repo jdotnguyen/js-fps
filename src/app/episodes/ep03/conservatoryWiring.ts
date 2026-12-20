@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import type { SoundName } from '../audio/sounds.ts';
-import type { EventBus } from '../core/events.ts';
-import type { ConservatoryRestorePayload } from '../world/setpieces/conservatoryEncounter.ts';
-import { reached } from './stairwellOrder.ts';
+import type { SoundName } from '../../../audio/sounds.ts';
+import type { EventBus } from '../../../core/events.ts';
+import type { ConservatoryRestorePayload } from '../../../world/setpieces/conservatoryEncounter.ts';
+import { reached } from '../../stairwellOrder.ts';
 
 export interface ConservatoryLoopHandle {
   stop(fadeSec?: number): void;

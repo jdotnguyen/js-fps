@@ -16,7 +16,7 @@ import { ObjectiveTracker, type Flags, type LooseBus } from '../ui/objectives.ts
 import { signalsWing } from '../world/setpieces/signalsWing.ts';
 import { CALL_LINES } from '../world/setpieces/signalsWing/steps.ts';
 import type { SetPieceLevel } from '../world/setpieces/types.ts';
-import { signalsRestoreForCheckpoint } from './stairwellCheckpoints.ts';
+import { signalsRestoreForCheckpoint } from './episodes/ep03/stairwellCheckpoints.ts';
 
 const LEVEL = readLevel('stairwell') as LevelData;
 const LINES = new Set([...conservatory.lines, ...wing.lines].map((l) => l.id));

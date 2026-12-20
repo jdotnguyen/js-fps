@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import type { SoundName } from '../audio/sounds.ts';
-import type { EventBus } from '../core/events.ts';
-import type { SquadPost } from '../ai/squadBrain.ts';
-import type { EndReason } from '../dialogue/speech.ts';
-import type { StitchCue } from '../game/woundStitch.ts';
-import { SIGNALS_STAFF, type SignalsRestorePayload } from '../world/setpieces/signalsWing.ts';
-import { pistolOffered, signalsStepIndex, UNHEARD_CALL, type CallLine, type SignalsStep } from '../world/setpieces/signalsWing/steps.ts';
-import { DARK_CHARGE, DarkRisen, type DarkBeam, type DarkStart } from '../world/setpieces/signalsWing/darkRisen.ts';
-import { ZOMBIE_CLIP_SECONDS as ZOMBIE_CLIPS } from '../audio/zombieVoices.ts';
+import type { SoundName } from '../../../audio/sounds.ts';
+import type { EventBus } from '../../../core/events.ts';
+import type { SquadPost } from '../../../ai/squadBrain.ts';
+import type { EndReason } from '../../../dialogue/speech.ts';
+import type { StitchCue } from '../../../game/woundStitch.ts';
+import { SIGNALS_STAFF, type SignalsRestorePayload } from '../../../world/setpieces/signalsWing.ts';
+import { pistolOffered, signalsStepIndex, UNHEARD_CALL, type CallLine, type SignalsStep } from '../../../world/setpieces/signalsWing/steps.ts';
+import { DARK_CHARGE, DarkRisen, type DarkBeam, type DarkStart } from '../../../world/setpieces/signalsWing/darkRisen.ts';
+import { ZOMBIE_CLIP_SECONDS as ZOMBIE_CLIPS } from '../../../audio/zombieVoices.ts';
 
 /**
  * The Signals wing in a session (openspec ep03-left-outside D1): the set piece (`world/setpieces/signalsWing.ts`) says what

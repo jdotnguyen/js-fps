@@ -55,6 +55,38 @@ export class EpisodeSessionRunner {
     for (const body of this.bodies) this.hooks.push(body.wire(services));
   }
 
+  beforeGuidance(): void {
+    for (const h of this.hooks) h.beforeGuidance?.();
+  }
+
+  afterEnemies(dt: number): void {
+    for (const h of this.hooks) h.afterEnemies?.(dt);
+  }
+
+  beforeActors(dt: number): void {
+    for (const h of this.hooks) h.beforeActors?.(dt);
+  }
+
+  afterGameRender(): void {
+    for (const h of this.hooks) h.afterGameRender?.();
+  }
+
+  controller(frame: import('../core/gamepad.ts').GamepadFrame): boolean {
+    return this.hooks.some(h => h.controller?.(frame));
+  }
+
+  ownsPointer(): boolean {
+    return this.hooks.some(h => h.ownsPointer?.());
+  }
+
+  sayHint(id: string): boolean {
+    return this.hooks.some(h => h.sayHint?.(id));
+  }
+
+  afterJump(jump: string): void {
+    for (const h of this.hooks) h.afterJump?.(jump);
+  }
+
   async preload(): Promise<void> {
     await Promise.all(this.hooks.map((h) => h.preload?.()));
   }

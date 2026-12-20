@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Materials } from '../render/materials.ts';
 import type { SetPieceLevel } from '../world/setpieces/types.ts';
 import { createConservatoryEncounter } from '../world/setpieces/conservatoryEncounter.ts';
-import { wireConservatory, type ConservatoryAudioTarget, type ConservatoryLoopHandle } from './conservatoryWiring.ts';
+import { wireConservatory, type ConservatoryAudioTarget, type ConservatoryLoopHandle } from './episodes/ep03/conservatoryWiring.ts';
 // Register conservatory:* event typings
 import '../world/setpieces/conservatoryEncounter.ts';
 import { readFileSync } from 'node:fs';

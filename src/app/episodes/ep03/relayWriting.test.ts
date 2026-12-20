@@ -7,7 +7,7 @@ import { Humanoid } from '../../../actors/humanoid.ts';
 import { setHandedItem } from '../../../ai/carriedProps.ts';
 import { ctx } from '../../../ai/enemyTestKit.ts';
 import { WatchNotebook } from '../../../world/kit/watchNotebook.ts';
-import { MINA_WRITE_POSE, NOTEBOOK_ITEM } from '../../relayClimaxWiring.ts';
+import { MINA_WRITE_POSE, NOTEBOOK_ITEM } from './relayClimaxWiring.ts';
 import { watchWriter } from './relayWriting.ts';
 
 test('one notebook through handoff, writing and reset, without changing the shared cast skin', async () => {

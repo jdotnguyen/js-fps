@@ -19,6 +19,11 @@ interface Ported {
 
 const PORTED: readonly Ported[] = [
   {
+    folder: 'src/app/episodes/ep03/',
+    imports: ['data/episodes/ep03/'],
+    names: [/stairwell|conservatory|wireSignalsWing|wireRelayClimax|signals:restore|pressureLock|woundScene/i],
+  },
+  {
     // Phase 1: Freight Storage, the synthesis hide and Episode 2's debug jumps.
     folder: 'src/app/episodes/ep02/',
     imports: ['world/setpieces/freight/', 'data/episodes/ep02/'],

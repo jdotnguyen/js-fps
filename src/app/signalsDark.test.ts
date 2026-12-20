@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventBus } from '../core/events.ts';
 import type { DarkBeam } from '../world/setpieces/signalsWing/darkRisen.ts';
-import { wireSignalsWing, type SignalsEnemy } from './signalsWiring.ts';
+import { wireSignalsWing, type SignalsEnemy } from './episodes/ep03/signalsWiring.ts';
 import type { EndReason } from '../dialogue/speech.ts';
 
 // openspec ep03-left-outside D8 revised: the wing's wiring stands the Exchange's dead in the dark, holds them, and lets each

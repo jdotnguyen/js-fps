@@ -1,11 +1,11 @@
-import type { EventBus } from '../core/events.ts';
-import type { RelayRestorePayload } from '../world/setpieces/relayClimax.ts';
-import type { StairwellRestorePayload } from '../world/setpieces/stairwellChase.ts';
-import type { SignalsRestorePayload } from '../world/setpieces/signalsWing.ts';
+import type { EventBus } from '../../../core/events.ts';
+import type { RelayRestorePayload } from '../../../world/setpieces/relayClimax.ts';
+import type { StairwellRestorePayload } from '../../../world/setpieces/stairwellChase.ts';
+import type { SignalsRestorePayload } from '../../../world/setpieces/signalsWing.ts';
 import { conservatoryRestoreForCheckpoint } from './conservatoryWiring.ts';
-import { LEGACY_STAIRWELL_CHECKPOINTS, storyIndex } from './stairwellOrder.ts';
+import { LEGACY_STAIRWELL_CHECKPOINTS, storyIndex } from '../../stairwellOrder.ts';
 
-export { STAIRWELL_LEVEL_CHECKPOINTS } from './stairwellOrder.ts';
+export { STAIRWELL_LEVEL_CHECKPOINTS } from '../../stairwellOrder.ts';
 
 /**
  * Episode 3's `stairwell` level checkpoints (ep03-conservatory-overhaul, bug 1 of the integration playtest): which ones
@@ -14,7 +14,7 @@ export { STAIRWELL_LEVEL_CHECKPOINTS } from './stairwellOrder.ts';
  * as that checkpoint had them, and arms again the one-shot triggers that lie ahead of it on a death restart's live level.
  */
 
-export { LEGACY_STAIRWELL_CHECKPOINTS } from './stairwellOrder.ts';
+export { LEGACY_STAIRWELL_CHECKPOINTS } from '../../stairwellOrder.ts';
 
 /** The level's one-shot triggers, each with the last checkpoint taken before the player can reach it. */
 const TRIGGERS_AFTER: ReadonlyArray<readonly [trigger: string, after: string]> = [

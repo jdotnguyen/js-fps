@@ -6,7 +6,7 @@ import { validate } from '../core/validate.ts';
 import objectives from '../data/episodes/ep03/objectives.json' with { type: 'json' };
 import { objectivesValidator } from '../data/types/objectives.ts';
 import { ObjectiveTracker, type Flags, type LooseBus } from '../ui/objectives.ts';
-import { BREACH_REF_DISTANCE, COLLAPSE_RING_CUTOFF, wireStairwellObjectives, wireStairwellChase, type StairwellAudioTarget } from './stairwellWiring.ts';
+import { BREACH_REF_DISTANCE, COLLAPSE_RING_CUTOFF, wireStairwellObjectives, wireStairwellChase, type StairwellAudioTarget } from './episodes/ep03/stairwellWiring.ts';
 
 test('lobby guidance follows the action and restores one target without replaying announcements', () => {
   const events = new EventBus();

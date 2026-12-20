@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../core/events.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
 import type { LevelData } from '../data/types/level.ts';
-import { wireSignalsWing } from './signalsWiring.ts';
+import { wireSignalsWing } from './episodes/ep03/signalsWiring.ts';
 
 // openspec ep03-left-outside D10: from the gallery on, Mina is the relay's. A restore past Hale's door puts her by it on the
 // bridge, unless the relay has put her in the gallery: then the wing leaves her there.

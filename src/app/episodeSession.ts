@@ -38,7 +38,9 @@ export interface SessionJump {
   /** The anchor the player lands at, or null when one of `scenes` places him itself. */
   readonly anchor: string | null;
   /** Story flags set on top of the opening counted as played. */
-  readonly flags: Readonly<Record<string, boolean>>;
+  readonly flags: Readonly<Record<string, boolean | string | number>>;
+  /** A checkpoint landing instead of a named anchor. */
+  readonly checkpoint?: string;
   /** Characters sent away, when present (they started with the level and do not belong where the jump lands). */
   readonly despawn?: readonly string[];
   /** Sequences started before the landing (a scene that puts a room as it was). */
@@ -59,6 +61,7 @@ export interface SessionJump {
 
 /** A module's debug jumps, read before anything is wired (the start room, the entry audio plan). */
 export interface SessionJumpTable {
+  readonly delayMs?: number;
   /** Flags every jump of the table deletes first (story flags, `obj:`, `read:`, `gave:` and `held:` ones included). */
   readonly clearFlags: readonly string[];
   /** Items every jump of the table takes away first. */
@@ -72,6 +75,10 @@ export interface SessionModuleEntry {
   /** Whether the module runs on this level. Takes the level, not an episode: rooms are shared between episodes. */
   applies(level: SessionLevel, launch: LaunchPlan): boolean;
   readonly jumps?: SessionJumpTable;
+  /** On Continue, ignore a stale debug URL and restore the saved checkpoint. */
+  readonly ignoreJumpOnLoad?: boolean;
+  /** The checkpoint handlers must run after the cast is back in place. */
+  readonly resetCastFirst?: boolean;
   /**
    * The squad stays out of every level this module applies to. Static, because the entry audio plan asks before anything
    * is wired; the session asks again, with `gates.squad`, once the modules are wired (D3).
@@ -116,6 +123,14 @@ export interface SessionGates {
 
 /** The hook points (D2). Every member is optional; the session calls each for every active module in registration order. */
 export interface SessionHooks {
+  beforeGuidance?(): void;
+  afterEnemies?(dt: number): void;
+  beforeActors?(dt: number): void;
+  afterGameRender?(): void;
+  controller?(frame: import('../core/gamepad.ts').GamepadFrame): boolean;
+  ownsPointer?(): boolean;
+  sayHint?(id: string): boolean;
+  afterJump?(jump: string): void;
   /** During loading, awaited before control is released. */
   preload?(): Promise<void>;
   /** In `update`, before `game.update`. */
@@ -143,6 +158,19 @@ export interface SessionHooks {
  * wiring (some are not made yet then).
  */
 export interface SessionServices {
+  readonly npcs: import('../ai/npcs.ts').NpcDirector | null;
+  readonly squad: import('../ai/squad.ts').Squad | null;
+  readonly enemies: ReturnType<typeof import('../ai/enemyGame.ts').setupEnemies> | null;
+  readonly viewmodel: import('../render/viewmodel/viewmodel.ts').Viewmodel | null;
+  readonly playerBody: import('../actors/playerBody.ts').PlayerBody | null;
+  readonly cameraFeeds: import('../render/cameraFeed.ts').CameraFeeds | null;
+  readonly speech: import('../dialogue/speech.ts').SpeechManager | null;
+  readonly sequences: import('../script/runtime.ts').SequenceManager | null;
+  readonly guidance: import('../game/guidance.ts').Guidance | null;
+  readonly gameHost: ReturnType<typeof import('../script/gameHost.ts').createGameHost>;
+  readonly tutorialBlocking: boolean;
+  readonly reducedGore: boolean;
+  resetController(): void;
   /** Current cast rig for contact passes after the director has animated the actor. */
   npcBody(id: string): import('../actors/humanoid.ts').Humanoid | null;
   readonly events: EventBus;

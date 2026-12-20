@@ -7,7 +7,7 @@ import { readLevel } from '../data/levels/readLevel.ts';
 import { posesJson } from '../data/poseFiles.ts';
 import { DialogueLibrary } from '../dialogue/library.ts';
 import { ENDING_LINES, GILES_CCTV, MINA_CCTV, MINA_EYE, MINA_GLASS, MINA_LINE } from '../world/setpieces/relayClimax.ts';
-import { haleCommands, minaCommands, MINA_WRITE_POSE, NOTEBOOK_ITEM, RELAY_LINE_FALLBACK_S, wireRelayClimax } from './relayClimaxWiring.ts';
+import { haleCommands, minaCommands, MINA_WRITE_POSE, NOTEBOOK_ITEM, RELAY_LINE_FALLBACK_S, wireRelayClimax } from './episodes/ep03/relayClimaxWiring.ts';
 
 test('wireRelayClimax routes sounds, dialogue, shakes, prepares credits on relay_ready, and completes once', () => {
   const events = new EventBus();

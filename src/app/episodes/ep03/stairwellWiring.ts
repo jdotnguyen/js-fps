@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import type { P3 } from '../ai/nav.ts';
-import type { Humanoid } from '../actors/humanoid.ts';
-import type { SoundName } from '../audio/sounds.ts';
-import type { EventBus } from '../core/events.ts';
-import { STALKER_REF_DISTANCE } from '../audio/stalkerAudio.ts';
-import type { StairwellGilesMove, StairwellMusicCue } from '../world/setpieces/stairwellChase.ts';
+import type { P3 } from '../../../ai/nav.ts';
+import type { Humanoid } from '../../../actors/humanoid.ts';
+import type { SoundName } from '../../../audio/sounds.ts';
+import type { EventBus } from '../../../core/events.ts';
+import { STALKER_REF_DISTANCE } from '../../../audio/stalkerAudio.ts';
+import type { StairwellGilesMove, StairwellMusicCue } from '../../../world/setpieces/stairwellChase.ts';
 
 /**
  * Runtime session wiring for Episode 3's Main Stairwell chase (`stairwellChase`, openspec ep03-stairwell-overhaul).
