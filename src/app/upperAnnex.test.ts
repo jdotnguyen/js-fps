@@ -7,7 +7,7 @@ import { readLevel } from '../data/levels/readLevel.ts';
 import type { LevelData } from '../data/types/level.ts';
 import type { Flags } from '../game/upperDeck.ts';
 import type { SetPieceEnemies } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { annexPosts, wireUpperAnnex } from './upperAnnex.ts';
 
 const source = readLevel('upper_deck') as LevelData;

@@ -73,6 +73,16 @@ export interface SessionJumpTable {
   readonly jumps: Readonly<Record<string, SessionJump>>;
 }
 
+/** Inputs available before the cast, audio and gameplay systems are created. */
+export interface SessionStart {
+  readonly levelId: string;
+  readonly launch: LaunchPlan;
+  readonly flags: Readonly<import('../script/types.ts').Flags> | null;
+  readonly jump: string | null;
+  readonly search: string;
+  readonly events: EventBus;
+}
+
 /** The static half of a module (D1): tiny, always in its episode's build. */
 export interface SessionModuleEntry {
   readonly id: string;
@@ -89,7 +99,7 @@ export interface SessionModuleEntry {
    */
   readonly squad?: 'hidden';
   /** The body, loaded only when `applies` is true. */
-  load(): Promise<SessionModuleBody>;
+  load(start: SessionStart): Promise<SessionModuleBody>;
 }
 
 /** The lazy half of a module (D1). */
@@ -99,6 +109,9 @@ export interface SessionModuleBody {
   /** Wire only when the services the body needs have been created. */
   readonly stage?: SessionStage;
   readonly ambientRoom?: string;
+  readonly profiles?: readonly string[];
+  readonly models?: readonly string[];
+  readonly noRevives?: boolean;
   wire(services: SessionServices): SessionHooks;
 }
 
@@ -122,6 +135,8 @@ export interface SessionView {
 export interface SessionGates {
   /** False keeps the sidearm away. */
   sidearm?(): boolean;
+  tutorials?(): boolean;
+  markers?(): boolean;
   /** False silences the station's background PA. */
   paFree?(): boolean;
   /** 'hidden' keeps the squad out of the level. Asked once, when the modules have been wired. */
@@ -132,6 +147,9 @@ export interface SessionGates {
 
 /** The hook points (D2). Every member is optional; the session calls each for every active module in registration order. */
 export interface SessionHooks {
+  objectivePosition?(id: string, flags: import('../script/types.ts').Flags, manualPulse: boolean): { x: number; y: number; z: number } | null;
+  warmProp?(): THREE.Object3D | null | undefined;
+  debug?(): Record<string, unknown>;
   beforeGuidance?(): void;
   scenesReady?(): void;
   sequencesReady?(): void;
@@ -186,6 +204,11 @@ export interface SessionServices {
   readonly gameHost: ReturnType<typeof import('../script/gameHost.ts').createGameHost>;
   say(id: string, opts?: import('../dialogue/speech.ts').SayOptions): void;
   freeControl(): boolean;
+  readonly score: import('../audio/scorePlayer.ts').ScorePlayer;
+  readonly rifleModel: THREE.Object3D | undefined;
+  readonly sceneEnemies: import('../world/setpieces/types.ts').SetPieceEnemies;
+  prepareCredits(): void;
+  ending(): void;
   readonly tutorialBlocking: boolean;
   readonly reducedGore: boolean;
   resetController(): void;

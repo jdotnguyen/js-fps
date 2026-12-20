@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { commitTransfer, powerState, switchCircuit, type Circuit, type PowerState } from '../game/upperPower.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 
 const controls: Record<Circuit, (s: PowerState) => string> = {
   ud_reserve: s => s.reserve ? 'Disconnect reserve' : 'Connect reserve',

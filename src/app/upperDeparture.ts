@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DEFAULT_MOTOR } from '../actors/motor.ts';
 import { clearWalk } from '../ai/nav.ts';
 import type { NpcActor } from '../ai/npcActor.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 
 declare module '../core/events.ts' {
   interface EventMap {

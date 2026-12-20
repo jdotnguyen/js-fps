@@ -4,7 +4,7 @@ import { DEFAULT_MOTOR, resolveHorizontal } from '../actors/motor.ts';
 import { STEAM_RADIUS } from '../world/kit/upperSteam.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
 import { dropAccessCard } from '../world/setpieces/upper/huntCard.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { plantCrew } from './upperPlant.ts';
 import { showUpperPower, wireUpperPower } from './upperPower.ts';
 import { powerState } from '../game/upperPower.ts';

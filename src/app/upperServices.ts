@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { firstUse } from '../game/upperDeck.ts';
 import { showUpperPower } from './upperPower.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 
 declare module '../core/events.ts' {
   interface EventMap {

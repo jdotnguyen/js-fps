@@ -9,7 +9,7 @@ import type { LevelData } from '../data/types/level.ts';
 import type { Flags } from '../game/upperDeck.ts';
 import { motorState } from '../game/upperMotor.ts';
 import type { SetPieceEnemies } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { restorePoweredRoute, wireUpperHunt } from './upperHunt.ts';
 import { plantPosts } from './upperPlant.ts';
 

@@ -1,4 +1,3 @@
-import { objectivePosition, storyVisit, upperVisit } from '../../game/upperDeck.ts';
 import { UPPER_COMMONS_PIECES } from '../kit/upperCommons.ts';
 import { UPPER_OPENING_PIECES } from '../kit/upperOpening.ts';
 import { UPPER_OFFICE_PIECES } from '../kit/upperOffice.ts';
@@ -19,5 +18,10 @@ export const pieces = [
   ...UPPER_INDUSTRY_PIECES, ...UPPER_HUNT_PIECES, ...UPPER_WORKS_PIECES, ...UPPER_ENDING_PIECES,
 ];
 export const scenes = [priyaArmFight];
-export const sessions = { upper: { storyVisit, upperVisit, objectivePosition, load: () => import('../../app/upperDeck.ts') } };
-export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [];
+export const sessions = {};
+export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [{
+  id: 'ep04.upper',
+  applies: level => level.source.id === 'upper_deck',
+  squad: 'hidden',
+  load: async start => (await import('../../app/episodes/ep04/session.ts')).create(start),
+}];

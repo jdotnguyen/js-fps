@@ -1,7 +1,7 @@
 import { powerState } from '../game/upperPower.ts';
 import { jogMotor, motorState, type Jog, type MotorState } from '../game/upperMotor.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 
 const bridge = ['ud_span_mechanic', 'ud_span_crane'];
 const gallery = ['ud_gallery_diver', 'ud_gallery_minder'];

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { firstUse } from '../game/upperDeck.ts';
 import { residentialFixtures } from '../world/kit/upperResidentialParts.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 
 /** The same doors, contents and lights remain interactive on the solo return from Service. */
 export function wireStorage(o: UpperSession, story: boolean, wake: () => void, found: () => void) {

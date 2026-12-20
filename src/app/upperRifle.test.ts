@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { loadWithoutTextures } from '../actors/castModelTestKit.ts';
 import type { NpcActor } from '../ai/npcActor.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { upperRifle } from './upperRifle.ts';
 
 test('Katie carries the locker model, assists only while facing a live threat and frees both hands', async () => {

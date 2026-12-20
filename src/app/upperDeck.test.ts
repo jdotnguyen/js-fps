@@ -5,7 +5,7 @@ import { ControlStack } from '../actors/control.ts';
 import { Interactions } from '../actors/interaction.ts';
 import { EventBus } from '../core/events.ts';
 import { type Flags, type Visit } from '../game/upperDeck.ts';
-import { wireUpperDeck } from './upperDeck.ts';
+import { wireUpperDeck } from './episodes/ep04/upperDeck.ts';
 
 function session(visit: Visit) {
   const events = new EventBus();

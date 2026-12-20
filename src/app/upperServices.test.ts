@@ -5,7 +5,7 @@ import { Interactions } from '../actors/interaction.ts';
 import { EventBus } from '../core/events.ts';
 import type { Flags } from '../game/upperDeck.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { wireUpperServices } from './upperServices.ts';
 
 function setup(flags: Flags = {}) {

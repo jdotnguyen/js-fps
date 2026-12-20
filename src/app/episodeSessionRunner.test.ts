@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SessionHooks, SessionLevel, SessionModuleEntry, SessionServices } from './episodeSession.ts';
+import type { SessionHooks, SessionLevel, SessionModuleEntry, SessionServices, SessionStart } from './episodeSession.ts';
 import { EpisodeSessionRunner } from './episodeSessionRunner.ts';
 import type { LaunchPlan } from './launch.ts';
 
+const start = {} as SessionStart;
 const launch = {} as LaunchPlan;
 const levelWith = (id: string, rooms: string[] = []): SessionLevel => ({ source: { id, rooms: rooms.map((r) => ({ id: r })) } }) as unknown as SessionLevel;
 const services = {} as SessionServices;
@@ -42,13 +43,13 @@ test('a module is selected and wired by level, and one that does not apply is ne
   const deck = fake('deck', 'upper_deck', log);
   const runner = EpisodeSessionRunner.select([wing, deck], levelWith('research_wing'), launch);
   assert.deepEqual(runner.entries.map((e) => e.id), ['wing']);
-  await runner.load();
+  await runner.load(start);
   runner.wire(services);
   assert.equal(wing.loads, 1);
   assert.equal(deck.loads, 0);
 
   const other = EpisodeSessionRunner.select([wing, deck], levelWith('upper_deck'), launch);
-  await other.load();
+  await other.load(start);
   assert.equal(wing.loads, 1);
   assert.equal(deck.loads, 1);
   assert.deepEqual(EpisodeSessionRunner.select([wing, deck], null, launch).entries, []);
@@ -61,7 +62,7 @@ test('each hook is called for every active module in registration order, and dis
     levelWith('lvl'),
     launch,
   );
-  await runner.load();
+  await runner.load(start);
   runner.wire(services);
   runner.beforeGuidance();
   runner.afterJump('landing');
@@ -99,7 +100,7 @@ test('a module that throws on dispose does not keep the others from going', asyn
     fake('a', 'lvl', log, () => ({ dispose: () => { throw new Error('boom'); } })),
     fake('b', 'lvl', log, recording('b')),
   ]);
-  await runner.load();
+  await runner.load(start);
   runner.wire(services);
   const error = console.error;
   console.error = () => {};
@@ -119,7 +120,7 @@ test('gates take the most restrictive answer across modules', async () => {
     fake('blocks', 'lvl', log, () => ({ gates: { sidearm: () => armed, paFree: () => false, squad: () => 'hidden' } })),
     fake('none', 'lvl', log),
   ]);
-  await runner.load();
+  await runner.load(start);
   runner.wire(services);
   assert.equal(runner.sidearm(), true);
   armed = false;
@@ -149,7 +150,7 @@ test('the first module to ask sets the field of view and claims a prop impact', 
     fake('zoom', 'lvl', log, () => ({ view: () => ({ fov: 40 }), propImpact: () => { log.push('zoom.impact'); return true; } })),
     fake('late', 'lvl', log, () => ({ view: () => ({ fov: 90 }), propImpact: () => { log.push('late.impact'); return true; } })),
   ]);
-  await runner.load();
+  await runner.load(start);
   runner.wire(services);
   assert.deepEqual(runner.view({ dt: 0.016, time: 0, flying: false }), { fov: 40 });
   assert.equal(runner.propImpact({} as never), true);
@@ -176,7 +177,7 @@ test('late services are read at their stage and frame hooks retain registration 
       },
     }),
   })));
-  await runner.load();
+  await runner.load(start);
   runner.wire(services);
   assert.deepEqual(log, ['systems']);
   runner.wire(services, 'speech');

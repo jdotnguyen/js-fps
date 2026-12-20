@@ -5,7 +5,7 @@ import { Interactions } from '../actors/interaction.ts';
 import { EventBus } from '../core/events.ts';
 import { registerFixture } from '../world/kit/upperResidentialParts.ts';
 import { PieceBuilder } from '../world/kit/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { wireStorage } from './upperStorage.ts';
 
 test('key, ammo and restricted supplies survive a return without duplicating a pickup', () => {

@@ -5,7 +5,7 @@ import { Interactions } from '../actors/interaction.ts';
 import { DEFAULT_MOTOR, moveBody } from '../actors/motor.ts';
 import { clearWalk, NavGraph, type P3 } from '../ai/nav.ts';
 import { initNavmesh, NavMeshNav } from '../ai/navmesh.ts';
-import type { UpperSession } from '../app/upperDeck.ts';
+import type { UpperSession } from '../app/episodes/ep04/upperDeck.ts';
 import { wireUpperOpening } from '../app/upperOpening.ts';
 import { Rng } from '../core/rng.ts';
 import { readLevel } from '../data/levels/readLevel.ts';

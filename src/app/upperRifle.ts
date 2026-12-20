@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeMuzzleFlash, MUZZLE_FLASH_TIME } from '../actors/squadPistol.ts';
 import type { NpcActor } from '../ai/npcActor.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 
 /** A rigid copy of the rifle in bind space. Share the loaded meshes' buffers and
  * textures, leaving Jay's arms, skeleton and first-person animation alone. */

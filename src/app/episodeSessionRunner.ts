@@ -14,6 +14,7 @@ import type {
   SessionModuleEntry,
   SessionServices,
   SessionStage,
+  SessionStart,
   SessionView,
 } from './episodeSession.ts';
 import type { LaunchPlan } from './launch.ts';
@@ -45,9 +46,46 @@ export class EpisodeSessionRunner {
   }
 
   /** Load the active modules' bodies (during loading; a module that does not apply is never loaded). */
-  async load(): Promise<void> {
+  async load(start: SessionStart): Promise<void> {
     if (this.bodies) return;
-    this.bodies = await Promise.all(this.entries.map((entry) => entry.load()));
+    this.bodies = await Promise.all(this.entries.map((entry) => entry.load(start)));
+  }
+
+  /** The cast needed throughout this visit, including checkpoint respawns. */
+  cast() {
+    const bodies = this.bodies ?? [];
+    return {
+      profiles: [...new Set(bodies.flatMap(body => body.profiles ?? []))],
+      models: [...new Set(bodies.flatMap(body => body.models ?? []))],
+    };
+  }
+
+  noRevives(): boolean {
+    return this.bodies?.some(body => body.noRevives) ?? false;
+  }
+
+  tutorials(): boolean {
+    return this.hooks.every(h => h.gates?.tutorials?.() ?? true);
+  }
+
+  markers(): boolean {
+    return this.hooks.every(h => h.gates?.markers?.() ?? true);
+  }
+
+  objectivePosition(...args: Parameters<NonNullable<SessionHooks['objectivePosition']>>) {
+    for (const h of this.hooks) {
+      const position = h.objectivePosition?.(...args);
+      if (position) return position;
+    }
+    return null;
+  }
+
+  warmProps(): import('three').Object3D[] {
+    return this.hooks.flatMap(h => h.warmProp?.() ?? []);
+  }
+
+  debug(): Record<string, unknown> {
+    return Object.assign({}, ...this.hooks.map(h => h.debug?.()));
   }
 
   ambientRoom(): string | undefined {

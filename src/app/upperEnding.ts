@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PLAYER_TUNING } from '../actors/player.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 
 const channel = 'ud_ending';
 const muster = 'D_U16_U03';

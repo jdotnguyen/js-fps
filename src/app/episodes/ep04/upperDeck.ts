@@ -1,24 +1,24 @@
 import * as THREE from 'three';
-import type { Interactions } from '../actors/interaction.ts';
-import { PLAYER_TUNING, type Player } from '../actors/player.ts';
-import type { NpcDirector } from '../ai/npcs.ts';
-import type { SoundName } from '../audio/sounds.ts';
-import type { EventBus } from '../core/events.ts';
-import type { SpeechManager } from '../dialogue/speech.ts';
-import type { Game } from '../game/game.ts';
-import { firstUse, readyToSeparate, returnChanges, seedVisit, stageOf, storyVisit, upperSection, type Visit } from '../game/upperDeck.ts';
-import { wireUpperOpening } from './upperOpening.ts';
-export { WATCH_MODELS } from './upperOpening.ts';
-import { restorePoweredRoute, wireUpperHunt } from './upperHunt.ts';
-import { wireUpperEnding } from './upperEnding.ts';
-import { boothVisible } from './upperWindow.ts';
-import { upperRifle } from './upperRifle.ts';
-import type { Level } from '../world/level.ts';
-import { wireStorage } from './upperStorage.ts';
-import { wireUpperServices } from './upperServices.ts';
-import type { SetPieceEnemies, SetPieceEnemy } from '../world/setpieces/types.ts';
+import type { Interactions } from '../../../actors/interaction.ts';
+import { PLAYER_TUNING, type Player } from '../../../actors/player.ts';
+import type { NpcDirector } from '../../../ai/npcs.ts';
+import type { SoundName } from '../../../audio/sounds.ts';
+import type { EventBus } from '../../../core/events.ts';
+import type { SpeechManager } from '../../../dialogue/speech.ts';
+import type { Game } from '../../../game/game.ts';
+import { firstUse, readyToSeparate, returnChanges, seedVisit, stageOf, storyVisit, upperSection, type Visit } from '../../../game/upperDeck.ts';
+import { wireUpperOpening } from '../../upperOpening.ts';
+export { WATCH_MODELS } from '../../upperOpening.ts';
+import { restorePoweredRoute, wireUpperHunt } from '../../upperHunt.ts';
+import { wireUpperEnding } from '../../upperEnding.ts';
+import { boothVisible } from '../../upperWindow.ts';
+import { upperRifle } from '../../upperRifle.ts';
+import type { Level } from '../../../world/level.ts';
+import { wireStorage } from '../../upperStorage.ts';
+import { wireUpperServices } from '../../upperServices.ts';
+import type { SetPieceEnemies, SetPieceEnemy } from '../../../world/setpieces/types.ts';
 
-declare module '../core/events.ts' {
+declare module '../../../core/events.ts' {
   interface EventMap {
     'upper:stage': { stage: string };
   }
@@ -34,7 +34,7 @@ export interface UpperSession {
   checkpoint(id: string, label: string): void;
   equipRifles(): void;
   rifleModel: THREE.Object3D | undefined;
-  guardBones(id: string): import('../actors/humanoid.ts').Humanoid['bones'] | undefined;
+  guardBones(id: string): import('../../../actors/humanoid.ts').Humanoid['bones'] | undefined;
   assistGuard(id: string, amount: number): void;
   visit: Visit;
   level: Level;

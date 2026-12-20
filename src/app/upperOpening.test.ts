@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Interactions } from '../actors/interaction.ts';
 import type { Flags } from '../game/upperDeck.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { wireUpperOpening } from './upperOpening.ts';
 
 function setup(flags: Flags = {}) {

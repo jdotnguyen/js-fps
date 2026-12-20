@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { wireUpperDeparture } from './upperDeparture.ts';
 import { watchWardrobe } from './upperWatch.ts';
 

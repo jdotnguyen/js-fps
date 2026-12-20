@@ -11,7 +11,7 @@ import { clearWalk } from '../ai/nav.ts';
 import { KitRegistry } from './registry.ts';
 import { CELL, DECK_H, DOOR_H, DOOR_W, ROOM_H } from './kit/types.ts';
 import { residentialFixtures } from './kit/upperResidentialParts.ts';
-import { searchMarks } from '../app/upperDeck.ts';
+import { searchMarks } from '../app/episodes/ep04/upperDeck.ts';
 import { visits } from '../game/upperDeck.ts';
 
 test('Upper Deck visits have independent entrances, connected walk marks and isolated service and Commons rooms', async () => {

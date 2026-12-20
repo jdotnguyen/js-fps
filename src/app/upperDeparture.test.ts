@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { EventBus } from '../core/events.ts';
 import type { Flags } from '../game/upperDeck.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { wireUpperDeparture } from './upperDeparture.ts';
 
 function setup(flags: Flags = {}) {

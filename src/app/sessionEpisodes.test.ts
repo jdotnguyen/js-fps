@@ -19,6 +19,11 @@ interface Ported {
 
 const PORTED: readonly Ported[] = [
   {
+    folder: 'src/app/episodes/ep04/',
+    imports: ['data/episodes/ep04/'],
+    names: [/upperDeck|ud_armfight|ud_visit|storyVisit|upperVisit|armfight:|ud_split|U14/],
+  },
+  {
     folder: 'src/app/episodes/ep01/',
     imports: ['data/episodes/ep01/'],
     names: [/commonsSounds|syncCommons|commonsDepartures|GrowHall|tagDesks|intercomGrilles|overheardJson/i],

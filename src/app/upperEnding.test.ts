@@ -14,7 +14,7 @@ import { SpeechManager } from '../dialogue/speech.ts';
 import { seedVisit, type Flags } from '../game/upperDeck.ts';
 import type { Materials } from '../render/materials.ts';
 import { UPPER_ENDING_PIECES } from '../world/kit/upperEnding.ts';
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import { wireUpperEnding } from './upperEnding.ts';
 
 const level = readLevel('upper_deck') as LevelData;

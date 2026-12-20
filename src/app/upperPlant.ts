@@ -1,4 +1,4 @@
-import type { UpperSession } from './upperDeck.ts';
+import type { UpperSession } from './episodes/ep04/upperDeck.ts';
 import type { SetPieceEnemy } from '../world/setpieces/types.ts';
 
 export const plantPosts = ['ud_plant_fitter', 'ud_plant_welder', 'ud_plant_tech'] as const;

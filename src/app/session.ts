@@ -926,24 +926,21 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const validatedRoomFoley = validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json');
     // The episode session modules that apply to this level (episode-session-contract): selected now, wired below.
     const episodeModules = EpisodeSessionRunner.select(sessionModules, level, launch);
-    await episodeModules.load();
     const restoring = intent.kind === 'load' && episodeModules.entries.some(e => e.ignoreJumpOnLoad);
     const entryJump = launch.debug.enabled && !restoring ? new URLSearchParams(location.search).get('jump') : null;
-    const savedVisit = intent.kind === 'load' ? intent.save.flags.ud_visit : null;
-    const upperJump = entryJump ?? (launch.autoLoad && new URLSearchParams(location.search).has('rifle') ? 'ud_armfight' : null);
-    const visit = sessions.upper?.upperVisit(level?.source.id ?? '', launch.debug.enabled, typeof savedVisit === 'string' ? savedVisit : upperJump);
-    if (visit && visit !== 'ud_armfight') events.emit('upper:visit', { active: true });
-    // Keep the same clips through the booth actor's handoff and checkpoint respawns.
-    if (visit && visit !== 'ud_bunks') {
+    await episodeModules.load({
+      levelId: level?.source.id ?? '', events, launch, jump: entryJump, search: location.search,
+      flags: intent.kind === 'load' ? intent.save.flags : null,
+    });
+    const { profiles, models: pinnedModels } = episodeModules.cast();
+    if (profiles.length) {
       const motion = await mocapPromise;
-      const profiles = sessions.upper.storyVisit(visit) ? ['priya', 'heins'] : ['priya'];
       await loadMocapPacks(motion, profiles);
       for (const profile of profiles) {
         motion.retainPack(profile);
         cleanups.push(() => motion.releasePack(profile));
       }
     }
-    const visitModels = visit ? ['priya', ...(sessions.upper.storyVisit(visit) ? ['heins', ...(await sessions.upper.load()).WATCH_MODELS, 'priya_arm', 'priya_chest', 'priya_head'] : [])] : [];
     const hasDebugEnemies = Boolean(new URLSearchParams(location.search).get('enemies'));
 
     // Destination-scoped gameplay audio (openspec stream-gameplay-audio): prepare immediate player, room,
@@ -1020,7 +1017,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         runningScenes: () => sequences?.running().map((r) => r.id) ?? [],
         // The player's body is loaded before the fade and held for the session (D8).
         // Every body the level's acts can put there, so an act change never waits for a download (ep02-josh-arrival D2).
-        pinned: bodyOff ? [] : [...visitModels, ...actBodies(lvl.source.acts, episodeBodyId).map((look) => CAST[look]?.model).filter((m): m is string => !!m)],
+        pinned: bodyOff ? [] : [...pinnedModels, ...actBodies(lvl.source.acts, episodeBodyId).map((look) => CAST[look]?.model).filter((m): m is string => !!m)],
         npcs: {
           bodyPlaces: () => npcs?.bodyPlaces() ?? [],
           modelPinned: (m) => npcs?.modelPinned(m) ?? false,
@@ -1055,7 +1052,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const startRoom = sessionStartRoom(lvl, intent, jump, episodeModules);
       const start = streaming.startSet(startRoom);
       if (launch.debug.seq) for (const m of range.scenes.get(launch.debug.seq) ?? []) start.add(m);
-      for (const model of visitModels) start.add(model);
+      for (const model of pinnedModels) start.add(model);
       await lib.loadSet(start);
       // Warmed with the rest by the loading screen below.
       streaming.streamer.adoptWarmed(start);
@@ -1141,8 +1138,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // An act without a flashlight (Josh's, ep02-audit-fixes D6): the key does nothing.
       flashlightAllowed: (): boolean => actFlashlight(level?.source.acts, game.flags),
       interactions,
-      // The Upper Deck party has no field medic. Never prompt Jay to wait for a remote voice.
-      difficulty: () => visit && sessions.upper.storyVisit(visit)
+      difficulty: () => episodeModules.noRevives()
         ? { ...currentPreset(), revivesPerCheckpoint: 0 }
         : currentPreset(),
       world: world.playerWorld,
@@ -1266,8 +1262,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       // A pop-up pauses the game: never over a story line, nor in the short gap between two (a radio call's lines).
       onRails: (): boolean => {
         if (speech?.speaking()?.priority === 'story') lastStoryLineAt = game.playTime;
-        // A tutorial must not interrupt a point-blank encounter in the Laundry aisle.
-        if (visit && game.flags.ud_split && !game.flags.ud_defeated) return true;
+        if (!episodeModules.tutorials()) return true;
         // The bio-synthesizer's close-up locks the body but is the very moment its card is for (ep02-wing-pacing D3).
         return (player.onRails && !chemOperate?.operating) || (sequences?.skippable ?? false) || game.playTime - lastStoryLineAt < TUTORIAL_STORY_GAP;
       },
@@ -1452,6 +1447,16 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         freeControl: () => freeControl(),
         npcBody: id => npcs?.actor(id, false)?.body ?? null,
         get npcs() { return npcs; },
+        get score() { return score!; },
+        get sceneEnemies() { return sceneEnemies; },
+        rifleModel: weaponModels.rifle?.model,
+        prepareCredits: () => shell.credits?.prepare(sessionEpisode),
+        ending() {
+          const id = finishEpisode();
+          shell.credits?.startCarry(id, 1.2);
+          const covered = () => { if (game.mode !== 'title') game.quitToTitle(); };
+          void shell.showCredits({ instant: true, fromSlice: true, episode: id }).then(covered, covered);
+        },
         get squad() { return squad; },
         get enemies() { return enemies; },
         get viewmodel() { return viewmodel; },
@@ -1481,8 +1486,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       episodeModules.wire(services);
       cleanups.push(() => episodeModules.dispose());
     }
-    // The squad stays out where a module keeps it out, and out of Episode 4's Upper Deck, where Jay is alone (ep04-priya-arm-fight D1).
-    solo = episodeModules.squad() === 'hidden' || (level?.source.rooms.some((r) => r.id === 'U14') ?? false);
+    solo = episodeModules.squad() === 'hidden';
     /** Hide the mates' bodies, never the squad's group: a hidden body keeps its weapon light in the scene, dark,
      *  so the count of scene lights, and with it every lit material's program, stays as the loading screen built it. */
     const hideMates = (): void => {
@@ -1724,10 +1728,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     };
     level?.setSetPieceEnemies(sceneEnemies);
-    events.on('armfight:say', ({ id, at }) => void speech?.say(id, { at }));
-    events.on('armfight:done', () => {
-      game.flags['ep04_armfight_done'] = true;
-    });
     // Let the player's gunshots spurt blood and flinch the scripted R10 door-pry creature (with arms locked to the door).
     enemies.director.laidBodies = () => npcs?.laidBodies() ?? [];
     enemies.director.setCosmeticTargets(() => {
@@ -1798,8 +1798,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // The level's act in force (first-person-body spec; openspec ep02-josh-arrival D1): null in a level with no acts.
     const actNow = () => currentAct(level?.source.acts, game.flags);
     // An unarmed act keeps the gun away the way the Episode 1 holster does (D4); the loadout still carries the pistol.
-    const artReview = visit && visit !== 'ud_armfight' && !sessions.upper.storyVisit(visit);
-    const sidearmUp = (): boolean => !artReview && !(visit && level?.currentRoomId() === 'U10') && actNow()?.armed !== false && episodeModules.sidearm() && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
+    const sidearmUp = (): boolean => actNow()?.armed !== false && episodeModules.sidearm() && sidearmAllowed(game.flags, level?.anchor('duct_r04') != null);
     viewmodel = new Viewmodel({
       scene,
       camera,
@@ -2061,8 +2060,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     episodeModules.beforeGuidance();
     guidance = new Guidance({
       events,
-      ...(visit ? { objectivePosition: sessions.upper.objectivePosition } : {}),
-      objectiveMarkers: () => settings.get().objectiveMarkers && !(visit && level?.currentRoomId() === 'U10' && player.body.z > 8.8),
+      objectivePosition: (id, flags, manual) => episodeModules.objectivePosition(id, flags, manual),
+      objectiveMarkers: () => settings.get().objectiveMarkers && episodeModules.markers(),
       input,
       ui: uiRoot,
       scene,
@@ -2589,45 +2588,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       },
     }) : null;
     if (south) cleanups.push(() => south.dispose());
-    const upper = level && visit ? (await sessions.upper.load()).wireUpperDeck({
-      level, visit, game, events, interactions, player, npcs: npcs!, speech: speech!, enemies: sceneEnemies,
-      toast: (title, detail) => toasts?.show(title, detail),
-      camera,
-      score: cue => score!.cue('upperDeck', cue),
-      rifleModel: weaponModels.rifle?.model,
-      equipRifles() {
-        if (viewmodel!.owns('rifle')) return;
-        game.flags['weapon:rifle'] = true;
-        events.emit('weapon:given' as never, { weapon: 'rifle' } as never);
-        viewmodel!.equip('rifle');
-      },
-      guardBones: id => enemies?.director.list.find(e => e.id === id)?.body.bones,
-      assistGuard: (id, amount) => { enemies?.director.list.find(e => e.id === id && e.alive)?.body.hurt('torso', amount); },
-      giveAmmo: amount => viewmodel!.addReserve('rifle', amount),
-      ensureAmmo(weapon, minimum) {
-        const { loaded, reserve } = viewmodel!.ammoOf(weapon);
-        if (loaded + reserve < minimum) viewmodel!.addReserve(weapon, minimum - loaded - reserve);
-      },
-      prepareCredits: () => shell.credits?.prepare('ep04'),
-      ending() {
-        const id = finishEpisode();
-        shell.credits?.startCarry(id, 1.2);
-        const covered = () => { if (game.mode !== 'title') game.quitToTitle(); };
-        void shell.showCredits({ instant: true, fromSlice: true, episode: id }).then(covered, covered);
-      },
-      fade: (value, duration) => hud.setFade(value, duration),
-      sound: (name, position, gain = 1, rate = 1) => {
-        const cue = audio.hasSound(name) ? name : audio.hasSound('metalKnock') ? 'metalKnock' : null;
-        if (cue) audio.play(cue, { bus: 'sfx', position, gain, rate, refDistance: 5, reverb: 0.32 });
-      },
-    }) : null;
-    if (upper) {
-      score.load('upperDeck');
-      cleanups.push(() => upper.dispose());
-      await Promise.all([
-        voicePlayer.loadLines([...dialogue.allLines()].filter(l => l.id.startsWith('ud_') || l.id.startsWith('armfight_priya_')), 3),
-      ]);
-    }
     // South Line begins on a radio call. A debug jump can start at any of the recordings.
     await episodeModules.preload();
     if (south) await voicePlayer.loadLines([...dialogue.allLines()].filter(l => l.id.startsWith('sl_')), 3);
@@ -2861,7 +2821,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       debug = await createDebugTools();
       (globalThis as { __water?: unknown }).__water = { level, waterFx, waterSystem, player, camera, renderer, game, gore, splashes };
       // Scene state for headless checks of scripted scenes (scene-jumps): NPCs, running sequences, doors.
-      (globalThis as { __scene?: unknown }).__scene = { upper, score, interactions, npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad, chem: () => chemOperate, pacers: () => pacers, audio };
+      (globalThis as { __scene?: unknown }).__scene = { ...episodeModules.debug(), score, interactions, npcs: () => npcs, sequences: () => sequences, events, level, player, game, playerBody: () => playerBody, viewmodel: () => viewmodel, camera, cameraFeeds: () => cameraFeeds, waterSystem, squad: () => squad, chem: () => chemOperate, pacers: () => pacers, audio };
       const gui = debug.gui;
       const look = gui.addFolder('Look');
       look.add(renderer, 'toneMappingExposure', 0.1, 2.5, 0.01).name('exposure');
@@ -3191,7 +3151,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         simTime += dt;
         // Examining reads the step's presses before the player does (its control layer keeps him still meanwhile).
         if (game.mode === 'playing' && !game.flying) examine.step(examineStepInput());
-        if (game.mode === 'playing') upper?.placeOnEntry();
         if (game.mode === 'playing') episodeModules.beforeGame(dt);
         game.update(dt);
         if (game.mode === 'playing' && !game.flying) {
@@ -3209,7 +3168,6 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
           // After the director: it moves and animates held mates, and hides the ones out of range.
           if (solo || (south && !game.flags.sl_done_south)) hideMates();
           south?.update(dt);
-          upper?.update(dt);
           episodeModules.update(dt);
           squad!.syncWeaponLights();
           syncAmbiencePhase();
@@ -3556,7 +3514,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     warmBodies = new WarmBodies({ poses: new PoseLibrary(loadPoseFile(posesJson)), gore, bodyModels, colliders: world.playerWorld.colliders }, bodyModels);
     warmBodies.group.position.set(camera.position.x, camera.position.y - 20, camera.position.z);
     scene.add(warmBodies.group);
-    if (upper?.warmProp) warmBodies.group.add(upper.warmProp);
+    const warmProps = episodeModules.warmProps();
+    for (const prop of warmProps) warmBodies.group.add(prop);
     // Keepsakes share plain and printed surfaces. Warm both with the held
     // flashlight clamp, without adding another point light to the scene.
     const keepsake = level?.source.rooms.flatMap(r => r.examinables ?? []).find(e => EXAMINE_OBJECTS[e.object]?.keepsake);
@@ -3576,7 +3535,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     await compileForPlay(renderer, scene, camera);
     // Shadow-depth programs are built only by drawing: one pass over every caster, the samples among them.
     warmShadowPass(renderer, scene, camera, flashlight.light);
-    upper?.warmProp?.removeFromParent();
+    for (const prop of warmProps) prop.removeFromParent();
     warmGore.removeFromParent();
     warmBodies.release();
     // From here each step of a streamed model's prepare waits for a frame of its own (D3).

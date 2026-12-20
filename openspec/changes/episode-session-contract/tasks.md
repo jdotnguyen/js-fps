@@ -44,13 +44,13 @@ Model and effort: Opus, high for groups 1 to 7 (a large refactor of shared code)
 
 - [x] 6.1 Port the inline commons, Grow Hall, tag-desk and intercom code to session modules in `src/app/episodes/ep01/`, and move the `commonsDepartures` and `overheard` imports out of `session.ts`; verify with `npm run typecheck` and the commons and overheard tests
 - [x] 6.2 Add the ported names to the guard and verify it passes
-- [ ] 6.3 Browser check on a scoped Episode 1 copy: the commons breakfast, Grow Hall and tag-desk jumps in `docs/PLAYTEST.md` play as before
+- [x] 6.3 Browser check on a scoped Episode 1 copy: the commons breakfast, Grow Hall and tag-desk jumps in `docs/PLAYTEST.md` play as before
 
 ## 7. Episode 4 (phase 4; start only when no agent is working on Episode 4)
 
-- [ ] 7.1 Port `upper` to a session module in `src/app/episodes/ep04/`: move `wireUpperDeck`'s call site, the `visit` value's seven uses (model preload, difficulty, objective position, art review, sidearm gate, entry placement) and the `U14` half of `solo` behind the contract; verify with `npm run typecheck` and `npm test -- ep04 src/game/upperDeck.test.ts`
-- [ ] 7.2 Add the ported names to the guard and verify it passes
-- [ ] 7.3 Browser check on a scoped Episode 4 copy: the Upper Deck story visit and the `ud_armfight` jump in `docs/PLAYTEST.md` play as before
+- [x] 7.1 Port `upper` to a session module in `src/app/episodes/ep04/`: move `wireUpperDeck`'s call site, the `visit` value's seven uses (model preload, difficulty, objective position, art review, sidearm gate, entry placement) and the `U14` half of `solo` behind the contract; verify with `npm run typecheck` and `npm test -- ep04 src/game/upperDeck.test.ts`
+- [x] 7.2 Add the ported names to the guard and verify it passes
+- [x] 7.3 Browser check on a scoped Episode 4 copy: the Upper Deck story visit and the `ud_armfight` jump in `docs/PLAYTEST.md` play as before
 
 ## 8. Episode 5 and closing (phase 5; after groups 5 to 7)
 

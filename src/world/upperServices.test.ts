@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Interactions } from '../actors/interaction.ts';
-import type { UpperSession } from '../app/upperDeck.ts';
+import type { UpperSession } from '../app/episodes/ep04/upperDeck.ts';
 import { wireUpperServices } from '../app/upperServices.ts';
 import { clearWalk, type P3 } from '../ai/nav.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
