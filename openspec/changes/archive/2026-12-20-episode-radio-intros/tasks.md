@@ -45,4 +45,4 @@ Each call: dialogue lines, recorded takes, a bake entry, `coldOpen.json`, the cl
 ## 7. Integration
 
 - [x] 7.1 Play all six entries in a row in one `playtest:serve` session with subtitles on. Verify: each plays its own call and card, nothing is left playing afterwards, and the console is clean.
-- [ ] 7.2 Run `npm run typecheck` and `npm test`. Verify: both pass.
+- [x] 7.2 Run `npm run typecheck` and `npm test`. Verify: both pass.
