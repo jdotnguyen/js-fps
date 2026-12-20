@@ -5,8 +5,11 @@ Use a private `npm run playtest:serve -- ep01` copy with scratch saves for the E
 ## 1. Establish the two Commons views
 
 - [x] 1.1 Record the current unskipped offer and `&jump=drop` kitchen view. Add One Cup and Two Places routes to `docs/PLAYTEST.md` with the standing position, bearing and real return paths. Verify the booth is reachable from all five approaches.
-- [x] 1.2 Stage Priya’s approach, mug and free-hand gesture around the existing speaker shot. Check One Cup in New Game on immediate take and timeout, then skip mid-offer and load `cp_intro`. Check grip and walk-out in the cast motion sandbox and run `npm test -- ep01 src/script/intro.test.ts` for skip parity.
-- [x] 1.3 Separate the booth’s loose dressing and add the Episode 1 lunch setting and local lighting change. Compare One Cup and Two Places from the same playable viewpoint using New Game and `&jump=drop`. Record the pair beside the paintings before expanding to the other rooms. Check for doubled tableware or hidden seats.
+- [x] 1.2 Restore the counter hand-off in `intro_shift_change.json` and R02. Keep Jay at `kitchen_stand`, return `priya_offer` and `cp_intro` to the counter and remove the aisle route, unseen offer placement, scripted follow and booth framing. Keep the gallery walk-out and its unseen removal after Priya’s reply.
+- [x] 1.3 Separate the booth’s loose dressing and add the Episode 1 lunch setting and local lighting change. Record the original matched views and check for doubled tableware or hidden seats.
+- [x] 1.4 Restore Priya’s ordinary mug offer and release. Remove the intro motion override and unused gesture poses and references after checking other uses. Keep the recorded dialogue and timing. Review the grip, relaxed free arm and walk-out in the cast motion sandbox.
+- [x] 1.5 Update the One Cup and Two Places checks in `docs/PLAYTEST.md`. Watch unskipped New Game from Okafor’s “That’s my line” through Priya’s exit, once taking coffee immediately and once waiting six seconds. Check continuity, a single transfer and a spoken reply without pointing. Skip mid-offer and reload `cp_intro` to check the counter position, mug, absent Priya and briefing. Run `npm test -- ep01 src/script/intro.test.ts` for skip parity.
+- [x] 1.6 Compare the empty booth on foot after coffee with the two lunch settings from the same aisle on the final return and `&jump=drop`. Record the revised hand-off and walk in the playtest notes and run `openspec validate ep01-the-last-normal-morning --strict`.
 
 ## 2. Make the room follow Jay’s progress
 

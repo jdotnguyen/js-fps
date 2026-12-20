@@ -12,15 +12,17 @@ The [six paintings](proposal.md#what-changes) describe views within a continuous
 
 ## Decisions
 
-### D1. Prove the two views from the kitchen first
+### D1. Keep the promise at the counter and reveal the table on foot
 
 | Breakfast | Return |
 | --- | --- |
 | [![Priya offering coffee](../../../public/assets/episodes/ep01/concept-art/thumbs/one-cup.webp)](../../../public/assets/episodes/ep01/concept-art/one-cup.png) | [![Vacant booth set for lunch](../../../public/assets/episodes/ep01/concept-art/thumbs/two-places.webp)](../../../public/assets/episodes/ep01/concept-art/two-places.png) |
 
-The current `kitchen_stand` is at (25.6, 13.4) in x/z. Priya offers from (26.5, 13) while the booth is at (20.45, 24.825), almost the opposite direction. Start by moving her offer mark and approach around Jay, adjusting the existing speaker framing and checking the path back out. Keep the pan, serving positions, six-second offer, control release and skip. Begin the free-hand indication during the offer and let it resolve on “Window seat” even on immediate acceptance. The mug transfers on the existing prompt or timeout.
+The staged aisle walk made Priya appear to jump across the room when the view returned from Okafor. Her outstretched hand also pointed across several possible seats. Keep Jay at `kitchen_stand` and Priya at the counter throughout “That’s my line” and “I know. I’ve been practising.” Allow only the original short step into handing distance, visible to Jay. Keep her there until she finishes “Window seat. Don’t be late.” Let the existing recording carry the invitation, with her free arm relaxed.
 
-Capture at the actual hand-off, then stand at the same spot and look along the same bearing after all three errands. Check the walk back from each doorway too. A second booth or a special camera would hide a failed sightline. Keep the shared shell, seats, display and pendant fixed. The existing `windowBooth` in `src/world/kit/commonsBreakfast.ts` builds a mug and paper into the table. Separate those loose items from its fixed construction so a named R02 story change can exchange breakfast dressing for lunch without stacking props or altering U10C. Keep both seats free of activity spots.
+Use the counter staging before `8be3824` as a reference. Restore R02’s nearby `priya_offer` and counter `cp_intro` marks. Remove the aisle route, the unseen move to the offer, Jay’s scripted follow and the fixed booth framing. Frame Priya for the offer and resume speaker framing for the exchange. Use the ordinary mug offer and release, removing the intro pose override and the held window gesture. Preserve the six-second timeout, the walk towards the gallery after her reply and the unseen removal on that exit. Leave the shared NPC movement commands intact.
+
+Check the booth from the dining aisle once Jay has control, then from the same aisle on the final return. Keep the booth reachable from each approach, both seats vacant and the shared shell, display and pendant fixed. Retain the R02 change that replaces breakfast dressing with two lunch settings without stacking props or altering U10C. The earlier aisle hand-off captures in [playtest.md](playtest.md) document the superseded staging.
 
 ### D2. Let progress drive the room
 

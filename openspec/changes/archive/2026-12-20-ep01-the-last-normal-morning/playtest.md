@@ -1,5 +1,17 @@
 # The Last Normal Morning · first-person checks
 
+## Revised counter hand-off
+
+On the private Episode 1 build, Jay stayed at (25.60, 13.40). Priya was at (27.32, 13.72) both during “That’s my line” and at the start of her reply. She stepped up to (26.69, 12.94) to offer the mug and stayed there for “Window seat. Don’t be late.” Her free arm relaxed at her side. She walked out towards the gallery after speaking.
+
+Both unskipped runs used accelerated playback for the lead-in and normal speed for the exchange. Pressing E immediately transferred the mug once. Leaving the prompt alone transferred it once after six seconds. The cast motion sandbox also showed the ordinary grip and walk. The view down the aisle is now a walk the player can take after control returns.
+
+Skipping half a second into the offer and restarting from `cp_intro` both put Jay at the counter holding the mug with the briefing active and Priya outside the Commons. From the aisle the booth was empty after coffee. Triggering the three errand completions through the debug scene and walking back down the aisle gave the same lunch view as `jump=drop`. Up close on the jump, both seats were clear with two plates, mugs and napkins.
+
+## Earlier aisle staging and comparison captures
+
+The One Cup image and clip below show the retired staging.
+
 | Painting | Episode 1 · 1280 × 720 |
 | --- | --- |
 | [![One Cup](../../../public/assets/episodes/ep01/concept-art/thumbs/one-cup.webp)](../../../public/assets/episodes/ep01/concept-art/one-cup.png) | [![Priya at the hand-off](playtest/one-cup.jpg)](playtest/one-cup.jpg) |

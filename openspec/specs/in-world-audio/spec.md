@@ -483,11 +483,16 @@ When the player leaves the item's room or moves more than 8 m from the speaking 
 - **THEN** it stops and does not resume after his line
 
 ### Requirement: Voiced pairs stay put
-Until the drop starts, the members of both voiced pairs SHALL stay at their places and SHALL NOT wander to other seats.
+Until Jay completes the third round, the members of both voiced pairs SHALL stay at their places and SHALL NOT wander to other seats.
 
 #### Scenario: A long stay in the Commons
-- **WHEN** five minutes pass before the drop
+- **WHEN** five minutes pass before all three rounds are complete
 - **THEN** both pairs are still together where they started, while other crew may have changed seats
+
+#### Scenario: The last diners have left
+
+- **WHEN** Jay walks through the empty Commons during the Two Places browser check in slice01 New Game or the drop jump
+- **THEN** neither pair remains, and no conversation, table clink or chair scrape comes from a vacated spot
 
 ### Requirement: Conversation murmur
 Every active station conversation group with at least two people taking part (including Commons tables and pairs, Admin Open Office, Admin Boardroom, Reception, Grow Hall, and Launch Hall groups) SHALL give a soft, wordless murmur from where they are. It SHALL fade in and out over about 1 s as the conversation forms or breaks up, and two groups SHALL NOT sound identical.
@@ -556,10 +561,10 @@ While crew sit on chairs in the Commons, a cup or cutlery sound SHALL come now a
 - **THEN** no table sound plays
 
 ### Requirement: Kitchen sounds while Bram is at his station
-After the intro, while Bram stands at his station and no scripted Commons scene is running, pans, plates or the tap SHALL be heard from the kitchen counter at random intervals of about 8 to 20 s.
+Between the intro and completion of the third round, while Bram stands at his station and no scripted Commons scene is running, pans, plates or the tap SHALL be heard from the kitchen counter at random intervals of about 8 to 20 s.
 
 #### Scenario: Bram at work
-- **WHEN** the intro has ended and Bram is at his station
+- **WHEN** the intro has ended, rounds are outstanding and Bram is at his station
 - **THEN** irregular kitchen sounds come from the counter
 
 #### Scenario: Bram away from the counter
@@ -574,16 +579,26 @@ After the intro, while Bram stands at his station and no scripted Commons scene 
 - **WHEN** the player loads the save made as the intro ends
 - **THEN** kitchen sounds and brews happen as they would have without the load
 
+#### Scenario: The counter is empty
+
+- **WHEN** listening at the pass after the last errand in the Two Places browser check from slice01 New Game
+- **THEN** no random kitchen sounds start and the player’s choice about the radio still holds
+
 ### Requirement: Bram makes a brew
-After the intro, Bram SHALL now and then walk from his station to the coffee machine, work it for about 8 s while the machine grinds, hisses and drips from where it stands, then walk back to his station and face as he did before. The first brew SHALL come within 60 s of time the player spends free in the Commons, and later ones about 2 to 3 minutes of such time apart.
+After the intro and until all three rounds are complete, Bram SHALL now and then walk from his station to the coffee machine, work it for about 8 s while the machine grinds, hisses and drips from where it stands, then walk back to his station and face as he did before. The first brew SHALL come within 60 s of time the player spends free in the Commons, and later ones about 2 to 3 minutes of such time apart.
 
 #### Scenario: Waiting in the Commons
-- **WHEN** the player stays free in the Commons for a minute after the intro with no one speaking
+- **WHEN** the player stays free in the Commons for a minute after the intro with errands outstanding and no one speaking
 - **THEN** Bram walks to the machine, the brew is heard from it, and Bram returns to his station
 
 #### Scenario: Player elsewhere
 - **WHEN** the player stays outside the Commons
 - **THEN** Bram does not start a brew
+
+#### Scenario: Completion interrupts coffee
+
+- **WHEN** the final errand completes with a brew due or in progress
+- **THEN** the routine and machine sound stop, and neither resumes on returning to the Commons or loading that checkpoint
 
 ### Requirement: When a brew may start
 A brew SHALL start only while the player is in the Commons with free control, no line is being spoken, no overheard exchange is running, no scripted Commons scene is running, and Bram is free at his station. A brew that is due while one of these fails SHALL wait for all of them.
@@ -680,7 +695,7 @@ Populated and working rooms beyond the Commons (Admin `R14a`/`R14b`/`R14d`/`R14e
 - **THEN** no typing, phone chime, paper rustle, or office chair creak starts
 
 ### Requirement: Multi-room overheard exchanges
-Populated quiet-half rooms beyond the Commons SHALL host voiced `background` exchanges for their conversation groups (`admin_hall` in `R14b`, `admin_boardroom` in `R14d`, `admin_reception` in `R14a`, `hydro_grow` in `R12b`, and `dive_launch` in `R13b`). Each exchange SHALL play once per playthrough (persisted in save flags), SHALL keep its members in place and facing each other until `drop_started`, and SHALL end permanently when the drop starts.
+The `admin_hall` (R14b), `admin_boardroom` (R14d), `hydro_grow` (R12b) and `dive_launch` (R13b) groups SHALL have voiced background exchanges. Each SHALL play at most once across saves and stop permanently at the drop. Members SHALL stay together facing each other until the drop, except during scripted duties. Exchanges SHALL wait for absent speakers to return.
 
 #### Scenario: Lingering in the Boardroom
 - **WHEN** the player enters `R14d Boardroom` after the morning briefing and stands within 5 m of the conference table
@@ -693,6 +708,11 @@ Populated quiet-half rooms beyond the Commons SHALL host voiced `background` exc
 #### Scenario: Drop silences all ambient crew exchanges
 - **WHEN** `drop_started` is true or a post-drop checkpoint is loaded
 - **THEN** no overheard exchange or conversation murmur starts anywhere on the station
+
+#### Scenario: The analyst is helping at reception
+
+- **WHEN** the analyst is still at reception
+- **THEN** the Open Office exchange waits without counting as heard and can play once the analyst is back and normal conditions hold
 
 ### Requirement: Solo ambient work snippets
 Working solo NPCs (`exec_2` and `exec_4` in `R14b`, `botanist_3` in `R12c`, `diver_2` in `R13e`, and `dock_guard` in `R01`) SHALL speak short, quiet `background` work or desk-call snippets when the player lingers within 5 m during the quiet half. Each snippet SHALL play once per playthrough from that NPC's body with mouth and gesture acting, SHALL NOT turn bystanders' gaze, and SHALL stop permanently at `drop_started`.
@@ -820,3 +840,18 @@ muffled.
 #### Scenario: Not marked
 - **WHEN** a scene plays a sound or line from the next room without "through a wall"
 - **THEN** it is heard as before this change
+
+### Requirement: One telling of the clearance refusal
+
+The existing badge exchange at TAG reception SHALL play as part of the local reception scene after the briefing. Its lines SHALL follow room-scene interruption rules and SHALL NOT also play as ambient chatter. The exchange SHALL respect earlier saves in which it has already been heard.
+
+#### Scenario: A visitor ahead of Jay
+
+- **WHEN** listening at the counter in The Callback List browser check from slice01 New Game
+- **THEN** the visitor’s question and the assistant’s refusal come from their respective speakers before the assistant addresses Jay
+- **AND** lingering at the counter does not produce a second performance
+
+#### Scenario: Return with an old save
+
+- **WHEN** loading an earlier save after the reception conversation was heard or its scene finished
+- **THEN** no part of the exchange restarts, and the card can still be collected

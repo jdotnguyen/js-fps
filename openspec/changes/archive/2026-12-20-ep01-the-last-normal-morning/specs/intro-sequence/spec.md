@@ -2,20 +2,26 @@
 
 ## ADDED Requirements
 
-### Requirement: One Cup frames the promised seat
+### Requirement: One Cup stays at the kitchen counter
 
-During the existing coffee offer Jay SHALL see Priya and the vacant window booth together. Priya SHALL indicate that booth with her free hand. The gesture SHALL add no camera cut, input, dialogue or wait to the hand-off.
+Jay and Priya SHALL remain at the kitchen counter through the coffee offer and lunch exchange. Priya SHALL deliver the existing window-seat reply to Jay without indicating the booth. The view SHALL follow the conversation without redirecting Jay towards the booth.
+
+#### Scenario: Okafor answers Priya
+
+- **WHEN** watching the unskipped slice01 New Game One Cup browser check from “That’s my line” through “I know. I’ve been practising.”
+- **THEN** the view returns to Priya where she was at the counter, with no jump in position or walk into the aisle
+- **AND** Jay stays in place while Priya turns to him and offers the cup within reach
 
 #### Scenario: Accept or wait in One Cup
 
 - **WHEN** watching the unskipped slice01 opening in the One Cup browser check, first taking the mug immediately and then letting the six-second offer expire
-- **THEN** Priya offers the mug at the left of the view with diners behind her and the green booth under its pendant to the right
-- **AND** the gesture reads with the lunch exchange and the mug passes once in either run
+- **THEN** the mug transfers once in either run and Priya stays beside Jay with her free arm relaxed
+- **AND** she answers “Window seat. Don’t be late.” without pointing, then walks towards the gallery and leaves view
 
 #### Scenario: Skip the offer
 
-- **WHEN** the opening is skipped during the gesture or the Commons checkpoint is loaded
-- **THEN** Jay has the mug, Priya has left, the breakfast state is active and the briefing remains available without replaying the offer
+- **WHEN** the opening is skipped during the offer or the resulting Commons checkpoint is loaded
+- **THEN** Jay has the mug at the kitchen counter, Priya has left, the breakfast state is active and the briefing remains available without replaying the offer
 
 ### Requirement: Two Places follows the completed rounds
 
@@ -30,7 +36,7 @@ Episode 1 SHALL progressively empty the Commons as distinct errands finish, inde
 
 #### Scenario: Recognise the seat
 
-- **WHEN** revisiting the coffee viewpoint during Two Places on the final walk or using the slice01 drop browser jump
+- **WHEN** looking towards the window from the dining aisle during Two Places on the final walk or using the slice01 drop browser jump
 - **THEN** the skyline, pendant and slatted light frame the same empty booth, now set with two opposed plates, folded napkins and two mugs against the dimmer dining room
 - **AND** the other tables retain interrupted breakfasts, and Jay can go straight to the raised blinds without watching the officers or approaching the booth
 

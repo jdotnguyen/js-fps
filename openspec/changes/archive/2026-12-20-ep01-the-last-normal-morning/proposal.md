@@ -10,14 +10,14 @@ Use these six Episode 1 paintings as first-person visual targets. The two Common
 
 | Painting | What Jay sees and does |
 | --- | --- |
-| [One Cup](../../../public/assets/episodes/ep01/concept-art/one-cup.png) | Priya offers coffee and gestures towards the green booth. Jay sees her, the occupied tables and the empty seat together. |
+| [One Cup](../../../public/assets/episodes/ep01/concept-art/one-cup.png) | Priya stays with Jay at the kitchen counter, hands him coffee and answers his lunch invitation with “Window seat. Don’t be late.” She leaves the booth for Jay to discover on foot. |
 | [The Catch Screen](../../../public/assets/episodes/ep01/concept-art/catch-screen.png) | At the Grow Hall sink Jay can tilt a wet filter under the lamp. Dark threads draw back from the light as Wen watches. Signing the log is enough. |
 | [Three Grooves](../../../public/assets/episodes/ep01/concept-art/grooves.png) | A technician shines a penlight across three gouges in the recovered ROV. The case is within sight. |
 | [The Callback List](../../../public/assets/episodes/ep01/concept-art/callback-list.png) | Mina straightens her papers and tells a visitor that clearances are paused. Elias brings her coffee. Jay can walk straight past. |
 | [Close the Door](../../../public/assets/episodes/ep01/concept-art/close-the-door.png) | Hale slides a folder over a core photograph while taking a call. The Level 2 card is already within reach. |
 | [Two Places](../../../public/assets/episodes/ep01/concept-art/two-places.png) | The breakfast crowd thins with completed rounds. Two officers hurry away past abandoned meals. At the same booth two places are laid for lunch. |
 
-- Compare the first and last views in the game before building out the middle. Keep the existing coffee timing, free movement during rounds and uninterrupted walk into the gallery.
+- Use One Cup for the warmth of the exchange. Keep the camera on the speakers. Compare the booth on foot after coffee and on the final return. Keep the existing coffee timing, free movement during rounds and uninterrupted walk into the gallery.
 - Reuse recorded dialogue and the established cast. Keep the assistant and analyst unnamed in Episode 1. Leave the Lab B reveal, later episodes, combat and score unchanged.
 
 ## Capabilities
@@ -28,7 +28,7 @@ None.
 
 ### Modified Capabilities
 
-- `intro-sequence` covers Priya’s gesture and the changing Commons through the final return.
+- `intro-sequence` covers the coffee hand-off at the counter and the changing Commons through the final return.
 - `hydroponics-wing` adds optional inspection beside the irrigation log.
 - `dive-bay` makes the hull damage visible on the sample route.
 - `ep01-rounds-interiors` covers the linked Admin scenes and preserves all six orders of play.
