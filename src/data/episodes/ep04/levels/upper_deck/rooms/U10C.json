@@ -71,6 +71,7 @@
     ]
   },
   "changes": [
+    { "target": "breakfast_shift", "state": "missing", "reason": "The galley is shuttered and the breakfast service has been cleared" },
     { "target": "ud_commons_c55", "state": "off", "reason": "Let the occupied window seat stand out from the dark tables" },
     { "target": "ud_commons_c76", "state": "off", "reason": "Keep the second seating area in shadow" },
     { "target": "openPortals", "state": "missing", "reason": "Sealed pressure doors include their own portal skins" },

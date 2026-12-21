@@ -855,3 +855,68 @@ The existing badge exchange at TAG reception SHALL play as part of the local rec
 
 - **WHEN** loading an earlier save after the reception conversation was heard or its scene finished
 - **THEN** no part of the exchange restarts, and the card can still be collected
+
+### Requirement: Occupied spaces during Mina's morning
+Episode 3 SHALL give occupied work and waiting areas intermittent sounds from the people or equipment present. Human activity SHALL cease when its occupants depart. Background activity SHALL leave required calls, knocks and speech distinct.
+
+#### Scenario: A fresh morning at reception
+- **WHEN** starting `mina_desk` on a fresh scratch profile and continuing through `mina_card` in the browser
+- **THEN** the player can locate the working desks by ear, hear activity diminish behind a closed door and identify the scripted telephone without a competing ring
+
+#### Scenario: Through the staff route to Lift 01
+- **WHEN** walking from `mina_staff` through Crew Quarters, Security, Muster and Operations to the railway and riding at `mina_lift` in the browser
+- **THEN** muffled crew activity gives way to equipment and track noise, and the sound of travel follows the car's movement and stops on arrival
+- **AND** Elias, the announcement and the alarm remain clear
+
+#### Scenario: Waiting for clearance
+- **WHEN** checking `mina_phone`, `mina_list`, `mina_door` and `mina_bridge` in the browser
+- **THEN** subtle movements come from the waiting group between interviews and leave the room with them, without imitating the knock or obscuring the door motor
+
+### Requirement: Episode 3 acoustic spaces
+The playable stairwell, garden and glass crossing SHALL convey their scale through room reflections and local sound. The pressure lock and lift lobby SHALL lead audibly into a garden with water and nature speakers on both visits. Only Tomas and Giles SHALL trigger the bench music and radio exchange.
+
+#### Scenario: Two ways into the garden
+- **WHEN** comparing the paths from `mina_garden` and `stairwell_top` to the clearing at `conservatory_lift` in the browser with music muted and again at normal volume
+- **THEN** the enclosed approaches sound different from the dome, water remains audible without music and birds localize to the speakers
+- **AND** Mina's walk stays free of the bench scene and neither visit carries garden sounds into the Exchange
+
+#### Scenario: The stairwell and the collapse
+- **WHEN** listening at `stairwell_secured` and following the pursuit at `stairwell_climb` in the browser
+- **THEN** the player hears the depth of the shaft during the quiet climb, can still distinguish footsteps and failing equipment during pursuit, and hears the final impact give way to ringing and near-silence
+
+#### Scenario: Crossing Ocean Glass
+- **WHEN** comparing `mina_bridge` and `skybridge` in the browser and lingering on the crossing
+- **THEN** water and structural pressure place the walkway out in the ocean, with a clear sense of the space around the player
+- **AND** the overhead scrape remains a distinct travelling event on Tomas's visit, with no competing imitation or replay on backtracking
+
+### Requirement: Signals follows its occupants and power
+The Exchange SHALL let the player distinguish the staffed morning, unattended powered machinery and loss of local power. Equipment sound SHALL follow the power of the equipment it represents. The visit's scripted changes in tension and silence SHALL remain audible.
+
+#### Scenario: Return to the same board
+- **WHEN** comparing the operator's desk at `mina_phone` with the Exchange reached from `skybridge_airlock` and `signals` in the browser
+- **THEN** the operator's work is audible only during Mina's visit and machinery can still be heard on Tomas's return
+- **AND** the orange phone, approaching scrape, quiet after impact, recorded calls and real knock remain distinct
+
+#### Scenario: Treating the patient and transferring power
+- **WHEN** playing `signals_patient` and `signals_breakers` through the return of power in the browser
+- **THEN** the player can hear Elias's breathing stop and his chair move without incidental chair sounds
+- **AND** machines that lose power go quiet with the darkened displays and resume once when power returns, without signalling the staff's movement in the dark
+
+### Requirement: Flooded relay booth heard through glass
+Episode 3 SHALL distinguish the working relay from the flooded booth. After the struggle, residual water sound SHALL come faintly from the sealed booth and leave the console and closing transmission clear.
+
+#### Scenario: Before and after the flood
+- **WHEN** listening from `relay_door` through `relay_climax` and comparing `relay_post_flood` in the browser
+- **THEN** the exterior pass, Hale's panic and the flood remain distinct, then the player hears muffled water at the partition without the dry gallery sounding flooded
+- **AND** the signal lock, buoy release, closing conversation and surface static are clear and gameplay loops end at the credits
+
+### Requirement: Episode 3 sound lifecycle
+Episode 3 SHALL derive active sound sources from the current visit and restored scene state. Each source SHALL have at most one live playback of its loop. Reset, departure and disposal SHALL cancel obsolete sources and pending cues, including late sample completions. Other visits to shared locations SHALL retain their own sound behavior.
+
+#### Scenario: Restore, pause and leave
+- **WHEN** loading a saved visit, pausing, resuming, backtracking and returning to the title
+- **THEN** only sources appropriate to the current state resume, with no duplicates, replayed story events or leftover cues
+
+#### Scenario: A recording arrives late or fails
+- **WHEN** a requested recording becomes available after its source was disabled or fails to decode
+- **THEN** the disabled source stays silent, other sources keep working and player progress remains available

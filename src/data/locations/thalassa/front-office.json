@@ -1,0 +1,337 @@
+{
+  "name": "Director's Front Office",
+  "area": "signals",
+  "palette": "admin",
+  "height": 3.6,
+  "atmosphere": {
+    "fog": "#12100c",
+    "fogDensity": 0.013,
+    "ambient": "admin",
+    "reverb": "small_office",
+    "ambience": "directors_office",
+    "capture": [2, 33.6, -76]
+  },
+  "layout": {
+    "cells": [
+      [0, -19],
+      [1, -19]
+    ],
+    "deck": 8,
+    "wallOverride": {
+      "0,-19,n": "wall_window"
+    },
+    "floor": "floor_carpet",
+    "walls": [
+      "wall_wood"
+    ],
+    "fixtures": [
+      [0, -19]
+    ]
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "signals_office_l0",
+      "pattern": "steady",
+      "color": "#ffb467",
+      "intensity": 1.85,
+      "range": 5,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "signals_desk_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "signals_office_l1",
+      "pattern": "steady",
+      "color": "#d3e0d8",
+      "intensity": 23,
+      "cookie": "grille",
+      "range": 9,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "ceiling@0,-19/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "door_sign_1",
+      "kit": "door_sign",
+      "pos": [4, 32, -77.64],
+      "rot": 180,
+      "params": {
+        "door": "D_B01E_B01",
+        "y": 2.86,
+        "height": 0.56
+      }
+    },
+    {
+      "key": "document_1",
+      "group": "aftermath",
+      "kit": "document",
+      "pos": [3.57, 32.003, -75.33],
+      "rot": -28,
+      "params": {
+        "look": "papers"
+      }
+    },
+    {
+      "key": "document_2",
+      "group": "aftermath",
+      "kit": "document",
+      "pos": [3.28, 32.017, -75.84],
+      "rot": 14,
+      "params": {
+        "look": "clipboard"
+      }
+    },
+    {
+      "key": "signals_lift_door_1",
+      "id": "signals_lift",
+      "kit": "signals_lift_door",
+      "pos": [-0.7, 32, -74.32],
+      "rot": 0
+    },
+    {
+      "key": "signals_directory_1",
+      "kit": "signals_directory",
+      "pos": [0.84, 32, -74.32],
+      "rot": 0,
+      "params": {
+        "exec": true
+      }
+    },
+    {
+      "key": "archive_cabinet_1",
+      "kit": "archive_cabinet",
+      "pos": [1.56, 32, -74.55],
+      "rot": 0
+    },
+    {
+      "key": "signals_desk_1",
+      "id": "signals_mina_desk",
+      "kit": "signals_desk",
+      "pos": [5, 32, -75],
+      "rot": 90,
+      "params": {
+        "exec": true
+      }
+    },
+    {
+      "key": "chair_1",
+      "kit": "chair",
+      "pos": [4.14, 32, -75],
+      "rot": 270,
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "bookshelf_1",
+      "kit": "bookshelf",
+      "pos": [2.5, 32, -74.3],
+      "rot": 0,
+      "params": {
+        "width": 1.4,
+        "height": 2.2
+      }
+    },
+    {
+      "key": "potted_plant_1",
+      "kit": "potted_plant",
+      "pos": [-1.35, 32, -77.35],
+      "params": {
+        "kind": "palm",
+        "pot": "dark",
+        "size": 1.1
+      }
+    },
+    {
+      "key": "tag_poster_1",
+      "kit": "tag_poster",
+      "pos": [-1.58, 32, -74.645],
+      "rot": 270,
+      "params": {
+        "slogan": "YOUR DIRECTOR IS LISTENING.",
+        "width": 0.67
+      }
+    },
+    {
+      "key": "rug_1",
+      "kit": "rug",
+      "pos": [1.8, 32, -76.08],
+      "params": {
+        "width": 3.2,
+        "depth": 1.45,
+        "tone": "warm"
+      }
+    },
+    {
+      "key": "whiteboard_1",
+      "kit": "whiteboard",
+      "pos": [5.68, 32, -77],
+      "rot": 90,
+      "params": {
+        "width": 1,
+        "lines": "DIRECTOR · TODAY|09:00 BOARD CALL|10:00 RELAY AUDIT|!NO WALK-INS"
+      }
+    },
+    {
+      "key": "desk_telephone_1",
+      "kit": "desk_telephone",
+      "pos": [4.835, 32.775, -74.502],
+      "rot": 84
+    },
+    {
+      "key": "desk_call_pad_1",
+      "kit": "desk_call_pad",
+      "pos": [4.812, 32.7793, -75.468],
+      "rot": 83
+    },
+    {
+      "key": "desk_reminders_1",
+      "kit": "desk_reminders",
+      "pos": [4.75, 32.7793, -75.279],
+      "rot": 75
+    },
+    {
+      "key": "desk_pencils_1",
+      "kit": "desk_pencils",
+      "pos": [5.138, 32.775, -75.461]
+    },
+    {
+      "key": "mug_1",
+      "kit": "mug",
+      "pos": [4.915, 32.775, -75.804],
+      "rot": 70,
+      "params": {
+        "coffee": true,
+        "coaster": true,
+        "color": "red"
+      }
+    },
+    {
+      "key": "blood_decal_1",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [0.63, 32, -77.14],
+      "params": {
+        "seed": "of_b5",
+        "variant": "pool",
+        "width": 0.92,
+        "height": 0.62,
+        "tex": "pool_03"
+      }
+    },
+    {
+      "key": "blood_decal_2",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-0.09, 32, -75.21],
+      "params": {
+        "seed": "of_b6",
+        "variant": "pool",
+        "width": 0.84,
+        "height": 0.78,
+        "tex": "pool_05"
+      }
+    },
+    {
+      "key": "blood_decal_3",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [4.94, 32, -77.09],
+      "params": {
+        "seed": "of_b7",
+        "variant": "pool",
+        "width": 1.08,
+        "height": 0.81,
+        "tex": "pool_01"
+      }
+    },
+    {
+      "key": "blood_decal_4",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-0.4, 32, -74.01],
+      "rot": 0,
+      "params": {
+        "seed": "of_hand_a",
+        "surface": "wall",
+        "variant": "spatter",
+        "width": 0.2,
+        "height": 0.2,
+        "y": 1.15,
+        "count": 6,
+        "spreadW": 0.9,
+        "spreadH": 0.8,
+        "tex": "smear_01"
+      }
+    },
+    {
+      "key": "blood_decal_5",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-0.65, 32, -75],
+      "params": {
+        "seed": "of_lift_floor",
+        "variant": "smear",
+        "width": 0.4,
+        "height": 0.4,
+        "tex": "smear_01",
+        "count": 6,
+        "spreadW": 0.82,
+        "spreadH": 0.7
+      }
+    },
+    {
+      "key": "blood_decal_6",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [2.36, 32, -76.95],
+      "rot": -20,
+      "params": {
+        "seed": "of_trail",
+        "variant": "smear",
+        "width": 0.38,
+        "height": 0.19,
+        "count": 12,
+        "spreadW": 4.6,
+        "spreadH": 0.5,
+        "yawJitter": 14
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "signals_office_mid",
+      "pos": [1.6, 32, -76.2],
+      "yaw": 90
+    },
+    {
+      "id": "signals_mina_desk",
+      "pos": [4.1, 32, -75.9],
+      "yaw": -90
+    },
+    {
+      "id": "signals_mina_tidy",
+      "pos": [3.9, 32, -76.2],
+      "yaw": -55
+    },
+    {
+      "id": "signals_giles_bridge_door",
+      "pos": [5, 32, -77.3],
+      "yaw": 0
+    }
+  ]
+}

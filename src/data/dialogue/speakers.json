@@ -147,6 +147,42 @@
     "name": "Petrakis", "kind": "voice", "f0": 118, "formants": 0.97, "tempo": 1.05, "attack": 1.0,
     "breath": 0.15, "rasp": 0.05, "drive": 0.18, "detune": 0, "brightness": 5200, "channel": "local"
   },
+  "morning_caller": {
+    "name": "Caller", "kind": "voice", "f0": 115, "formants": 0.97, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "radio"
+  },
+  "morning_hydro": {
+    "name": "Hydroponics", "kind": "voice", "f0": 200, "formants": 1.12, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "radio"
+  },
+  "morning_security": {
+    "name": "Security", "kind": "voice", "f0": 186, "formants": 1.08, "tempo": 1, "attack": 1,
+    "breath": 0.03, "rasp": 0, "drive": 0.1, "detune": 0, "brightness": 6000, "channel": "radio"
+  },
+  "morning_holm": {
+    "name": "Holm", "kind": "voice", "f0": 139, "formants": 0.97, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "local"
+  },
+  "morning_ferreira": {
+    "name": "Ferreira", "kind": "voice", "f0": 111, "formants": 0.97, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "local"
+  },
+  "morning_oyelaran": {
+    "name": "Oyelaran", "kind": "voice", "f0": 190, "formants": 1.12, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "local"
+  },
+  "morning_duval": {
+    "name": "Duval", "kind": "voice", "f0": 175, "formants": 1.12, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "local"
+  },
+  "morning_brandt": {
+    "name": "Brandt", "kind": "voice", "f0": 126, "formants": 0.97, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "local"
+  },
+  "morning_abara": {
+    "name": "Abara", "kind": "voice", "f0": 220, "formants": 1.12, "tempo": 1, "attack": 1,
+    "breath": 0.14, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 6100, "channel": "local"
+  },
   "mina": {
     "name": "Mina", "kind": "voice", "f0": 205, "formants": 1.15, "tempo": 1.05, "attack": 1.1,
     "breath": 0.2, "rasp": 0, "drive": 0.12, "detune": 0, "brightness": 6400, "channel": "local"

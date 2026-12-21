@@ -110,7 +110,11 @@ test('PropAudioController hot-starts when ElevenLabs sample finishes decoding an
   ctrl.update(new THREE.Vector3(40, 1.6, 28.5));
   assert.equal(audio.loops.length, 0, 'waits until ElevenLabs sample decodes');
 
+  running = false;
   audio.emitSampleLoaded('kettleSimmer');
+  assert.equal(audio.loops.length, 0, 'a late decode cannot restart disabled equipment');
+  running = true;
+  ctrl.update(new THREE.Vector3(40, 1.6, 28.5));
   assert.equal(audio.loops.length, 1);
   assert.equal(audio.loops[0]!.stoppedWith, null);
 

@@ -95,9 +95,13 @@ export function assembleLevel(parts: LevelParts): LevelData {
 
   // Room shells (D3): each room's floors, walls and ceilings, built from its layout and the doors, never stored.
   const doorList = Array.isArray(doors['doors']) ? (doors['doors'] as unknown[]) : [];
-  const edges = doorEdges(doorList.filter((d): d is ShellDoor => isDoorEdge(d)));
+  const portals = doorList.filter(isDoorEdge);
   const sources = rooms.map(() => new Map<string, string>());
   const built = rooms.map((room, i) => {
+    // Stacked rooms can share an XZ edge. Only cut the two shells this door connects,
+    // including a stair room whose two portals sit on different decks.
+    const edges = doorEdges(portals.filter(door =>
+      !('between' in door) || !Array.isArray(door.between) || door.between.includes(room.id)));
     const file = `${folder}/rooms/${order[i]}.json`;
     if ('pieces' in room) throw new ValidationError(`${file} > pieces`, 'room files store a "layout"; the pieces are built from it');
     if ('location' in room || (Array.isArray(room.props) && room.props.some(p => p?.prefab))) {

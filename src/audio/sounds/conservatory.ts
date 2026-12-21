@@ -6,6 +6,10 @@ const emitter = (name: string): string => `assets/audio/ambience/emitter-cons-${
 const music = (name: string): string => `assets/audio/music/conservatory-${name}.mp3`;
 
 export const samples = {
+  gardenLeaves: 'assets/audio/ambience/emitter-garden-leaves.mp3',
+  liftTravel: 'assets/audio/ambience/emitter-lift-travel.mp3',
+  crewLocker: 'assets/audio/ambience/oneshot-crew-locker.mp3',
+  coatShift: 'assets/audio/ambience/oneshot-coat-shift.mp3',
   // ElevenLabs (scripts/ambience-generate.ts, `cons*` entries). Recorded only, no procedural fallback.
   /** Something heavy striking the inside of the `LIFT 01` shaft, one per deck of the climb; three variants. */
   conservatoryShaftBang: [

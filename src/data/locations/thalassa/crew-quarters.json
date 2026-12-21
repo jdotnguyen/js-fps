@@ -1,0 +1,521 @@
+{
+  "name": "Crew Quarters",
+  "area": "upper_deck",
+  "palette": "labs",
+  "height": 7.2,
+  "atmosphere": {
+    "fog": "#0d0f0e",
+    "fogDensity": 0.018,
+    "ambient": "commons",
+    "reverb": "metal_corridor",
+    "ambience": "hull_hum",
+    "capture": [41, 5.6, 6]
+  },
+  "layout": {
+    "cells": [
+      [5, 0],
+      [6, 0],
+      [7, 0],
+      [8, 0],
+      [9, 0],
+      [10, 0],
+      [11, 0],
+      [12, 0],
+      [13, 0],
+      [14, 0],
+      [9, 1],
+      [10, 1],
+      [11, 1],
+      [9, 2],
+      [10, 2],
+      [11, 2],
+      [9, 3],
+      [10, 3],
+      [11, 3]
+    ],
+    "deck": 1,
+    "floor": "ud_court_floor",
+    "floorOverride": {
+      "10,1": "ud_court_inset",
+      "10,2": "ud_court_inset"
+    },
+    "walls": [
+      "wall_panel",
+      "wall_plain"
+    ],
+    "wallOverride": {
+      "6,0,s": "wall_glass_partition",
+      "9,1,w": "ud_court_wall",
+      "9,2,w": "ud_court_wall",
+      "9,3,w": "ud_court_wall",
+      "11,1,e": "ud_court_wall",
+      "11,2,e": "ud_court_wall",
+      "11,3,e": "ud_court_wall",
+      "10,3,s": "wall_glass_partition",
+      "11,3,s": "wall_glass_partition"
+    },
+    "wallParams": {
+      "6,0,s": {
+        "antiGlare": true
+      },
+      "10,3,s": {
+        "antiGlare": true
+      },
+      "11,3,s": {
+        "antiGlare": true
+      }
+    },
+    "ceiling": "ceiling",
+    "ceilingParams": {
+      "5,0": {
+        "height": 3.2
+      },
+      "6,0": {
+        "height": 3.2
+      },
+      "7,0": {
+        "height": 3.2
+      },
+      "8,0": {
+        "height": 3.2
+      },
+      "12,0": {
+        "height": 3.2
+      },
+      "13,0": {
+        "height": 3.2
+      },
+      "14,0": {
+        "height": 3.2
+      }
+    },
+    "fixtures": [
+      [5, 0],
+      [7, 0],
+      [13, 0]
+    ]
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "ud_u06_west",
+      "pattern": "steady",
+      "color": "#ffd59e",
+      "intensity": 5.7,
+      "range": 8,
+      "emissive": 1.4,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@5,0/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "ud_u06_locker",
+      "pattern": "steady",
+      "color": "#e6dcc2",
+      "intensity": 4.5,
+      "range": 8,
+      "shadow": true,
+      "emissive": 1.2,
+      "mount": {
+        "source": "ceiling@7,0/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "id": "ud_u06_east",
+      "pattern": "steady",
+      "color": "#bcd7dc",
+      "intensity": 4.8,
+      "range": 8,
+      "shadow": true,
+      "emissive": 1.15,
+      "mount": {
+        "source": "ceiling@13,0/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_4",
+      "id": "ud_court_north",
+      "pattern": "steady",
+      "color": "#ffe3b6",
+      "intensity": 49,
+      "range": 14,
+      "shadow": true,
+      "shaft": 0,
+      "mount": {
+        "source": "ud_court_canopy_1",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_5",
+      "id": "ud_court_south",
+      "pattern": "steady",
+      "color": "#ffdfac",
+      "intensity": 52,
+      "range": 14,
+      "shadow": true,
+      "shaft": 0,
+      "mount": {
+        "source": "ud_court_canopy_1",
+        "emitter": 1,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_6",
+      "id": "ud_u06_mid",
+      "pattern": "steady",
+      "color": "#ffddae",
+      "intensity": 7,
+      "range": 9,
+      "shadow": true,
+      "shaft": 0,
+      "mount": {
+        "source": "ud_court_gallery_1",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_7",
+      "id": "ud_u06_bunks",
+      "pattern": "steady",
+      "color": "#ffcb8c",
+      "intensity": 6,
+      "range": 8,
+      "shadow": true,
+      "shaft": 0,
+      "mount": {
+        "source": "ud_court_gallery_1",
+        "emitter": 1,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_8",
+      "id": "ud_court_books",
+      "pattern": "steady",
+      "color": "#ffb666",
+      "intensity": 2.65,
+      "range": 3.6,
+      "shaft": 0,
+      "drop": 0,
+      "shadow": true,
+      "mount": {
+        "source": "ud_court_gallery_1",
+        "emitter": 2,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_9",
+      "id": "ud_u06_workshop",
+      "pattern": "steady",
+      "color": "#ffaf65",
+      "intensity": 6.3,
+      "range": 6,
+      "emissive": 1.25,
+      "drop": 0,
+      "shadow": true,
+      "mount": {
+        "source": "laundry_cage_lamp_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "ud_court_hallway_1",
+      "kit": "ud_court_hallway",
+      "pos": [40, 4, 0]
+    },
+    {
+      "key": "ud_court_canopy_1",
+      "kit": "ud_court_canopy",
+      "pos": [40, 4, 6]
+    },
+    {
+      "key": "ud_court_gallery_1",
+      "kit": "ud_court_gallery",
+      "pos": [40, 4, 6]
+    },
+    {
+      "key": "ud_court_seating_1",
+      "kit": "ud_court_seating",
+      "pos": [40, 4, 6]
+    },
+    {
+      "key": "ud_court_windows_1",
+      "kit": "ud_court_windows",
+      "pos": [40, 4, 14]
+    },
+    {
+      "key": "ud_court_windows_2",
+      "kit": "ud_court_windows",
+      "pos": [44, 4, 14]
+    },
+    {
+      "key": "ud_court_tree_1",
+      "kit": "ud_court_tree",
+      "pos": [38.75, 4, 11.3]
+    },
+    {
+      "key": "door_sign_1",
+      "group": "other_routes",
+      "kit": "door_sign",
+      "pos": [32, 4, 1.64],
+      "params": {
+        "door": "D_U06_U10",
+        "style": "light",
+        "height": 0.4,
+        "y": 2.86
+      }
+    },
+    {
+      "key": "door_sign_2",
+      "group": "other_routes",
+      "kit": "door_sign",
+      "pos": [18.36, 4, 0],
+      "rot": 270,
+      "params": {
+        "door": "D_U06_U24",
+        "height": 0.4,
+        "y": 2.86
+      }
+    },
+    {
+      "key": "door_sign_3",
+      "group": "other_routes",
+      "kit": "door_sign",
+      "pos": [28, 4, 1.64],
+      "params": {
+        "door": "D_U06_U26",
+        "style": "light",
+        "height": 0.4,
+        "y": 2.86
+      }
+    },
+    {
+      "key": "ud_court_windows_3",
+      "kit": "ud_court_windows",
+      "pos": [24, 4, 2]
+    },
+    {
+      "key": "ud_services_notice_1",
+      "kit": "ud_services_notice",
+      "pos": [24, 6.72, 1.623],
+      "rot": 180,
+      "params": {
+        "label": "SPARE CIRCUIT",
+        "note": "ACCESS VIA KITCHEN   ›"
+      }
+    },
+    {
+      "key": "laundry_cage_lamp_1",
+      "kit": "laundry_cage_lamp",
+      "pos": [26.45, 4, 1.67],
+      "rot": 180,
+      "params": {
+        "y": 2.14,
+        "color": "#ffaf65"
+      }
+    },
+    {
+      "key": "door_sign_4",
+      "group": "other_routes",
+      "kit": "door_sign",
+      "pos": [36, 4, 13.64],
+      "params": {
+        "door": "D_U06_U19",
+        "style": "light",
+        "height": 0.56,
+        "y": 2.93
+      }
+    },
+    {
+      "key": "pipe_run_1",
+      "kit": "pipe_run",
+      "pos": [26, 4, -1.4],
+      "params": {
+        "length": 15.8,
+        "height": 2.78,
+        "paint": "dark",
+        "hung": true
+      }
+    },
+    {
+      "key": "pipe_run_2",
+      "kit": "pipe_run",
+      "pos": [52, 4, -1.4],
+      "params": {
+        "length": 11.8,
+        "height": 2.78,
+        "paint": "dark",
+        "hung": true
+      }
+    },
+    {
+      "key": "ud_locker_bank_1",
+      "kit": "ud_locker_bank",
+      "pos": [28, 4, -1.58],
+      "rot": 180,
+      "params": {
+        "count": 2,
+        "fixture": "hall_locker",
+        "fixtureIndex": 0
+      }
+    },
+    {
+      "key": "ud_laundry_keyway_1",
+      "kit": "ud_laundry_keyway",
+      "pos": [21.5, 5.28, -1.65],
+      "rot": 180
+    },
+    {
+      "key": "ud_cabin_plate_1",
+      "kit": "ud_cabin_plate",
+      "pos": [49.54, 5.57, -1.575],
+      "rot": 180,
+      "params": {
+        "label": "BUNK A"
+      }
+    },
+    {
+      "key": "ud_cabin_plate_2",
+      "kit": "ud_cabin_plate",
+      "pos": [41.54, 5.57, -1.575],
+      "rot": 180,
+      "params": {
+        "label": "WASHROOM"
+      }
+    },
+    {
+      "key": "ud_cabin_plate_3",
+      "kit": "ud_cabin_plate",
+      "pos": [33.54, 5.57, -1.575],
+      "rot": 180,
+      "params": {
+        "label": "BUNK B"
+      }
+    },
+    {
+      "key": "ud_cabin_plate_4",
+      "kit": "ud_cabin_plate",
+      "pos": [49.54, 5.57, 1.575],
+      "params": {
+        "label": "K. HEINS"
+      }
+    },
+    {
+      "key": "ud_laundry_hamper_1",
+      "kit": "ud_laundry_hamper",
+      "pos": [45.34, 4, 4.35]
+    },
+    {
+      "key": "ud_bench_1",
+      "kit": "ud_bench",
+      "pos": [52, 4, 1.5],
+      "params": {
+        "length": 1.6
+      }
+    },
+    {
+      "key": "ud_intercom_1",
+      "kit": "ud_intercom",
+      "pos": [45, 4, -1.74],
+      "rot": 180
+    },
+    {
+      "key": "ud_intercom_2",
+      "kit": "ud_intercom",
+      "pos": [24, 4, 1.74]
+    },
+    {
+      "key": "staff_door",
+      "kit": "staff_door",
+      "pos": [45.66, 4, 12],
+      "rot": 90,
+      "connections": [
+        "staff"
+      ],
+      "params": {
+        "upper": true
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "u06_court_view",
+      "pos": [43.08, 4, 1.35],
+      "yaw": 146
+    },
+    {
+      "id": "u06_pit",
+      "pos": [40, 3.55, 6],
+      "yaw": 0
+    },
+    {
+      "id": "u06_gallery",
+      "pos": [44.2, 8, 1.7],
+      "yaw": 126
+    },
+    {
+      "id": "ud_bunks_view",
+      "pos": [48, 4, -0.7],
+      "yaw": 0
+    },
+    {
+      "id": "u06_katie_hall",
+      "pos": [48.2, 4, 0.6],
+      "yaw": 90
+    },
+    {
+      "id": "u06_katie_washroom",
+      "pos": [41.65, 4, -0.78],
+      "yaw": 22
+    },
+    {
+      "id": "u06_hall_locker_front",
+      "pos": [28.06, 4, -0.2],
+      "yaw": 0
+    },
+    {
+      "id": "u06_corridor_west",
+      "pos": [21.5, 4, 0],
+      "yaw": 90
+    }
+  ],
+  "boundaries": [
+    {
+      "key": "staff",
+      "kind": "door",
+      "edge": "11,3,e"
+    },
+    {
+      "key": "view_6",
+      "kind": "window",
+      "edge": "6,0,s"
+    },
+    {
+      "key": "view_10",
+      "kind": "window",
+      "edge": "10,3,s"
+    },
+    {
+      "key": "view_11",
+      "kind": "window",
+      "edge": "11,3,s"
+    }
+  ]
+}

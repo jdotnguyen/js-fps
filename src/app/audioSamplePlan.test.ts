@@ -250,6 +250,26 @@ test('a scripted kill prepares every recording the kill code plays itself, so th
   for (const name of ['creature_glass_hit', 'blood_splat_glass', 'body_glass_hit']) assert.ok(all.has(name), `Lab B prepares ${name}`);
 });
 
+test('morning activity is ready on direct entry and scoped to the staffed visit', () => {
+  const plan = (id: string) => new AudioSamplePlan({ level: readLevel(id) as LevelData, sequences, kills, roomFoley });
+  const morning = plan('mina_morning');
+  for (const [room, samples] of [
+    ['U06', ['crewLocker', 'coatShift']],
+    ['MCAR', ['liftTravel']],
+    ['C00_lift_lobby', ['liftTravel']],
+    ['E04_waiting_room', ['coatShift', 'officeChair']],
+    ['E02_signals_exchange', ['officeType', 'relayClick']],
+  ] as const) {
+    const entry = morning.resolve({ room, flags: {} });
+    for (const name of samples) assert.ok(entry.immediate.includes(name), room + ' missing ' + name);
+  }
+  const later = plan('stairwell').resolve({ room: 'E02_signals_exchange', flags: { station_power: 'backup' } });
+  assert.ok(later.immediate.includes('relayClick'));
+  for (const name of ['officeType', 'coatShift', 'crewLocker', 'liftTravel'] as const) {
+    assert.ok(!later.immediate.includes(name), name + ' should be absent on the return');
+  }
+});
+
 test('returning directly to the relay prepares the console before the first interaction', () => {
   const level = readLevel('stairwell') as LevelData;
   const plan = new AudioSamplePlan({ level, sequences, kills, roomFoley, hasSquad: true });

@@ -102,7 +102,7 @@ const stairwellTowerPiece: PieceDef = {
   id: 'stairwell_tower',
   family: 'prop',
   footprint: [0, 0],
-  generate(_params, _rng, m) {
+  generate(_params, rng, m) {
     const b = new PieceBuilder();
     const tower = buildStairwellTower({
       materials: m,
@@ -480,6 +480,10 @@ const stairwellTowerPiece: PieceDef = {
       recoil = 0.45;
       throwDistance = (payload as { resisted: boolean }).resisted ? 0.018 : 0.085;
     });
+    // Water in the riser above the quiet lower flights. Stop before the alarms or the fall.
+    const drips = rng.fork('shaft-drips');
+    let quiet = true;
+    let dripIn = drips.range(3, 7);
     b.on('stairwell:state', (payload) => {
       const { state, silent } = payload as { state: string; silent?: boolean };
       if (silent || state === 'secured') {
@@ -489,17 +493,28 @@ const stairwellTowerPiece: PieceDef = {
       if (state === 'inspect') quietLobby();
       else closeGate(!['secured', 'chase', 'caught', 'collapsed'].includes(state));
       warning = state === 'assist';
+      quiet = state === 'inspect' || state === 'secured';
     });
     b.on('stairwell:reduced_flashing', (payload) => {
       const p = payload as { enabled?: boolean } | undefined;
       reducedFlashing = Boolean(p?.enabled);
     });
-    b.on('level:reset', () => resetAll());
+    b.on('level:reset', () => {
+      resetAll();
+      quiet = true;
+      dripIn = drips.range(3, 7);
+    });
 
     const spinDelta = new THREE.Quaternion();
     const spinEuler = new THREE.Euler();
     b.tick((t, dt) => {
       tower.updateShaft();
+      if (quiet && (dripIn -= dt) <= 0) {
+        b.soundAt('drip', [-2.9, drips.range(3, 10), -2.1], {
+          gain: 0.9, rate: drips.range(0.86, 1.03), reverb: 0.72, maxDist: 14, bus: 'ambience',
+        });
+        dripIn = drips.range(5, 14);
+      }
       const step = Math.min(dt, 0.05);
       if (recoil > 0) {
         recoil = Math.max(0, recoil - step);

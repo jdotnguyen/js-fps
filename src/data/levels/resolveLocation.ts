@@ -206,6 +206,20 @@ export function resolveLocation(raw: Data, file: string, get: Catalogue, edges: 
       if (id) seen.add(id);
     }
   }
+  // The tally and auxiliary displays subscribe to the monitor's event channel. Only
+  // the monitor owns that id. Resolve listeners after checking and binding the owners.
+  const channels = new Map(output.props.flatMap(prop => {
+    const id = (prop.params as Data | undefined)?.id;
+    return id ? [[prop.member, id] as const] : [];
+  }));
+  for (const prop of output.props) {
+    const params = prop.params as Data | undefined;
+    if (params?.listenTo === undefined) continue;
+    const id = channels.get(params.listenTo);
+    if (!id || params.id !== undefined) fail('invalid channel reference for ' + prop.member);
+    params.id = id;
+    delete params.listenTo;
+  }
   const pieces = buildShell(layoutValidator(layout, path + ' > layout'), doorEdges);
   for (const piece of pieces) for (const cell of piece.cells ?? (piece.cell ? [piece.cell] : [])) {
     cell[0] += dx;

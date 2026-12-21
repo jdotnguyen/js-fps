@@ -10,7 +10,7 @@
     "fog": "#265268",
     "fogDensity": 0.046,
     "ambient": "dock",
-    "reverb": "large_hall",
+    "reverb": "metal_hall",
     "ambience": "hull_hum",
     "capture": [-1.2, 1.8, -1.2]
   },

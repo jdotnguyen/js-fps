@@ -14,6 +14,23 @@ function send(p: PieceOutput, event: string, payload: unknown = {}): void {
   p.tick?.(1, 0.05);
 }
 
+test('reel transport follows local power, room occupancy and treatment across a restore', () => {
+  const bank = piece('signals_reels');
+  const active = bank.soundLoops![0]!.active!;
+  send(bank, 'room:entered', { id: 'E02_signals_exchange' });
+  assert.ok(active());
+  for (const dark of [true, true, false, false]) {
+    send(bank, 'signals:dark', { dark, silent: true });
+    assert.equal(active(), !dark);
+  }
+  send(bank, 'signals:step', { step: 'stitching' });
+  assert.ok(!active());
+  send(bank, 'level:reset');
+  assert.ok(active());
+  send(bank, 'room:entered', { id: 'E01_signals_hall' });
+  assert.ok(!active());
+});
+
 function glow(p: PieceOutput): string[] {
   const names: string[] = [];
   p.object.traverseVisible((o) => {

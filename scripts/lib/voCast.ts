@@ -120,19 +120,56 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: 'Director Hale administrative assistant; quiet, tense, anxious around corporate secrets.',
   },
+  // Local callers and the six signatories in Episode 3's working morning.
+  morning_caller: {
+    label: 'Caller', voice: 'Umbriel', model: 'gemini-3.8-flash-tts',
+    profile: 'Accounts clerk in his forties. He knows Mina is telling him as much as she can.',
+  },
+  morning_hydro: {
+    label: 'Hydroponics', voice: 'Erinome', model: 'gemini-3.8-flash-tts',
+    profile: 'Botanist on her last call from Hydroponics. Working to be heard without raising her voice.',
+  },
+  morning_security: {
+    label: 'Security', voice: 'Gacrux', model: 'gemini-3.1-flash-tts-preview',
+    profile: 'The recorded Security extension uses the station PA voice. Smooth, mature, calm, overly polite and detached.',
+  },
+  morning_holm: {
+    label: 'Holm', voice: 'Achird', model: 'gemini-3.8-flash-tts',
+    profile: 'Male hydroponics technician, early thirties. Trying to sound capable on a difficult errand.',
+  },
+  morning_ferreira: {
+    label: 'Ferreira', voice: 'Iapetus', model: 'gemini-3.8-flash-tts',
+    profile: 'Father in his thirties trying to get his family home. Hides his fear behind practical questions.',
+  },
+  morning_oyelaran: {
+    label: 'Oyelaran', voice: 'Achernar', model: 'gemini-3.8-flash-tts',
+    profile: 'Woman in her forties, careful and courteous. Clipped delivery from exhaustion.',
+  },
+  morning_duval: {
+    label: 'Duval', voice: 'Vindemiatrix', model: 'gemini-3.8-flash-tts',
+    profile: 'Middle-aged woman seeking her missing husband. Frightened, restrained, quietly hopeful.',
+  },
+  morning_brandt: {
+    label: 'Brandt', voice: 'Schedar', model: 'gemini-3.8-flash-tts',
+    profile: 'Male shift supervisor in his fifties, unusually hesitant, trying to keep his voice steady.',
+  },
+  morning_abara: {
+    label: 'Abara', voice: 'Laomedeia', model: 'gemini-3.8-flash-tts',
+    profile: 'Young adult woman in work clothes, caught outside the pressure door. Breathless and frightened.',
+  },
   // Mina Castell and Elias, of Hale's front office (openspec ep03-left-outside D10): the Episode 1 extras `crew_assistant`
   // and `crew_exec_1` given names, so they keep those speakers' voices and models.
   mina: {
     label: 'Mina',
     voice: 'Despina',
     model: 'gemini-3.8-flash-tts',
-    profile: 'Mina Castell, 30s, Director Hale\'s assistant; unfailingly polite, quiet and precise, front-desk manners held up by habit while she is badly hurt.',
+    profile: 'Mina Castell, 30s, Director Hale\'s assistant. Unfailingly polite, quiet and precise. Even in scenes where she is hurt she keeps up her front-desk manners by habit.',
   },
   elias: {
     label: 'Elias',
     voice: 'Zubenelgenubi',
     model: 'gemini-3.8-flash-tts',
-    profile: 'Elias, 30s male TAG operations analyst; dry, warm and low-key, joking to keep a hurt friend company, more tired than he lets on.',
+    profile: 'Elias, 30s male TAG operations analyst. Dry, warm and low-key. Jokes easily with a friend on shift and uses the same humour to comfort her later.',
   },
   crew_mess: {
     label: 'Crew',

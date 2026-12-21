@@ -116,6 +116,36 @@ For the after-roll check, make separate saves before and after opening the bottl
 
 The follow-up scratch audit covered all 35 interaction locations at 768×432 and 460×472 with keyboard and mouse and a simulated Xbox pad. Rechecked the desk, earbuds, balcony and telescope from a second position. Reviewed the frame edges, glass, mirror, all four desktop photographs, both prints, solo and paired images, pause, cancellation and reload. Four three-round matches covered 72 dart impacts. Josh’s hands were absent from the reviewed views, and neither arm exceeded the visibility threshold in 12,225 frames. The [verification record](../openspec/changes/archive/2026-12-21-ep04-one-for-the-road/verification.md) describes the fixtures and input simulation.
 
+## Episode 3 environmental sound
+
+On a private `npm run playtest:serve -- ep03` scratch build use `level=mina_morning` for Mina and `level=stairwell` for Tomas. Listen at normal levels and with music muted. Wait through two cycles of the longest loop in each area, turn away from each source, backtrack and compare a direct jump with walking in. Check for missing buffers or sounds starting before decode.
+
+1. **Morning shift.** At `mina_desk` start fresh. Listen for one printer and a clear phone. At `mina_card` pass the occupied desks, close a door and listen for quieter keystrokes. At `mina_manifest` return for the announcement. Work stops when the staff leave. From `mina_staff` follow the staff stair through quarters, Security and Muster. Locker and clothing sounds give way to Operations and rail noise. At `mina_lift` ride with Elias. The cable sound ends on arrival. Listen to the empty car descend from the landing.
+2. **Two garden entrances.** Compare `mina_garden` and `stairwell_top`. At the latter wait for Giles, listen at the manifold and equalise once. Walk from `conservatory` to the bench at `conservatory_lift`. Follow the water along the nursery, listen under the canopy, then approach a lit bird speaker. Only Tomas hears the score and bench calls. With music muted check the birds and water remain. Leave through the north door and listen for the garden to fall away.
+3. **Working Exchange.** At `mina_phone` compare the operator's desk with the reels along the wall. At `mina_list` pause between interviews and reload with a partial list. Clothing and chairs come from the waiting group. From `mina_door` listen for the distinct rescue knock. At `mina_bridge` the chairs stay quiet as the group leaves and the door motor carries the cut.
+4. **The return.** At `stairwell_secured` listen up the shaft. During `stairwell_climb` check footsteps and failing locks, the impact, ringing and Giles's first line. Walk from `skybridge_airlock` to `signals` for the phone, scrape, abrupt quiet, calls and knock. No keys at the abandoned desk. At `signals_patient` listen for the last breath and single chair movement. At `signals_breakers` follow the reel motor through the cut, crossing and power return, then double back. Listen for just one motor.
+5. **Ocean Glass and relay.** Linger at each rail at `skybridge`. The current leaves space for the passing scrape. Retrace the span from `relay_door`. At `relay_climax` listen for the exterior pass, panic and flooding. Compare the glass and the dry console at `relay_post_flood`. Complete the lock and listen through buoy launch, static and credits.
+6. **Lifecycle.** At `mina_list`, `conservatory_lift`, `signals_breakers` and `relay_post_flood` pause, resume, reload and return to title. Check for doubled or lingering sources. Block `emitter-signals-tape.mp3` on a cold load and verify progress with the other cues intact. On a separate campaign build compare Episode 1 Admin from `hydro` and Episode 4 crew spaces from `ud_start` for unchanged activity.
+
+## Episode 3 By Lunch
+
+Run `npm run playtest:serve -- ep03`. Use the printed scratch URL and append `&jump=mina_desk`. Replace the jump as needed. To visit Tomas directly use `/?level=stairwell&debug&slot=scratch&nosplash` on that server. Use an unscoped scratch build for the title and campaign. Keep the same slot and difficulty. New Game plays Meridian and four months later. Episode 2 Continue goes straight to reception. Neither plays the stairwell film before Mina.
+
+| Morning jump | Check |
+| --- | --- |
+| `mina_desk` | Answer at reception, listen to the caller, try the sweet coffee and interrupt Elias. Check the diary, photograph, drawer, callback list and forms. |
+| `mina_card` | Examine the pass. Check the optional cue as Elias mentions Lab B. Stay beside him for “Morning, management” or continue straight to R14c. Both routes let you place the pass beside the folder. Return to the visitor and address Jay. Follow him or stay by the counter. Hale leaves with the case. |
+| `mina_manifest` | Meet Elias in R14d. Turn to Revision B and back. The cargo stays. Answer at reception and listen for the PA. |
+| `mina_staff` | Take the diary, use the reader behind R14b and climb to Crew Quarters. Pass Security, Muster and Operations on the way to the lift. |
+| `mina_lift` | Call the car, leave its sill clear for Elias and select Nine from inside. Watch the indicator and check the bag after the alarm. |
+| `mina_garden` | Leave the car and cross the garden. Visit the north airlock and head west through the Exchange. No encounter or orange-phone call. |
+| `mina_phone` | Answer, try Operations and Security in either order, correct a digit, hang up and retry. Test mouse, number keys, Backspace, Enter and Escape, then D-pad, A, X and B. Call the Director when both attempts register. |
+| `mina_list` | Take the clipboard. Interview the first five in any order. Review the page at the waiting-room table or press L or controller X while carrying it. Look for 1304 after Duval’s interview, on the clipboard and in the front office directory. Ring Medbay, return to Duval and check the reminder clears. Save and load with gaps on the page. Try Duval last and check the reminder waits until after the rescue. |
+| `mina_door` | Check the Exchange side of the hall glass. Release early and retry the hold, then sign at the table. Reload before and after the rescue. Skip Medbay on one pass. Follow Hale immediately through the Exchange and check the group clears the turn without making Mina back up. |
+| `mina_bridge` | Walk or rush ahead, wait for all nine and acknowledge Hale. Check the cut on the motor, the film once and the title over the live desk. Try skipping the film on a separate run. Continue from the desk without a repeat. |
+
+Compare `signals_patient`, `relay_door`, `relay_climax` and `relay_post_flood` on the stairwell visit. Confirm the locked gallery and line 07 are first explained here, the completed Tokyo record reads 10:15 and progress into Episode 4 is awarded once. Repeat with captions, muted sound and both motion reductions.
+
 ## Episode 3 Main Stairwell
 
 On High and Low, look back from the landing in `stairwell_climb`. Check the Stalker's grip against the bending rail, the loose arm and the hair lifting clear of the teeth. Listen for the snap, hand strike, slip and distant impact. The drone should drop under the ringing and return as Giles speaks. Turn away mid-fall and check that movement and look stay free.

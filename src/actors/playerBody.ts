@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Humanoid, type HumanoidContext } from './humanoid.ts';
+import { detailMinaArms } from './minaHands.ts';
 import type { CastLook } from './castLooks.ts';
 import type { JointName } from './skeleton.ts';
 
@@ -128,6 +129,7 @@ export class PlayerBody {
   constructor(look: CastLook, ctx: HumanoidContext, tuning: PlayerBodyTuning = { ...PLAYER_BODY_TUNING }) {
     this.tuning = tuning;
     this.humanoid = new Humanoid({ ...look, role: 'npc', pose: 'idle' }, ctx);
+    if (look.profile === 'mina' && look.model === 'assistant') detailMinaArms(this.humanoid);
     // D2: no shadow from any light, so the chest flashlight is never blocked and no headless shadow falls on the walls.
     this.humanoid.setCastsShadow(false);
     this.humanoid.group.name = 'playerBody';

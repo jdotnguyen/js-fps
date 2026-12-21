@@ -285,7 +285,7 @@ function railBore(m: Materials) {
 }
 
 /** Backlit glass number windows. Each live pane uses its portion of one shared lit strip. */
-function counter(b: PieceBuilder, m: Materials, place: THREE.Matrix4, prefix: string, scale = 1) {
+function counter(b: PieceBuilder, m: Materials, place: THREE.Matrix4, prefix: string, scale = 1, deck = 9) {
   const frame = place.clone().scale(V(scale, scale, scale));
   const local = (x: number, y: number, z: number) => frame.clone().multiply(at(x, y, z));
   b.add(rounded(2.53, 0.405, 0.135, 0.06, 1), m.steelBrushed, frame);
@@ -329,7 +329,7 @@ function counter(b: PieceBuilder, m: Materials, place: THREE.Matrix4, prefix: st
     const lamp = b.dynamic(new THREE.Mesh(glass, lit));
     lamp.applyMatrix4(local((i - 3.5) * 0.295, 0, 0.099));
     lamp.name = prefix + (9 - i);
-    lamp.visible = i === 0;
+    lamp.visible = 9 - i === deck;
     lamp.userData.noShadow = true;
   }
 }
@@ -476,8 +476,9 @@ function stationBench(b: PieceBuilder, m: Materials, place: THREE.Matrix4, width
   solidUnder(b, place, -width / 2, 0.47, -0.07, width / 2, 0.94, 0.08, 'metal');
 }
 
-function waitingBay(b: PieceBuilder, m: Materials) {
-  stationBench(b, m, at(-2.4, 0, 0), 1.58);
+function waitingBay(b: PieceBuilder, m: Materials, through: boolean) {
+  // The second bench and its wall number occupy the working car's doorway.
+  if (!through) stationBench(b, m, at(-2.4, 0, 0), 1.58);
   stationBench(b, m, at(-3.12, 0, -2.07, 0, -pi / 2), 2.32);
   // The owner left a small case opposite the lift. Keep it on the battens
   // and within the end arms so the bench owns its whole footprint.
@@ -497,11 +498,13 @@ function waitingBay(b: PieceBuilder, m: Materials) {
   b.add(box(0.082, 0.146, 0.008), ivory, tag);
   b.add(box(0.083, 0.031, 0.009), ochre, tag.clone().multiply(at(0, -0.047, 0.002)));
   b.add(cylinderBetween(V(0.083, 0.438, -0.023), V(0.064, 0.39, 0.14), 0.005, 6), bronze, luggage);
-  // The flask rests between the front and rear battens.
-  b.add(new THREE.CylinderGeometry(0.061, 0.061, 0.265, 20), m.steelBrushed, at(-2.75, 0.603, -0.23));
-  b.add(new THREE.CylinderGeometry(0.053, 0.061, 0.025, 20), m.rubber, at(-2.75, 0.744, -0.23));
-  b.add(new THREE.CylinderGeometry(0.05, 0.056, 0.067, 20), bronze, at(-2.75, 0.789, -0.23));
-  deckNumber(b, m);
+  if (!through) {
+    // The flask rests between the front and rear battens.
+    b.add(new THREE.CylinderGeometry(0.061, 0.061, 0.265, 20), m.steelBrushed, at(-2.75, 0.603, -0.23));
+    b.add(new THREE.CylinderGeometry(0.053, 0.061, 0.025, 20), m.rubber, at(-2.75, 0.744, -0.23));
+    b.add(new THREE.CylinderGeometry(0.05, 0.056, 0.067, 20), bronze, at(-2.75, 0.789, -0.23));
+    deckNumber(b, m);
+  }
   // The return wall carries a glazed line diagram and analogue station clock.
   const map = canvasTexture(1024, 512, ctx => {
     ctx.fillStyle = '#102f32';
@@ -571,25 +574,28 @@ function waitingBay(b: PieceBuilder, m: Materials) {
     { embedded: true, aim: [0.12, -1, 0.87], cone: 67, fill: { ahead: 0.15, share: 0.48 } });
 }
 
-function liftFace(m: Materials) {
+function liftFace(m: Materials, through: boolean) {
   const b = new PieceBuilder();
   // Same world origin as the bridge's view, relative to the lift face.
   b.dynamic(railBore(m)).position.set(-1.6, 0, -27.55);
   // The hall extends from x=-3.6 to +4.4, z=-7.55 to +0.45 in this frame.
-  b.add(slab(5.3, 3.95, 0.065), m.cleanWall, at(-0.65, 1.975, 0.11));
-  b.add(slab(5.3, 0.82, 0.036), petrol, at(-0.65, 0.635, 0.055));
-  b.add(slab(5.3, 0.23, 0.038), m.steelBrushed, at(-0.65, 0.115, 0.052));
+  if (!through) {
+    b.add(slab(5.3, 3.95, 0.065), m.cleanWall, at(-0.65, 1.975, 0.11));
+    b.add(slab(5.3, 0.82, 0.036), petrol, at(-0.65, 0.635, 0.055));
+    b.add(slab(5.3, 0.23, 0.038), m.steelBrushed, at(-0.65, 0.115, 0.052));
+  }
   b.add(slab(0.08, 0.81, 7.12), petrol, at(-3.236, 0.627, -3.55));
   b.add(slab(0.08, 0.225, 7.12), m.steelBrushed, at(-3.231, 0.112, -3.55));
-  b.add(slab(0.095, 0.006, 7.03), ochre, at(0, 0.018, -3.785));
-  b.add(slab(2.31, 0.018, 0.23), m.diamond, at(0, 0.01, -0.33));
-  for (const x of [-3.18, -1.48, 1.77]) {
+  const dx = through ? -1.6 : 0;
+  b.add(slab(0.095, 0.006, 7.03), ochre, at(dx, 0.018, -3.785));
+  b.add(slab(2.31, 0.018, 0.23), m.diamond, at(dx, 0.01, -0.33));
+  for (const x of through ? [-3.18, 0.17, 1.77] : [-3.18, -1.48, 1.77]) {
     b.add(slab(0.16, 3.98, 0.155), ivory, at(x, 1.99, -0.015));
     for (let y = 0.16; y < 3.95; y += 0.26) {
       b.add(new THREE.CylinderGeometry(0.021, 0.021, 0.02, 6), bronze, at(x, y, -0.098, pi / 2));
     }
   }
-  for (const x of [-1.48, 1.77]) {
+  for (const x of through ? [-3.18, 0.17] : [-1.48, 1.77]) {
     sconce(b, m, at(x, 2.22, -0.098, 0, pi));
     b.add(cylinderBetween(V(x, 2.5, -0.142), V(x, 3.8, -0.142), 0.022), bronze);
   }
@@ -597,54 +603,58 @@ function liftFace(m: Materials) {
     b.add(cylinderBetween(V(-3.27, 3.65 + i * 0.078, -0.154), V(1.88, 3.65 + i * 0.078, -0.154), 0.029), m.steelDark);
     b.add(cylinderBetween(V(-3 + i * 0.097, 3.575, -7.3), V(-3 + i * 0.097, 3.575, -0.155), 0.043), m.steelBrushed);
   }
-  b.add(slab(2.69, 2.97, 0.14), m.steelDark, at(0, 1.485, -0.025));
-  b.add(slab(2.13, 2.5, 0.05), m.black, at(0, 1.25, -0.106));
-  for (const s of [-1, 1]) {
-    b.add(slab(1.008, 2.434, 0.052), m.steelBrushed, at(0.514 * s, 1.248, -0.142));
-    b.add(box(1.008, 0.133, 0.009), petrol, at(0.514 * s, 1.38, -0.174));
-    // Two halves of a brass sun meet at the sealed centre seam.
-    for (const r of [0.21, 0.255]) {
-      const curve = new THREE.TorusGeometry(r, 0.009, 5, 28, pi - 0.16);
-      b.add(curve, bronze, at(0.011 * s, 1.38, -0.183, 0, 0, -s * pi / 2 + 0.08));
-    }
-    for (const y of [1.294, 1.466]) b.add(box(0.684, 0.012, 0.009), bronze, at(s * 0.68, y, -0.177));
-    for (let i = 0; i < 8; i++) {
-      b.add(box(0.066, 0.008, 0.009), bronze, at(s * (0.356 + i * 0.08), 1.38, -0.183, 0, 0, s * 0.64));
-    }
-    b.add(box(0.96, 0.19, 0.017), m.steelDark, at(0.514 * s, 0.153, -0.175));
-    for (const dx of [-0.42, 0, 0.42]) {
-      b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 6), bronze, at(0.514 * s + dx, 0.15, -0.189, pi / 2));
-    }
-    b.add(box(0.013, 2.42, 0.018), m.rubber, at(0.012 * s, 1.25, -0.169));
-    b.add(rounded(0.196, 2.535, 0.263, 0.021, 1), m.steelDark, at(1.147 * s, 1.268, -0.105));
-    b.add(slab(0.04, 2.46, 0.05), bronze, at(1.036 * s, 1.23, -0.186));
-    for (let y = 0.13; y < 2.46; y += 0.37) {
-      b.add(new THREE.CylinderGeometry(0.02, 0.02, 0.019, 6), m.steelBrushed, at(1.147 * s, y, -0.24, pi / 2));
-    }
+  // The level's moving doors take this section while the car is in service.
+  if (!through) {
+    b.add(slab(2.69, 2.97, 0.14), m.steelDark, at(0, 1.485, -0.025));
+    b.add(slab(2.13, 2.5, 0.05), m.black, at(0, 1.25, -0.106));
+    for (const s of [-1, 1]) {
+      b.add(slab(1.008, 2.434, 0.052), m.steelBrushed, at(0.514 * s, 1.248, -0.142));
+      b.add(box(1.008, 0.133, 0.009), petrol, at(0.514 * s, 1.38, -0.174));
+      // Two halves of a brass sun meet at the sealed centre seam.
+      for (const r of [0.21, 0.255]) {
+        const curve = new THREE.TorusGeometry(r, 0.009, 5, 28, pi - 0.16);
+        b.add(curve, bronze, at(0.011 * s, 1.38, -0.183, 0, 0, -s * pi / 2 + 0.08));
+      }
+      for (const y of [1.294, 1.466]) b.add(box(0.684, 0.012, 0.009), bronze, at(s * 0.68, y, -0.177));
+      for (let i = 0; i < 8; i++) {
+        b.add(box(0.066, 0.008, 0.009), bronze, at(s * (0.356 + i * 0.08), 1.38, -0.183, 0, 0, s * 0.64));
+      }
+      b.add(box(0.96, 0.19, 0.017), m.steelDark, at(0.514 * s, 0.153, -0.175));
+      for (const dx of [-0.42, 0, 0.42]) {
+        b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 6), bronze, at(0.514 * s + dx, 0.15, -0.189, pi / 2));
+      }
+      b.add(box(0.013, 2.42, 0.018), m.rubber, at(0.012 * s, 1.25, -0.169));
+      b.add(rounded(0.196, 2.535, 0.263, 0.021, 1), m.steelDark, at(1.147 * s, 1.268, -0.105));
+      b.add(slab(0.04, 2.46, 0.05), bronze, at(1.036 * s, 1.23, -0.186));
+      for (let y = 0.13; y < 2.46; y += 0.37) {
+        b.add(new THREE.CylinderGeometry(0.02, 0.02, 0.019, 6), m.steelBrushed, at(1.147 * s, y, -0.24, pi / 2));
+      }
   }
   b.solid(-1.34, 0, -0.25, 1.56, 2.97, 0.12, 'metal');
   b.add(box(2.09, 0.062, 0.14), m.steelDark, at(0, 2.494, -0.189));
   b.add(box(2.02, 0.014, 0.085), pearl, at(0, 2.46, -0.175));
-  b.light([0, 2.46, -0.362], 'wall', 0, undefined,
+  }
+  b.light([dx, 2.46, -0.362], 'wall', 0, undefined,
     { embedded: true, aim: [0, -1, -0.49], cone: 69, fill: { ahead: 0.15, share: 0.47 } });
-  counter(b, m, at(0, 2.737, -0.167, 0, pi), 'ud_deck_');
-  sign(b, at(0, 3.304, -0.016, 0, pi), 2.17, 0.571, 'LIFT 01', 'DECK 02  /  NORTH');
+  counter(b, m, at(dx, 2.737, -0.167, 0, pi), 'ud_deck_', 1, through ? 2 : 9);
+  sign(b, at(dx, 3.304, -0.016, 0, pi), 2.17, 0.571, 'LIFT 01', 'DECK 02  /  NORTH');
 
   // Slotted intercom and call plate on Jay's left.
-  b.add(rounded(0.32, 0.82, 0.296, 0.023, 1), m.steelDark, at(1.4, 1.46, -0.089));
-  b.add(rounded(0.267, 0.72, 0.047, 0.015, 1), m.steelBrushed, at(1.4, 1.46, -0.255));
-  for (let i = 0; i < 6; i++) b.add(box(0.174, 0.016, 0.009), m.black, at(1.4, 1.535 + i * 0.033, -0.281));
-  b.add(new THREE.CylinderGeometry(0.101, 0.101, 0.049, 16), bronze, at(1.4, 1.32, -0.302, pi / 2));
+  const call = 1.4 + dx;
+  b.add(rounded(0.32, 0.82, 0.296, 0.023, 1), m.steelDark, at(call, 1.46, -0.089));
+  b.add(rounded(0.267, 0.72, 0.047, 0.015, 1), m.steelBrushed, at(call, 1.46, -0.255));
+  for (let i = 0; i < 6; i++) b.add(box(0.174, 0.016, 0.009), m.black, at(call, 1.535 + i * 0.033, -0.281));
+  b.add(new THREE.CylinderGeometry(0.101, 0.101, 0.049, 16), bronze, at(call, 1.32, -0.302, pi / 2));
   const ring = b.dynamic(new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.009, 6, 32), amber));
   ring.name = 'ud_lift_call';
-  ring.position.set(1.4, 1.32, -0.324);
-  for (const s of [-1, 1]) b.add(box(0.062, 0.012, 0.012), m.black, at(1.4 + 0.022 * s, 1.32, -0.331, 0, 0, s * 0.69));
+  ring.position.set(call, 1.32, -0.324);
+  for (const s of [-1, 1]) b.add(box(0.062, 0.012, 0.012), m.black, at(call + 0.022 * s, 1.32, -0.331, 0, 0, s * 0.69));
   const seam = b.dynamic(new THREE.Mesh(box(0.009, 2.41, 0.017), pearl));
   seam.name = 'ud_lift_seam';
   seam.position.set(0, 1.25, -0.177);
   seam.visible = false;
 
-  waitingBay(b, m);
+  waitingBay(b, m, through);
   for (const [x, z] of [[-1.4, -2.16], [2.58, -2.16], [0.5, -5.54]] as const) {
     b.add(new THREE.CylinderGeometry(0.04, 0.04, 0.26, 10), bronze, at(x, 3.866, z));
     b.add(new THREE.CylinderGeometry(0.22, 0.35, 0.14, 24), bronze, at(x, 3.701, z));
@@ -659,5 +669,5 @@ function liftFace(m: Materials) {
 export const UPPER_ENDING_PIECES: readonly PieceDef[] = [
   railWindow,
   { id: 'ud_rail_tunnel', family: 'prop', footprint: [0, 0], generate: (_p, _rng, m) => railTunnel(m) },
-  { id: 'ud_lift_face', family: 'prop', footprint: [0, 0], generate: (_p, _rng, m) => liftFace(m) },
+  { id: 'ud_lift_face', family: 'prop', footprint: [0, 0], generate: (p, _rng, m) => liftFace(m, !!p.through) },
 ];

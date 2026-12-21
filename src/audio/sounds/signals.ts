@@ -3,6 +3,8 @@
 const oneshot = (name: string): string => `assets/audio/ambience/oneshot-signals-${name}.mp3`;
 
 export const samples = {
+  signalsTape: 'assets/audio/ambience/emitter-signals-tape.mp3',
+  glassCurrent: 'assets/audio/ambience/emitter-glass-current.mp3',
   // Recorded wordless cry, filtered as the water reaches the mouth (CREDITS.md).
   relayHaleCry: 'assets/vo/react_petrakis_scream_01.mp3',
   // Ocean window, cut from the water, sub and impact recordings by scripts/relay-foley.mjs.

@@ -1,0 +1,12 @@
+{
+  "id": "U18",
+  "location": "thalassa/lift-01-landing",
+  "visibleFrom": [],
+  "changes": [
+    {
+      "target": "through",
+      "state": "connected",
+      "reason": "Lift 01 is still serving this floor"
+    }
+  ]
+}

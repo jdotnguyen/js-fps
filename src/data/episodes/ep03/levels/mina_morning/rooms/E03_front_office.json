@@ -1,0 +1,15 @@
+{
+  "id": "E03_front_office",
+  "location": "thalassa/front-office",
+  "visibleFrom": [
+    "E02_signals_exchange",
+    "B01_skybridge"
+  ],
+  "changes": [
+    {
+      "target": "aftermath",
+      "reason": "Before the alarm and the evacuation",
+      "state": "missing"
+    }
+  ]
+}

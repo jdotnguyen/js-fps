@@ -1,0 +1,28 @@
+{
+  "name": "Staff Stair",
+  "area": "admin",
+  "height": 7.2,
+  "atmosphere": { "fog": "#111817", "fogDensity": 0.019, "ambient": "commons", "reverb": "metal_corridor", "ambience": "hull_hum", "capture": [48, 3.6, 19] },
+  "layout": {
+    "cells": [[12, 3], [12, 4], [12, 5]],
+    "floor": "floor_tiles",
+    "walls": ["wall_panel", "wall_plain"],
+    "ceiling": "ceiling",
+    "fixtures": [[12, 3], [12, 5]]
+  },
+  "boundaries": [
+    { "key": "admin", "kind": "door", "edge": "12,3,n" },
+    { "key": "quarters", "kind": "door", "edge": "12,3,w" }
+  ],
+  "props": [{ "key": "switchback", "kit": "staff_stair", "pos": [48, 0, 14] }],
+  "lights": [
+    { "key": "upper", "mount": { "kind": "ceiling", "source": "ceiling@12,3/0", "emitter": 0 }, "pattern": "steady", "color": "#ffdfac", "intensity": 9, "range": 7, "shadow": true },
+    { "key": "turn", "mount": { "kind": "ceiling", "source": "ceiling@12,5/0", "emitter": 0 }, "pattern": "steady", "color": "#d3ecf3", "intensity": 18, "range": 9, "shadow": true },
+    { "key": "lower", "mount": { "kind": "ceiling", "source": "switchback", "emitter": 0 }, "pattern": "steady", "color": "#ffdfac", "intensity": 7, "range": 6 }
+  ],
+  "anchors": [
+    { "id": "staff_landing", "pos": [48.9, 0, 12], "yaw": 180 },
+    { "id": "staff_turn", "pos": [48, 2, 19] },
+    { "id": "staff_upper", "pos": [47.1, 4, 12], "yaw": 90 }
+  ]
+}

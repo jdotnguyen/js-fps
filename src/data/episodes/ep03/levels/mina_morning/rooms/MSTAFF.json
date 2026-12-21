@@ -1,0 +1,8 @@
+{
+  "id": "MSTAFF",
+  "location": "thalassa/staff-stair",
+  "changes": [
+    { "target": "admin", "state": "connected", "reason": "The staff reader lets Mina leave Admin" },
+    { "target": "quarters", "state": "connected", "reason": "Crew Quarters are open on Deck 2" }
+  ]
+}

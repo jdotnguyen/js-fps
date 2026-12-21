@@ -32,6 +32,7 @@
   },
   "assistant": {
     "url": "assets/models/crew/assistant.glb",
+    "handRig": true,
     "variants": [],
     "share": 0,
     "gender": "f",

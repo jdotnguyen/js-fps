@@ -3,6 +3,7 @@ import type { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { at, pipe, rounded } from './geom.ts';
 import { slab } from './shapes.ts';
+import { displayPrint, insert } from './wallDisplay.ts';
 import { STRUCTURE_PIECES } from './structure.ts';
 import { PieceBuilder, boolParam, type PieceDef, type PieceParams } from './types.ts';
 import { approach, bronze, ink, ivory, ochre, teal } from './ep01TransitRail.ts';
@@ -195,7 +196,7 @@ const hall: Draw = (pb, materials, _p, rng) => {
     mount(kiosk, 0, 0, s * 4.8, s < 0 ? Math.PI : 0);
     mount(kiosk, 5, 0, s * 5.6, s < 0 ? Math.PI : 0);
     for (const x of [-2, 2, 6, 10]) {
-      if (x === 2 && s > 0) continue; // Dispatch doorway.
+      if (x === 2) continue; // Dispatch south, Main Stairwell north.
       mount(panelling, x, 0, s * 9.74, s < 0 ? Math.PI : 0);
     }
     box(brass, 0, 0.006, s * 3.24, 23.26, 0.01, 0.025);
@@ -217,7 +218,50 @@ const terminalClock: Draw = (pb) => {
   }
 };
 
+/** Outside of S01's Deck 1 bulkhead. The permanent wall behind this leaf seals both visits. */
+const bulkhead: Draw = (b, m) => {
+  const box = (mat: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number) =>
+    b.add(slab(w, h, d), mat, at(x, y, z));
+  box(ivory, 0, 1.25, -0.09, 1.84, 2.5, 0.16);
+  box(m.steelDark, 0, 2.64, -0.1, 2.3, 0.24, 0.28);
+  box(teal, 0, 1.52, -0.18, 1.83, 0.35, 0.023);
+  box(m.hazardClean, 0, 0.24, -0.18, 1.83, 0.14, 0.023);
+  box(m.steelDark, 0, 3.64, -3.67, 4, 0.97, 0.77);
+  box(bronze, 0, 3.63, -4.23, 3.42, 0.94, 0.31);
+  const sign = displayPrint('concourse:lift01', 1024, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#193d43';
+    ctx.fillRect(0, 0, w, h);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 102px Arial';
+    ctx.fillStyle = '#fffbe6';
+    ctx.fillText('MAIN STAIRWELL', w / 2, 114);
+    ctx.font = 'bold 65px Arial';
+    ctx.fillStyle = '#fbd18a';
+    ctx.fillText('LIFT 01   ·   DECKS 1–9', w / 2, 208);
+  });
+  sign.emissiveMap = sign.map;
+  sign.emissive.setHex(0xb6a58b);
+  insert(b, 3.31, 0.83, 3.63, -4.391, sign);
+  box(m.steelBrushed, 0, 3.19, -1.68, 3.96, 0.11, 3.38);
+  for (const s of [-1, 1]) {
+    box(m.steelDark, s * 1.04, 1.375, -0.08, 0.22, 2.75, 0.24);
+    box(m.steelBrushed, s * 0.66, 1.25, -0.21, 0.07, 0.49, 0.072);
+    box(m.steelDark, s * 1.56, 1.61, -3.67, 0.24, 3.22, 0.77);
+    box(ochre, s * 1.56, 1.3, -4.061, 0.22, 0.14, 0.02);
+    for (const z of [-0.58, -1.66, -2.74]) box(m.steelDark, s * 1.54, 1.58, z, 0.15, 3.16, 0.12);
+    box(bronze, s * 1.45, 0.94, -1.68, 0.08, 0.08, 3.12);
+    box(m.hazardClean, s * 1.31, 0.014, -1.96, 0.09, 0.015, 3.84);
+    b.solid(s * 1.57 - 0.18, 0, -4.07, s * 1.57 + 0.18, 3.18, 0);
+  }
+  box(m.steelDark, 0, 1.54, -0.206, 0.36, 0.19, 0.05);
+  box(new THREE.MeshBasicMaterial({ color: 0xff6748 }), 0, 1.54, -0.241, 0.26, 0.055, 0.024);
+  b.solid(-1.17, 0, -0.25, 1.17, 2.76, 0);
+  b.solid(-2, 3.13, -4.05, 2, 3.26, 0);
+  b.light([0, 3.09, -1.77], 'ceiling');
+};
+
 export const STATION_PROPS: PieceDef[] = [
+  fitting('concourse_bulkhead', bulkhead),
   deck, approach, fitting('ep01_platform', platform), fitting('ep01_access', access),
   fitting('ep01_vault', hall), fitting('ep01_sunburst', terminalClock), dispatch,
 ];

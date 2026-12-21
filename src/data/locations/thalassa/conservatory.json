@@ -1,0 +1,822 @@
+{
+  "name": "The Conservatory",
+  "area": "conservatory",
+  "palette": "conservatory",
+  "height": 30,
+  "floorY": -1.2,
+  "hull": false,
+  "atmosphere": {
+    "fog": "#376675",
+    "fogDensity": 0.014,
+    "ambient": "conservatory",
+    "reverb": "metal_hall",
+    "ambience": "hydro_misters",
+    "capture": [4, 34, -40]
+  },
+  "layout": {
+    "cells": [
+      [-6, -17],
+      [-5, -17],
+      [-4, -17],
+      [-3, -17],
+      [-2, -17],
+      [-1, -17],
+      [0, -17],
+      [1, -17],
+      [2, -17],
+      [3, -17],
+      [4, -17],
+      [5, -17],
+      [6, -17],
+      [7, -17],
+      [8, -17],
+      [-6, -16],
+      [-5, -16],
+      [-4, -16],
+      [-3, -16],
+      [-2, -16],
+      [-1, -16],
+      [0, -16],
+      [1, -16],
+      [2, -16],
+      [3, -16],
+      [4, -16],
+      [5, -16],
+      [6, -16],
+      [7, -16],
+      [8, -16],
+      [-6, -15],
+      [-5, -15],
+      [-4, -15],
+      [-3, -15],
+      [-2, -15],
+      [-1, -15],
+      [0, -15],
+      [1, -15],
+      [2, -15],
+      [3, -15],
+      [4, -15],
+      [5, -15],
+      [6, -15],
+      [7, -15],
+      [8, -15],
+      [-6, -14],
+      [-5, -14],
+      [-4, -14],
+      [-3, -14],
+      [-2, -14],
+      [-1, -14],
+      [0, -14],
+      [1, -14],
+      [2, -14],
+      [3, -14],
+      [4, -14],
+      [5, -14],
+      [6, -14],
+      [7, -14],
+      [8, -14],
+      [-6, -13],
+      [-5, -13],
+      [-4, -13],
+      [-3, -13],
+      [-2, -13],
+      [-1, -13],
+      [0, -13],
+      [1, -13],
+      [2, -13],
+      [3, -13],
+      [4, -13],
+      [5, -13],
+      [6, -13],
+      [7, -13],
+      [8, -13],
+      [-6, -12],
+      [-5, -12],
+      [-4, -12],
+      [-3, -12],
+      [-2, -12],
+      [-1, -12],
+      [0, -12],
+      [1, -12],
+      [2, -12],
+      [3, -12],
+      [4, -12],
+      [5, -12],
+      [6, -12],
+      [7, -12],
+      [8, -12],
+      [-6, -11],
+      [-5, -11],
+      [-4, -11],
+      [-3, -11],
+      [-2, -11],
+      [-1, -11],
+      [0, -11],
+      [1, -11],
+      [2, -11],
+      [3, -11],
+      [4, -11],
+      [5, -11],
+      [6, -11],
+      [7, -11],
+      [8, -11],
+      [-6, -10],
+      [-5, -10],
+      [-4, -10],
+      [-3, -10],
+      [-2, -10],
+      [-1, -10],
+      [0, -10],
+      [1, -10],
+      [2, -10],
+      [3, -10],
+      [4, -10],
+      [5, -10],
+      [6, -10],
+      [7, -10],
+      [8, -10],
+      [-6, -9],
+      [-5, -9],
+      [-4, -9],
+      [-3, -9],
+      [-2, -9],
+      [-1, -9],
+      [0, -9],
+      [1, -9],
+      [2, -9],
+      [3, -9],
+      [4, -9],
+      [5, -9],
+      [6, -9],
+      [7, -9],
+      [8, -9],
+      [-6, -8],
+      [-5, -8],
+      [-4, -8],
+      [-3, -8],
+      [-2, -8],
+      [-1, -8],
+      [0, -8],
+      [1, -8],
+      [2, -8],
+      [3, -8],
+      [4, -8],
+      [5, -8],
+      [6, -8],
+      [7, -8],
+      [8, -8],
+      [-6, -7],
+      [-5, -7],
+      [-4, -7],
+      [-3, -7],
+      [-2, -7],
+      [-1, -7],
+      [0, -7],
+      [1, -7],
+      [2, -7],
+      [3, -7],
+      [4, -7],
+      [5, -7],
+      [6, -7],
+      [7, -7],
+      [8, -7],
+      [-6, -6],
+      [-5, -6],
+      [-4, -6],
+      [-3, -6],
+      [-2, -6],
+      [-1, -6],
+      [0, -6],
+      [1, -6],
+      [2, -6],
+      [3, -6],
+      [4, -6],
+      [5, -6],
+      [6, -6],
+      [7, -6],
+      [8, -6],
+      [-6, -5],
+      [-5, -5],
+      [-4, -5],
+      [-3, -5],
+      [-2, -5],
+      [-1, -5],
+      [0, -5],
+      [1, -5],
+      [2, -5],
+      [3, -5],
+      [4, -5],
+      [5, -5],
+      [6, -5],
+      [7, -5],
+      [8, -5],
+      [-6, -4],
+      [-5, -4],
+      [-4, -4],
+      [-3, -4],
+      [-2, -4],
+      [-1, -4],
+      [0, -4],
+      [1, -4],
+      [2, -4],
+      [3, -4],
+      [4, -4],
+      [5, -4],
+      [6, -4],
+      [7, -4],
+      [8, -4],
+      [-6, -3],
+      [-5, -3],
+      [-4, -3],
+      [-3, -3],
+      [-2, -3],
+      [-1, -3],
+      [0, -3],
+      [1, -3],
+      [2, -3],
+      [3, -3],
+      [4, -3],
+      [5, -3],
+      [6, -3],
+      [7, -3],
+      [8, -3]
+    ],
+    "deck": 8,
+    "open": [
+      "-6,-17,n",
+      "-5,-17,n",
+      "-4,-17,n",
+      "-3,-17,n",
+      "-2,-17,n",
+      "-1,-17,n",
+      "0,-17,n",
+      "2,-17,n",
+      "3,-17,n",
+      "4,-17,n",
+      "5,-17,n",
+      "6,-17,n",
+      "7,-17,n",
+      "8,-17,n",
+      "-6,-3,s",
+      "-5,-3,s",
+      "-4,-3,s",
+      "-3,-3,s",
+      "-2,-3,s",
+      "0,-3,s",
+      "2,-3,s",
+      "3,-3,s",
+      "4,-3,s",
+      "5,-3,s",
+      "6,-3,s",
+      "7,-3,s",
+      "8,-3,s",
+      "-6,-17,w",
+      "-6,-16,w",
+      "-6,-15,w",
+      "-6,-14,w",
+      "-6,-13,w",
+      "-6,-12,w",
+      "-6,-11,w",
+      "-6,-10,w",
+      "-6,-9,w",
+      "-6,-8,w",
+      "-6,-7,w",
+      "-6,-6,w",
+      "-6,-5,w",
+      "-6,-4,w",
+      "-6,-3,w",
+      "8,-17,e",
+      "8,-16,e",
+      "8,-15,e",
+      "8,-14,e",
+      "8,-13,e",
+      "8,-12,e",
+      "8,-11,e",
+      "8,-10,e",
+      "8,-9,e",
+      "8,-8,e",
+      "8,-7,e",
+      "8,-6,e",
+      "8,-5,e",
+      "8,-4,e",
+      "8,-3,e"
+    ],
+    "wallParams": { "1,-3,s": { "height": 5.2 } },
+    "floor": "conservatory_void",
+    "ceiling": "conservatory_void",
+    "fixtures": []
+  },
+  "boundaries": [
+    { "key": "arrival", "kind": "seam", "edge": "-1,-3,s" },
+    { "key": "shaft", "kind": "seam", "edge": "-1,-3,s" }
+  ],
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "cons_sun",
+      "pattern": "steady",
+      "color": "#fff1c9",
+      "intensity": 173,
+      "range": 90,
+      "shadow": true,
+      "priority": 1,
+      "emissive": 8,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "cons_ring_1",
+      "pattern": "steady",
+      "color": "#a7e3fa",
+      "intensity": 85,
+      "range": 22,
+      "shadow": false,
+      "emissive": 2.5,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 1,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "id": "cons_ring_2",
+      "pattern": "steady",
+      "color": "#ffe7b6",
+      "intensity": 20,
+      "range": 22,
+      "shadow": false,
+      "emissive": 2.5,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 2,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_4",
+      "id": "cons_ring_3",
+      "pattern": "steady",
+      "color": "#a7e3fa",
+      "intensity": 85,
+      "range": 22,
+      "shadow": false,
+      "emissive": 2.5,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 3,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_5",
+      "id": "cons_ring_4",
+      "pattern": "steady",
+      "color": "#a7e3fa",
+      "intensity": 85,
+      "range": 22,
+      "shadow": false,
+      "emissive": 2.5,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 4,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_6",
+      "id": "cons_ring_5",
+      "pattern": "steady",
+      "color": "#a7e3fa",
+      "intensity": 85,
+      "range": 22,
+      "shadow": false,
+      "emissive": 2.5,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 5,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_7",
+      "id": "cons_ring_6",
+      "pattern": "steady",
+      "color": "#a7e3fa",
+      "intensity": 85,
+      "range": 22,
+      "shadow": false,
+      "emissive": 2.5,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 6,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_8",
+      "id": "cons_ring_7",
+      "pattern": "steady",
+      "color": "#a7e3fa",
+      "intensity": 85,
+      "range": 22,
+      "shadow": false,
+      "emissive": 2.5,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 7,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_9",
+      "id": "cons_ring_8",
+      "pattern": "steady",
+      "color": "#ffe4ae",
+      "intensity": 46,
+      "range": 22,
+      "shadow": false,
+      "emissive": 8,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 8,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_10",
+      "id": "cons_spot_north",
+      "pattern": "off",
+      "color": "#b0ddff",
+      "intensity": 85,
+      "range": 70,
+      "shadow": true,
+      "emissive": 8,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 9,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_11",
+      "id": "cons_spot_south",
+      "pattern": "off",
+      "color": "#b0ddff",
+      "intensity": 85,
+      "range": 70,
+      "shadow": true,
+      "emissive": 8,
+      "shaft": 0,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "conservatory_dome_1",
+        "emitter": 10,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "conservatory_dome_1",
+      "kit": "conservatory_dome",
+      "connections": ["arrival"],
+      "pos": [4, 32, -40],
+      "rot": 0
+    },
+    {
+      "key": "lift_deck_indicator_1",
+      "kit": "lift_deck_indicator",
+      "connections": ["arrival"],
+      "pos": [-4.1, 36.6, -11.75],
+      "rot": -15
+    },
+    {
+      "key": "watering_can_metal_01_1",
+      "kit": "watering_can_metal_01",
+      "pos": [14.58, 31.7, -34.43],
+      "rot": 205,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "trowel_01_1",
+      "kit": "trowel_01",
+      "pos": [14.9, 31.7, -33.89],
+      "rot": 233,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "foliage_scatter_1",
+      "kit": "foliage_scatter",
+      "pos": [4, 30.8, -40],
+      "rot": 0,
+      "params": {
+        "layer": "canopy",
+        "seed": 15,
+        "count": 70,
+        "spacing": 1.4,
+        "rMin": 0,
+        "rMax": 24.6,
+        "rail": 25.8,
+        "rim": 28.2,
+        "dome": true,
+        "exclude": "r -18.6 1.9 -6.4 16.1; r 6.25 1.8 16.8 8.5; s -5.8 7.2 9.8 4.8 1.8; r 16.1 8 20.5 11.5; s -1.8 9.6 -8.5 9.6 1.4; s 1.3 9.7 6.8 9.7 1.4; r 6.2 8.1 12.4 11.5; r -15.6 -18.5 -5.6 -15.5; r -2 -25.92 2 -18.5; s 0 26 0 -26 3.0; s -18.7 -12.1 -10.1 -19.9 0.6; c 2 15.5 0.8; c -2 -15 0.8; c 13 1.6 0.8; c -13.5 1.9 0.8; c -3.9 12.6 0.8; c -6.2 3.4 0.8; c -20.6 9.4 2.0; c 13.4 -7.8 2.6; c 5 17.5 1.0; c -18.5 -12.5 1.0; c -12.6 -10.4 1.2; c -9.2 11.6 1.0; c 0 0 1.0; c -2.06 4.54 1.0; c -2.94 4.34 1.0; c -8 21.4 1.0; c 4.5 -6.5 0.8; c 0 -13 0.8; c -10 -12 0.8; c -14 0 0.8; c -10 13 0.8; c 0 12 0.8; c 6 1.5 0.8; c 0 -12 0.8; c 10 -11 0.8; c 12.5 0 0.8; c 9 7 0.8; c 0 10 0.8; c -7 0 0.8; c 15.2 -6.9 0.6; c 14.9 4.2 0.6; c -13.6 -6.6 0.6; c -13.4 -11.2 0.6; c -15.4 8.7 0.6; c -12.4 9.6 0.6; s -6.3 13 -6.3 17.8 1.36",
+        "fixed": "island_tree_01 4.35 12.42 0 1.46 spread; island_tree_02 9.2 18.6 122 1.68; island_tree_01 6.5 -3.4 140 2.25 spread; island_tree_02 15.7 -4.9 235 1.6; island_tree_01 11.64 -3.79 282 2.35; island_tree_02 11.45 -14.15 329 2.35; island_tree_01 5.99 -11.76 16 2.35; island_tree_02 4.2 -18.5 63 1.9; island_tree_01 -3.9 -9.1 110 1.75; island_tree_01 -9.34 -9.34 204 2.35; island_tree_02 -16.35 -9.57 296 2.05; island_tree_01 -12.57 -3.1 298 2.35; island_tree_02 -21.6 5.6 60 1.8; island_tree_02 -4.2 18.5 173 1.12 spread"
+      }
+    },
+    {
+      "key": "foliage_scatter_2",
+      "kit": "foliage_scatter",
+      "pos": [4, 30.8, -40],
+      "rot": 0,
+      "params": {
+        "layer": "mid",
+        "seed": 5,
+        "count": 117,
+        "spacing": 2.18,
+        "rMin": 0,
+        "rMax": 24.4,
+        "dome": true,
+        "exclude": "r -18.6 1.9 -6.4 16.1; r 8.5 2.2 16 8.25; r 16.1 8 20.5 11.5; s -1.8 9.6 -8.5 9.6 1.4; s 1.3 9.7 6.8 9.7 1.4; r 6.2 8.1 12.4 11.5; r -15.6 -18.5 -5.6 -15.5; r -2 -25.92 2 -18.5; r 4.4 -5.5 8.6 -1.3; s 0 26 0 -26 2.4; s -18.7 -12.1 -10.1 -19.9 0.6; c 2 15.5 0.6; c -2 -15 0.6; c 13 1.6 0.6; c -13.5 1.9 0.6; c -3.9 12.6 0.6; c -6.2 3.4 0.6; c -20.6 9.4 2.4; c 13.4 -7.8 3.0; c 5 17.5 1.4; c -18.5 -12.5 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3; c 0 0 0.8; c -2.06 4.54 0.8; c -2.94 4.34 0.8; c -8 21.4 0.8; c 4.5 -6.5 0.8; c 0 -13 0.8; c -10 -12 0.8; c -14 0 0.8; c -10 13 0.8; c 0 12 0.8; c 6 1.5 0.8; c 0 -12 0.8; c 10 -11 0.8; c 12.5 0 0.8; c 9 7 0.8; c 0 10 0.8; c -7 0 0.8; c 15.2 -6.9 0.6; c 14.9 4.2 0.6; c -13.6 -6.6 0.6; c -13.4 -11.2 0.6; c -15.4 8.7 0.6; c -12.4 9.6 0.6"
+      }
+    },
+    {
+      "key": "foliage_scatter_3",
+      "kit": "foliage_scatter",
+      "pos": [4, 30.8, -40],
+      "rot": 0,
+      "params": {
+        "layer": "undergrowth",
+        "seed": 7,
+        "count": 516,
+        "spacing": 1.16,
+        "rMin": 0,
+        "rMax": 24.4,
+        "dome": true,
+        "exclude": "r -18.6 1.9 -6.4 16.1; r 8.5 2.2 16 8.25; r 16.1 8 20.5 11.5; s -1.8 9.6 -8.5 9.6 1.4; s 1.3 9.7 6.8 9.7 1.4; r 6.2 8.1 12.4 11.5; r -15.6 -18.5 -5.6 -15.5; r -2 -25.92 2 -18.5; r 4.4 -5.5 8.6 -1.3; c 2 15.5 0.4; c -2 -15 0.4; c 13 1.6 0.4; c -13.5 1.9 0.4; c -3.9 12.6 0.4; c -6.2 3.4 0.4; c -20.6 9.4 2.4; c 13.4 -7.8 3.0; c 5 17.5 1.4; c -18.5 -12.5 1.4; c -12.6 -10.4 1.6; c -9.2 11.6 1.3"
+      }
+    },
+    {
+      "key": "shrub_01_1",
+      "kit": "shrub_01",
+      "pos": [19.9, 30.8, -22],
+      "rot": 45,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "shrub_01_2",
+      "kit": "shrub_01",
+      "pos": [-5.5, 30.8, -60.4],
+      "rot": 205,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "shrub_04_1",
+      "kit": "shrub_04",
+      "pos": [19.9, 30.8, -55.9],
+      "rot": 135,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "shrub_04_2",
+      "kit": "shrub_04",
+      "pos": [-15.5, 30.8, -28.75],
+      "rot": 300,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "dead_tree_trunk_1",
+      "kit": "dead_tree_trunk",
+      "pos": [-14.5, 30.8, -52.5],
+      "rot": 222,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "rock_moss_set_01_1",
+      "kit": "rock_moss_set_01",
+      "pos": [-16.6, 30.8, -30.6],
+      "rot": 20,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "rock_moss_set_02_1",
+      "kit": "rock_moss_set_02",
+      "pos": [17.4, 30.8, -47.8],
+      "rot": 160,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "tree_stump_01_1",
+      "kit": "tree_stump_01",
+      "pos": [9, 30.8, -22.5],
+      "rot": 80,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "tree_stump_02_1",
+      "kit": "tree_stump_02",
+      "pos": [-8.6, 30.8, -50.4],
+      "rot": 210,
+      "params": {
+        "solid": false
+      }
+    },
+    {
+      "key": "sanctuary_bench_1",
+      "kit": "sanctuary_bench",
+      "pos": [-0.1, 30.812, -37.5],
+      "rot": 121
+    },
+    {
+      "key": "sanctuary_bench_2",
+      "kit": "sanctuary_bench",
+      "pos": [8.1, 30.812, -37.5],
+      "rot": 239,
+      "params": {
+        "jacket": true
+      }
+    },
+    {
+      "key": "sanctuary_bench_3",
+      "kit": "sanctuary_bench",
+      "pos": [7.33, 30.812, -43.45],
+      "rot": 316
+    },
+    {
+      "key": "sanctuary_bench_4",
+      "kit": "sanctuary_bench",
+      "pos": [0.67, 30.812, -43.45],
+      "rot": 44
+    },
+    {
+      "key": "nursery_water_south", "kit": "ambient_loop", "pos": [2.2, 30.8, -26],
+      "params": { "sound": "hydroTrickle", "gain": 0.38, "range": 9 }
+    },
+    {
+      "key": "nursery_water_north", "kit": "ambient_loop", "pos": [6.3, 30.8, -53],
+      "params": { "sound": "hydroTrickle", "gain": 0.32, "range": 9 }
+    },
+    {
+      "key": "nursery_leaves", "kit": "ambient_loop", "pos": [8, 30.8, -34],
+      "params": { "sound": "gardenLeaves", "y": 3.4, "gain": 0.23, "range": 13 }
+    },
+    {
+      "key": "nature_speaker_1",
+      "kit": "nature_speaker",
+      "pos": [6, 30.8, -24.5],
+      "rot": 90,
+      "params": {
+        "post": 2.05,
+        "sound": "conservatorySpeakerBirdsA",
+        "gain": 0.5
+      }
+    },
+    {
+      "key": "nature_speaker_2",
+      "kit": "nature_speaker",
+      "pos": [2, 30.8, -55],
+      "rot": 270,
+      "params": {
+        "sound": "conservatorySpeakerBirdsA",
+        "gain": 0.5
+      }
+    },
+    {
+      "key": "nature_speaker_3",
+      "kit": "nature_speaker",
+      "pos": [17, 30.8, -38.4],
+      "rot": 0,
+      "params": {
+        "sound": "conservatorySpeakerBirdsB",
+        "gain": 0.5
+      }
+    },
+    {
+      "key": "nature_speaker_4",
+      "kit": "nature_speaker",
+      "pos": [-9.5, 30.8, -38.1],
+      "rot": 0,
+      "params": {
+        "sound": "conservatorySpeakerBirdsB",
+        "gain": 0.5
+      }
+    },
+    {
+      "key": "nature_speaker_5",
+      "kit": "nature_speaker",
+      "pos": [0.1, 30.8, -27.4],
+      "rot": 74,
+      "params": {
+        "sound": "conservatorySpeakerWoodland",
+        "gain": 0.8
+      }
+    },
+    {
+      "key": "nature_speaker_6",
+      "kit": "nature_speaker",
+      "pos": [-2.2, 30.8, -36.6],
+      "rot": 299,
+      "params": {
+        "sound": "conservatorySpeakerWoodland",
+        "gain": 0.8
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "cons_entry",
+      "pos": [4, 32, -12.2],
+      "yaw": 0
+    },
+    {
+      "id": "cons_clearing",
+      "pos": [4, 30.8, -40],
+      "yaw": 0
+    },
+    {
+      "id": "cons_giles_entry",
+      "pos": [2.95, 32, -12.7],
+      "yaw": 90
+    },
+    {
+      "id": "cons_bench",
+      "pos": [0.672, 30.812, -37.847],
+      "yaw": -59
+    },
+    {
+      "id": "cons_bench_player",
+      "pos": [2.75, 30.812, -38.1],
+      "yaw": 102
+    },
+    {
+      "id": "cons_exit",
+      "pos": [4, 32, -67.5],
+      "yaw": 0
+    },
+    {
+      "id": "lift_lobby_exit",
+      "pos": [-4, 32, -12.4],
+      "yaw": 0
+    },
+    {
+      "id": "lift_lobby_ramp_foot",
+      "pos": [-4, 30.8, -18.6],
+      "yaw": 0
+    }
+  ]
+}

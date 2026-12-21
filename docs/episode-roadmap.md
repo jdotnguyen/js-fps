@@ -84,7 +84,9 @@ The Coming soon entries play the original recordings (`openspec/changes/episode-
   - Expand `src/data/episodes/ep02/credits.json` (currently a minimal stub) to list Episode 2's full headline cards, music/audio, and 3D asset credits in sync with `CREDITS.md`.
   - Add **Josh Burrill** to the **Likeness** section (matching Ep 1's format for Katie Heins & August Giles, e.g. `{ "role": "Research Scientist Dr. Josh Burrill", "name": "Josh Burrill" }` alongside any returning Likeness cast).
 
-### Episode 3 — Giles & Okafor: The Climb to the Surface Relay + Director Hale
+### Episode 3 — Mina Castell, then Giles and Okafor at the Surface Relay
+
+**By Lunch.** Play the morning from Mina’s side of the counter. Jay takes the card before Hale leaves for Research. The final senior-staff call sends Mina and Elias up the staff stair to Lift 01 on Deck 2. They leave the car at the garden on Nine. Try the local lines, register six arrivals and follow Hale onto the bridge. Cut at Mina’s acknowledgement. The Main Stairwell film returns to the R16a split, then Tomas takes over at the desk. His visit reveals the consequences of waiting. See [the two routes and clock](episode-3-surface-relay.md#by-lunch--minas-playable-morning).
 
 See the [Surface Relay handoff](episode-3-surface-relay.md) for the gameplay-led revision, the safe garden and the proposed Hale recording. The recording is an alternate version of the live booth scene below.
 

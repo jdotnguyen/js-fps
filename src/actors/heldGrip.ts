@@ -172,10 +172,10 @@ function itemInverse(frame: GripFrame, shape: HeldShape): THREE.Matrix4 {
 }
 
 /** One finger's three phalanges, from the rig's calibrated definitions. */
-function phalanges(handBones: readonly HandDetailBone[], finger: FingerName): Phalanx[] | null {
+function phalanges(handBones: readonly HandDetailBone[], finger: FingerName, side: 'L' | 'R'): Phalanx[] | null {
   const out: Phalanx[] = [];
   for (const i of [1, 2, 3] as const) {
-    const d = handBones.find((b): b is FingerBoneDef => b.kind === 'finger' && b.side === 'R' && b.finger === finger && b.phalanx === i);
+    const d = handBones.find((b): b is FingerBoneDef => b.kind === 'finger' && b.side === side && b.finger === finger && b.phalanx === i);
     if (!d) return null;
     out.push({
       def: d,
@@ -286,12 +286,12 @@ const aroundAxis = (p: THREE.Vector3): number => Math.atan2(p.z, p.x);
  * curl for the closest contact on the far side from the fingers. Then turn the handle into the widest gap between the contacts and
  * solve once more. Null when the hand lacks a full set of finger bones.
  */
-export function solveHeldGrip(handBones: readonly HandDetailBone[] | undefined, frame: GripFrame, cupSplay: readonly number[], shape: HeldShape = HELD_SHAPES.mug): HeldGrip | null {
+export function solveHeldGrip(handBones: readonly HandDetailBone[] | undefined, frame: GripFrame, cupSplay: readonly number[], shape: HeldShape = HELD_SHAPES.mug, side: 'L' | 'R' = 'R'): HeldGrip | null {
   if (!handBones) return null;
   const clearance = shape.clearance;
   const chains = new Map<FingerName, Phalanx[]>();
   for (const f of FINGER_NAMES) {
-    const c = phalanges(handBones, f);
+    const c = phalanges(handBones, f, side);
     if (!c) return null;
     chains.set(f, c);
   }

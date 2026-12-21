@@ -43,6 +43,17 @@
     "road_welcome_02": [{"wav":"retake_josh_09.wav","from":4.54,"to":5.95}],
     "road_welcome_04": [{"wav":"retake_josh_09.wav","from":13.45,"to":14.43}],
     "road_welcome_07": [{"wav":"retake_josh_10.wav","from":17.74,"to":19.42}],
+    "byl_greeting_01": [{"wav": "older/retake_mina_01.2026-12-21T16-45-03-911Z.wav", "from": 0, "to": 2.52}],
+    "byl_hydro_01": [{"wav": "older/retake_mina_01.2026-12-21T16-45-03-911Z.wav", "from": 1.15, "to": 2.52}],
+    "byl_hale_desk_12": [{"wav": "older/retake_mina_01.2026-12-12T22-45-30-042Z.wav", "from": 15.51, "to": 16.34}],
+    "byl_nine_07": [{"wav": "older/retake_director_01.2026-12-21T16-50-35-522Z.wav", "from": 0.1, "to": 2.66}],
+    "byl_nine_09": [{"wav": "older/retake_director_01.2026-12-21T16-50-35-522Z.wav", "from": 3.12, "to": 5.78}],
+    "byl_desk_02": [{"wav": "older/retake_morning_caller_01.2026-12-21T16-46-10-132Z.wav", "from": 0, "to": 4.64}],
+    "byl_desk_04": [{"wav": "older/retake_morning_caller_01.2026-12-21T16-46-10-132Z.wav", "from": 4.78, "to": 6.46}],
+    "byl_gone_01": [{"wav": "older/retake_director_02.2026-12-21T16-47-24-128Z.wav", "from": 0.24, "to": 2.72}],
+    "byl_departure_01": [{"wav": "older/retake_director_02.2026-12-21T16-47-24-128Z.wav", "from": 3.02, "to": 6.15}],
+    "byl_departure_03": [{"wav": "older/retake_director_02.2026-12-21T16-47-24-128Z.wav", "from": 6.24, "to": 9.42}],
+    "byl_security_01": [{"wav": "older/retake_pa_01.wav.2026-12-21T16-48-47-823Z.rejected", "from": 0.16, "to": 5.26}],
     "cons_giles_reply": [
       {"wav": "ep03-conservatory-bench.wav", "from": 3.79, "to": 5.38},
       {"wav": "ep03-conservatory-bench.wav", "from": 5.96, "to": 8.47, "gap": 0.21}

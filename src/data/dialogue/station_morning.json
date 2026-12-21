@@ -1,0 +1,9 @@
+{
+  "chapter": "station_morning",
+  "lines": [
+    { "id": "pa_gallery_call_01", "speaker": "pa", "text": "All senior staff to the observation gallery. All senior staff to the observation gallery.",
+      "emote": "neutral", "direction": "Station announcement to senior staff.", "channel": "pa", "priority": "story", "audio": "assets/vo/pa_gallery_call_01.mp3", "minDuration": 4, "choices": [] },
+    { "id": "drop_pa_lockdown_01", "speaker": "pa", "text": "Containment breach. Lockdown in effect. Please remain calm.",
+      "emote": "neutral", "direction": "Detached public announcement.", "channel": "pa", "priority": "story", "audio": "assets/vo/drop_pa_lockdown_01.mp3", "minDuration": 4, "choices": [] }
+  ]
+}

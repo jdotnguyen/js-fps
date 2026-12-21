@@ -174,6 +174,15 @@ export const DOME_RAMPS: readonly DomeRamp[] = [
  */
 export const LIFT_DOORS = { x: -8, width: 2.0, height: 2.5, angle: 345 } as const;
 
+export interface LiftArrival {
+  passenger: THREE.Vector3 | null;
+  closed: boolean;
+}
+
+export function liftArrival(root: THREE.Object3D): LiftArrival | undefined {
+  return root.getObjectByName('lift01_doors')?.userData.arrival;
+}
+
 interface Rect {
   minX: number;
   maxX: number;
@@ -623,7 +632,8 @@ const conservatoryDomePiece: PieceDef = {
   id: 'conservatory_dome',
   family: 'prop',
   footprint: [0, 0],
-  generate() {
+  generate(params) {
+    const arrival = !!params.arrival;
     const b = new PieceBuilder();
     const g = new THREE.Group();
     g.name = 'conservatory_dome_root';
@@ -816,7 +826,7 @@ const conservatoryDomePiece: PieceDef = {
     const crown = buildCrown({ radius: DOME_RADIUS, height: DOME_HEIGHT, knee: KNEE_WALL_HEIGHT, aperture: 2.4, sun: sunMat });
     g.add(crown.root);
 
-    // The lobby's bay: wall on both sides of LIFT 01's doors and over them, and the doors, shut (D15). All of it belongs to
+    // The lobby's bay: wall on both sides of LIFT 01's doors and over them. All of it belongs to
     // the bay's slanted frame: +X along the wall, +Z out of the dome.
     {
       const bay = at(LIFT_BAY.x, 0, LIFT_BAY.z, 0, LIFT_BAY.a);
@@ -831,9 +841,9 @@ const conservatoryDomePiece: PieceDef = {
       for (const s of [-1, 1]) mb.add(rounded(0.2, top + 0.2, 0.42, 0.03), ribSteel, inBay(mid + s * (half + 0.1), (top + 0.2) / 2, -0.02));
       mb.add(rounded(LIFT_DOORS.width + 0.4, 0.2, 0.42, 0.03), ribSteel, inBay(mid, top + 0.1, -0.02));
       mb.add(new THREE.BoxGeometry(LIFT_DOORS.width, 0.025, 0.4), safety, inBay(mid, 0.0125, 0));
-      const plate = new THREE.MeshStandardMaterial({ name: 'cons_lift_plate', map: makeLabelTexture('LIFT 01', 'OUT OF SERVICE', '#c9cfc4', '#1d2326'), roughness: 0.6 });
+      const plate = new THREE.MeshStandardMaterial({ name: 'cons_lift_plate', map: makeLabelTexture('LIFT 01', arrival ? 'DECK 09' : 'OUT OF SERVICE', '#c9cfc4', '#1d2326'), roughness: 0.6 });
       mb.add(new THREE.PlaneGeometry(1.2, 0.45), plate, inBay(mid, top + 0.72, -0.1).multiply(at(0, 0, 0, 0, Math.PI)));
-      g.add(liftFaultBeacon(mb, inBay(mid - half - 0.43, 2.35, 0), ribSteel, darkSteel));
+      if (!arrival) g.add(liftFaultBeacon(mb, inBay(mid - half - 0.43, 2.35, 0), ribSteel, darkSteel));
       // Behind the wall the shaft head's cell starts at z 30: the wedge between them is closed, so no sea shows past the doors.
       for (const [x0, x1, z0] of [[-10.05, -9.7, 28.4], [-6.3, -5.95, 29.35]] as const) mb.add(new THREE.BoxGeometry(x1 - x0, 4.2, 30.2 - z0), darkSteel, at((x0 + x1) / 2, 2.1, (z0 + 30.2) / 2));
       mb.add(new THREE.BoxGeometry(chord, 0.1, 2.5), darkSteel, inBay(0, 3.95, 1.33));
@@ -846,7 +856,7 @@ const conservatoryDomePiece: PieceDef = {
       for (const s of [-1, 1]) {
         const leaf = new THREE.Group();
         leaf.name = s < 0 ? 'lift01_door_l' : 'lift01_door_r';
-        leaf.position.x = (s * half) / 2;
+        leaf.position.x = s * half * (arrival ? 1.5 : 0.5);
         const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): void => {
           const mesh = new THREE.Mesh(geo, mat);
           mesh.position.set(x, y, z);
@@ -862,6 +872,33 @@ const conservatoryDomePiece: PieceDef = {
         doors.add(leaf);
       }
       g.add(doors);
+      if (arrival) {
+        // Leave room for both passengers on the ramp, including on checkpoint restore.
+        // Judge clearance in the frame of the slanted bay, well beyond the sill.
+        const eyeInBay = new THREE.Vector3();
+        const state: LiftArrival = { passenger: null, closed: false };
+        doors.userData.arrival = state;
+        let open = 1;
+        const slide = (amount: number) => {
+          open = amount;
+          state.closed = open === 0;
+          doors.children[0]!.position.x = -half * (0.5 + open);
+          doors.children[1]!.position.x = half * (0.5 + open);
+        };
+        b.tick((_time, dt, eye) => {
+          if (!eye || open === 0) return;
+          doors.worldToLocal(eyeInBay.copy(eye));
+          if (open === 1 && (eyeInBay.z > -6 || Math.abs(eyeInBay.y) > 4)) return;
+          if (open === 1 && state.passenger && doors.worldToLocal(eyeInBay.copy(state.passenger)).z > -.65) return;
+          if (open === 1) for (const s of doorSolids) s.setEnabled(true);
+          slide(Math.max(0, open - dt));
+        });
+        b.on('level:reset', () => {
+          state.passenger = null;
+          slide(1);
+          for (const s of doorSolids) s.setEnabled(false);
+        });
+      }
     }
 
     // 5. The grow-light sun (light slot 0, D3), the ring fills (slots 1-8) and the emergency spots (9-10).
@@ -1036,8 +1073,9 @@ const conservatoryDomePiece: PieceDef = {
     for (const c of conservatoryDomeCollision()) b.solid(c.min[0], c.min[1], c.min[2], c.max[0], c.max[1], c.max[2], c.surface);
     for (const n of conservatoryDomeNavPoints()) b.nav(n[0], n[1], n[2]);
     // The lift's doors block their doorway until they are forced (the encounter slides the leaves).
-    const doorSolids = liftDoorCollision().map((c) => b.solid(c.min[0], c.min[1], c.min[2], c.max[0], c.max[1], c.max[2], 'metal'));
-    b.on('conservatory:lift_doors', (payload) => {
+    const doorSolids = liftDoorCollision().map(c =>
+      b.solid(...c.min, ...c.max, 'metal', undefined, !arrival));
+    if (!arrival) b.on('conservatory:lift_doors', (payload) => {
       const open = (payload as { open?: boolean } | undefined)?.open === true;
       for (const s of doorSolids) s.setEnabled(!open);
     });
@@ -1239,7 +1277,9 @@ const liftDeckIndicatorPiece: PieceDef = {
       });
     };
     b.on('conservatory:lift_deck', (payload) => set(Number((payload as { deck?: number } | undefined)?.deck ?? 0)));
-    b.on('level:reset', () => set(0));
+    const startDeck = p.arrival ? 9 : 0;
+    if (startDeck) set(startDeck);
+    b.on('level:reset', () => set(startDeck));
     root.traverse((o) => {
       o.userData.dynamic = true;
     });

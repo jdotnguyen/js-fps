@@ -1,226 +1,30 @@
 {
   "id": "R14c",
-  "name": "Director's Office",
-  "area": "admin",
-  "atmosphere": {
-    "fog": "#14100c",
-    "fogDensity": 0.012,
-    "ambient": "admin",
-    "reverb": "small_office",
-    "ambience": "directors_office"
-  },
+  "location": "thalassa/admin-director",
   "visibleFrom": [
     "R14b"
-  ],
-  "layout": {
-    "cells": [
-      [
-        13,
-        1
-      ],
-      [
-        13,
-        2
-      ]
-    ],
-    "floor": "floor_carpet",
-    "walls": [
-      "wall_wood"
-    ],
-    "wallOverride": {
-      "13,1,n": "wall_sanity_screen",
-      "13,1,e": "wall_sanity_screen"
-    },
-    "open": [
-      "13,2,w"
-    ]
-  },
-  "props": [
-    {
-      "id": "hale_desk",
-      "kit": "office_desk",
-      "pos": [
-        52.28,
-        0,
-        4.55
-      ],
-      "rot": 270,
-      "params": {
-        "width": 2.2,
-        "exec": true,
-        "papers": 0,
-        "monitor": false,
-        "mug": false
-      }
-    },
-    {
-      "kit": "chair",
-      "pos": [
-        52.95,
-        0,
-        4.55
-      ],
-      "rot": 90,
-      "params": {
-        "fixed": true
-      }
-    },
-    {
-      "kit": "bookshelf",
-      "pos": [
-        53.52,
-        0,
-        8.6
-      ],
-      "rot": 90,
-      "params": {
-        "width": 1.6,
-        "height": 2.2
-      }
-    },
-    {
-      "kit": "sofa",
-      "pos": [
-        51.4,
-        0,
-        9.28
-      ],
-      "params": {
-        "width": 1.8,
-        "tone": "warm"
-      }
-    },
-    {
-      "kit": "potted_plant",
-      "pos": [
-        50.65,
-        0,
-        2.65
-      ],
-      "params": {
-        "kind": "palm",
-        "pot": "dark",
-        "size": 1.2
-      }
-    },
-    {
-      "kit": "potted_plant",
-      "pos": [
-        53.35,
-        0,
-        2.65
-      ],
-      "params": {
-        "kind": "fern",
-        "pot": "dark"
-      }
-    },
-    {
-      "kit": "tag_poster",
-      "pos": [
-        52,
-        0,
-        9.69
-      ],
-      "params": {
-        "slogan": "TAG INDUSTRIES - 40 YEARS DEEP",
-        "width": 1.1
-      }
-    },
-    {
-      "kit": "pa_speaker",
-      "pos": [
-        51,
-        0,
-        9.74
-      ],
-      "params": {
-        "id": "pa_director"
-      }
-    },
-    { "kit": "tag_ceiling_raft", "pos": [52, 0, 4] },
-    { "kit": "tag_ceiling_raft", "pos": [52, 0, 8] },
-    { "kit": "tag_terminal_trim", "pos": [52.28, 0, 4.55], "rot": 270, "params": { "width": 2.2, "monitor": false } },
-    { "kit": "tag_window_cove", "pos": [52, 0, 2.35], "rot": 180 },
-    { "kit": "tag_window_cove", "pos": [53.65, 0, 4], "rot": 90 }
-  ],
-  "lights": [
-    {
-      "slot": 0,
-      "pattern": "steady",
-      "color": "#ffd8a6",
-      "intensity": 10,
-      "range": 11,
-      "shaft": 0.015,
-      "emissive": 1.9,
-      "shadow": true
-    },
-    {
-      "slot": 1,
-      "pattern": "steady",
-      "color": "#ffd096",
-      "intensity": 14,
-      "range": 12,
-      "drop": 0.4,
-      "shaft": 0.015,
-      "emissive": 2.1,
-      "shadow": true
-    }
   ],
   "triggers": [
     {
       "id": "trig_hale_office",
       "box": [
-        [
-          50.3,
-          0,
-          2.3
-        ],
-        [
-          53.7,
-          2.6,
-          9.7
-        ]
+        [50.3, 0, 2.3],
+        [53.7, 2.6, 9.7]
       ],
       "on": "enter",
       "emit": "trigger:hale_office",
       "once": false
     }
   ],
-  "anchors": [
-    {
-      "id": "hale_desk",
-      "pos": [
-        52.28,
-        0.775,
-        4.55
-      ]
-    },
-    {
-      "id": "hale_chair",
-      "pos": [
-        52.95,
-        0,
-        4.55
-      ],
-      "yaw": 90
-    },
-    {
-      "id": "cp_round_admin",
-      "pos": [
-        51,
-        0,
-        5.4
-      ],
-      "yaw": 270
-    }
-  ],
-  "npcs": [
-    {
-      "id": "hale",
-      "look": "hale",
-      "at": "hale_chair",
-      "pose": "sit_hale"
-    }
-  ]
+  "add": {
+    "reason": "The cast and casualties belong to this visit",
+    "npcs": [
+      {
+        "id": "hale",
+        "look": "hale",
+        "at": "hale_chair",
+        "pose": "sit_hale"
+      }
+    ]
+  }
 }

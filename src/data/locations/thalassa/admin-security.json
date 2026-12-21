@@ -1,0 +1,76 @@
+{
+  "name": "Security Booth",
+  "area": "admin",
+  "atmosphere": {
+    "fog": "#0b0e12",
+    "fogDensity": 0.02,
+    "ambient": "normal",
+    "reverb": "small_office",
+    "ambience": "security_booth"
+  },
+  "layout": {
+    "cells": [
+      [9, 1]
+    ],
+    "floor": "floor_carpet",
+    "ceilingMaterial": "boltPanel",
+    "walls": [
+      "wall_wood"
+    ]
+  },
+  "props": [
+    {
+      "key": "security_monitor_1",
+      "kit": "security_monitor",
+      "pos": [36, 0, 2.8],
+      "rot": 180,
+      "params": {
+        "id": "admin_cam",
+        "camera": "CAM 04  MEDICAL BAY",
+        "feed": "live"
+      }
+    },
+    {
+      "key": "chair_1",
+      "kit": "chair",
+      "pos": [35.2, 0, 3.9],
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "tag_recorder_1",
+      "kit": "tag_recorder",
+      "pos": [36, 0, 2.34],
+      "rot": 180
+    }
+  ],
+  "lights": [
+    {
+      "key": "fixture_1",
+      "pattern": "steady",
+      "color": "#b8d8ff",
+      "intensity": 10,
+      "range": 9,
+      "shaft": 0.025,
+      "emissive": 2.2,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@9,1/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "admin_cam_monitor",
+      "pos": [36, 1.4, 2.6]
+    },
+    {
+      "id": "admin_cam_view",
+      "pos": [36.4, 0, 4.2],
+      "yaw": 0
+    }
+  ]
+}

@@ -163,11 +163,11 @@ function pencil(pb: PieceBuilder) {
   section(0.08, 0.084, 0.0011, 0.00025, graphite);
 }
 
-export function clipboard(pb: PieceBuilder, register?: string) {
+/** Clip and paper stack for forms that supply their own top sheet. */
+export function clipboardBacking(pb: PieceBuilder) {
   pb.add(plate(0.226, 0.316, 0.006, 0.011, 0.002), backing, at(0, 0.003, 0, -PI / 2));
   pb.add(rounded(0.204, 0.003, 0.281, 0.001, 1), edge, at(0, 0.0074, 0.006));
   pb.add(rounded(0.202, 0.0015, 0.279, 0.0007, 1), paper, at(0, 0.009, 0.006, 0, -0.01));
-  sheet(pb, 0, at(0, 0.0106, 0.006, -PI / 2), true, register);
   // Rolled spring, two pivot rivets and a bent wire grip over the pressure plate.
   pb.add(rounded(0.105, 0.005, 0.032, 0.002, 1), oxide, at(0, 0.01, -0.141));
   pb.add(rounded(0.088, 0.004, 0.026, 0.002, 1), steel, at(0, 0.014, -0.128, 0.1));
@@ -179,5 +179,10 @@ export function clipboard(pb: PieceBuilder, register?: string) {
   const grip = new THREE.CatmullRomCurve3([V(-0.025, 0.017, -0.14), V(-0.023, 0.023, -0.153),
     V(-0.016, 0.024, -0.155), V(0.016, 0.024, -0.155), V(0.023, 0.023, -0.153), V(0.025, 0.017, -0.14)]);
   pb.add(new THREE.TubeGeometry(grip, 18, 0.0018, 6), steel);
+}
+
+export function clipboard(pb: PieceBuilder, register?: string) {
+  clipboardBacking(pb);
+  sheet(pb, 0, at(0, 0.0106, 0.006, -PI / 2), true, register);
   if (register) pencil(pb);
 }

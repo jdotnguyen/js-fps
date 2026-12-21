@@ -1,0 +1,155 @@
+{
+  "name": "Security Hall",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "atmosphere": {
+    "fog": "#101619",
+    "fogDensity": 0.018,
+    "ambient": "gallery",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [56, 5.6, 5]
+  },
+  "layout": {
+    "cells": [
+      [14, 1],
+      [14, 2],
+      [14, 3]
+    ],
+    "deck": 1,
+    "floor": "floor_ud_office",
+    "walls": [
+      "wall_ud_office"
+    ],
+    "ceiling": "ceiling_ud_office",
+    "fixtures": [
+      [14, 1],
+      [14, 3]
+    ],
+    "ceilingParams": {
+      "14,3": {
+        "tint": "#ffb766"
+      }
+    }
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "ud_security_exit",
+      "pattern": "steady",
+      "color": "#a8daff",
+      "intensity": 15,
+      "range": 9,
+      "shaft": 0.024,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling_ud_office@14,1/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "ud_security_end",
+      "pattern": "steady",
+      "color": "#ffbd79",
+      "intensity": 10,
+      "range": 9,
+      "shaft": 0.016,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling_ud_office@14,3/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "door_sign_1",
+      "kit": "door_sign",
+      "pos": [54.38, 4, 8],
+      "rot": 270,
+      "params": {
+        "door": "D_U04_U05",
+        "style": "light",
+        "y": 2.82,
+        "height": 0.46
+      }
+    },
+    {
+      "key": "door_sign_2",
+      "kit": "door_sign",
+      "pos": [56, 4, 2.38],
+      "rot": 180,
+      "params": {
+        "door": "D_U04_U06",
+        "style": "light",
+        "y": 2.82,
+        "height": 0.46
+      }
+    },
+    {
+      "key": "ud_office_surround_1",
+      "kit": "ud_office_surround",
+      "pos": [54, 4, 8],
+      "rot": 90,
+      "params": {
+        "number": "05",
+        "intercom": true
+      }
+    },
+    {
+      "key": "ud_office_surround_2",
+      "kit": "ud_office_surround",
+      "pos": [56, 4, 2],
+      "params": {
+        "number": "06"
+      }
+    },
+    {
+      "key": "ud_office_surround_3",
+      "kit": "ud_office_surround",
+      "pos": [58, 4, 12],
+      "rot": 270,
+      "params": {
+        "reverse": true
+      }
+    },
+    {
+      "key": "ud_office_services_1",
+      "kit": "ud_office_services",
+      "pos": [57.07, 4, 8],
+      "params": {
+        "hall": true
+      }
+    },
+    {
+      "key": "pipe_run_1",
+      "kit": "pipe_run",
+      "pos": [57.48, 4, 8],
+      "rot": 90,
+      "params": {
+        "length": 11,
+        "height": 2.7,
+        "paint": "teal",
+        "hung": true,
+        "ceiling": 3.2
+      }
+    },
+    {
+      "key": "crate_stack_1",
+      "kit": "crate_stack",
+      "pos": [54.76, 4, 12.9],
+      "rot": 90
+    }
+  ],
+  "anchors": [
+    {
+      "id": "ud_security_depart",
+      "pos": [56, 4, 11],
+      "yaw": 180
+    }
+  ]
+}

@@ -113,6 +113,21 @@ function reelBank() {
   b.add(rounded(1.05, 2.61, 0.41, 0.023, 1), charcoal, at(0, 1.305, -0.205));
   const meters = new MergeBuilder();
   const amber = powered(b, 'meter', 0xffab50, 0.56);
+  // The cabinet and the meters share local power even on station backup.
+  let inExchange = false;
+  let quiet = false;
+  let contact = 4;
+  const running = () => inExchange && !quiet && amber.emissiveIntensity > 0;
+  b.on('room:entered', p => { inExchange = (p as { id: string }).id === 'E02_signals_exchange'; });
+  b.on('signals:step', p => { quiet = (p as { step: string }).step === 'stitching'; });
+  b.on('level:reset', () => { quiet = false; contact = 4; });
+  b.soundLoop({ sound: 'signalsTape', pos: [0, 1.51, -0.53], gain: 0.54, cutoff: 3400,
+    maxDist: 15, reverb: 0.16, active: running });
+  b.tick((t, dt) => {
+    if (!running() || (contact -= dt) > 0) return;
+    b.soundAt('relayClick', [0, 1.72, -0.52], { gain: 0.48, reverb: 0.17, maxDist: 11 });
+    contact = 10 + 4 * Math.sin(t * 1.31);
+  });
   for (const s of [-1, 1]) {
     b.add(slab(0.038, 2.53, 0.09), enamel, at(0.499 * s, 1.305, -0.421));
     for (let k = 0; k < 10; k++) dial(b, 0.499 * s, 0.139 + 0.257 * k, -0.46, 0.011, steel);

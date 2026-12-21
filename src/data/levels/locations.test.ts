@@ -46,6 +46,15 @@ test('bad references and conflicting changes fail at the authoring site', () => 
   assert.throws(() => catalogue({ [file]: {}, ['../' + file]: {} }), /duplicate/);
 });
 
+test('a listener follows the bound owner without creating a duplicate id', () => {
+  const owner = { ...chair, params: { id: 'primary' } };
+  const receiver = { ...chair, key: 'receiver', params: { listenTo: 'chair' } };
+  const props = build({ bind: { chair: 'local' } }, { props: [owner, receiver] }).rooms[0]!.props!;
+  assert.deepEqual(props.map(p => p.params?.id), ['local', 'local']);
+  assert.throws(() => build({}, { props: [receiver] }), /invalid channel/);
+  assert.throws(() => build({}, { props: [owner, { ...receiver, params: owner.params }] }), /duplicate/);
+});
+
 test('prefab rotation moves its sockets and parts together and nesting is forbidden', () => {
   const item = { prefab: 'table', key: 'work', pos: [1, 0, 0], rot: 90 };
   const base = { props: [item] };

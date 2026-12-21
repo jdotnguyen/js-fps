@@ -1,0 +1,34 @@
+{
+  "id": "mina_morning",
+  "name": "Mina’s Morning",
+  "seed": 3100,
+  "playerStart": { "room": "R14a", "pos": [37.33, 0, 11.89], "yaw": 30 },
+  "squadStart": {},
+  "acts": [{ "id": "mina", "body": "mina", "armed": false, "flashlight": false, "loadout": { "weapons": [], "ammo": {} } }],
+  "areas": {
+    "admin": "TAG Admin", "commons": "Commons", "upper_deck": "Upper Deck",
+    "conservatory": "The Conservatory", "signals": "Signals Exchange",
+    "skybridge": "Ocean Glass Skybridge", "relay": "Surface Relay Dome"
+  },
+  "rooms": [
+    "R14a", "R02", "R14b", "R14c", "R14d", "R14e", "MSTAFF",
+    "U06", "U04", "U05", "U03", "U16", "U17", "U18", "MCAR",
+    "C00_lift_lobby", "C01_conservatory", "B01_entry",
+    "E01_signals_hall", "E02_signals_exchange", "E03_front_office", "E04_waiting_room",
+    "B01_skybridge", "H01_relay_gallery"
+  ],
+  "checkpoints": [
+    { "id": "cp_mina_desk", "room": "R14a", "pos": [37.33, 0, 11.89], "yaw": 30, "scripted": true },
+    { "id": "cp_mina_card", "room": "R14a", "pos": [37.33, 0, 11.89], "yaw": 30, "scripted": true },
+    { "id": "cp_mina_manifest", "room": "R14a", "pos": [37.33, 0, 11.89], "yaw": 30, "scripted": true },
+    { "id": "cp_mina_staff", "room": "R14a", "pos": [37.33, 0, 11.89], "yaw": 30, "scripted": true },
+    { "id": "cp_mina_lift", "room": "U18", "pos": [80, 4, 46.2], "yaw": 180, "scripted": true },
+    { "id": "cp_mina_garden", "room": "C00_lift_lobby", "pos": [-4, 32, -9.6], "yaw": 0, "scripted": true },
+    { "id": "cp_mina_phone", "room": "E03_front_office", "pos": [1.6, 32, -76.2], "yaw": -90, "scripted": true },
+    { "id": "cp_mina_list", "room": "E03_front_office", "pos": [1.6, 32, -76.2], "yaw": -90, "scripted": true },
+    { "id": "cp_mina_door", "room": "E04_waiting_room", "pos": [-7.7, 32, -72], "yaw": -90, "scripted": true },
+    { "id": "cp_mina_bridge", "room": "E03_front_office", "pos": [3.9, 32, -76.2], "yaw": 0, "scripted": true }
+  ],
+  "pickups": [],
+  "mapStations": []
+}

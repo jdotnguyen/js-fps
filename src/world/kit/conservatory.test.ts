@@ -5,6 +5,7 @@ import { Rng } from '../../core/rng.ts';
 import type { Materials } from '../../render/materials.ts';
 import { DEFAULT_MOTOR, jumpApex } from '../../actors/motor.ts';
 import { CollisionWorld } from '../collision.ts';
+import { FixtureSources } from '../stationDetail.ts';
 import { SHADOW_CONES } from '../shadowPool.ts';
 import { gardenWalk } from './conservatoryGarden.ts';
 import { crownShoal } from './conservatoryShoal.ts';
@@ -259,10 +260,15 @@ test('each border triangle stays within one tile of the planting atlas', () => {
 test('the mist, particles and garden surfaces share lamp circuits through a blackout and a restore', () => {
   const dome = piece('conservatory_dome');
   const room = (readLevel('stairwell') as LevelData).rooms.find((r) => r.id === 'C01_conservatory')!;
+  const sources = new FixtureSources();
+  const claimed = new Set<number>();
+  sources.add(room.props!.find(p => p.kit === 'conservatory_dome')!.member!, 0, dome.lightSlots.length);
   const lamps = ['cons_sun', 'cons_ring_8', 'cons_spot_north', 'cons_spot_south'].map(id => {
     const data = room.lights!.find(l => l.id === id)!;
-    assert.equal(typeof data.slot, 'number');
-    const slot = dome.lightSlots[Number(data.slot)]!;
+    assert.ok(data.mount, id);
+    const index = sources.resolve(data.mount, dome.lightSlots, claimed);
+    claimed.add(index);
+    const slot = dome.lightSlots[index]!;
     assert.ok(slot.emissive && slot.embedded, id);
     return { lens: slot.emissive, intensity: data.emissive! };
   });
@@ -385,16 +391,18 @@ test('the shelf and every boulder stay below the floor of every room they pass u
   assert.deepEqual([...new Set(bad)], []);
 });
 
-// D15: the birds are a tape: the speakers play with the breather's music and stop with it.
-test('the nature speakers play only while the calm music does', () => {
+test('nature speakers follow garden occupancy on either visit, independent of the score', () => {
   const speaker = piece('nature_speaker');
-  const loop = speaker.soundLoops![0]!;
-  const music = (on: boolean): void => {
-    for (const l of speaker.listeners ?? []) if (l.event === 'conservatory:calm_music') l.fn({ on });
+  const active = speaker.soundLoops![0]!.active!;
+  const send = (event: string, payload: unknown) => {
+    for (const l of speaker.listeners ?? []) if (l.event === event) l.fn(payload);
   };
-  assert.equal(loop.active!(), false, 'silent before the player enters');
-  music(true);
-  assert.equal(loop.active!(), true);
-  music(false);
-  assert.equal(loop.active!(), false, 'the first bang silences them');
+  assert.equal(active(), false);
+  send('room:entered', { id: 'C01_conservatory' });
+  send('conservatory:calm_music', { on: false });
+  assert.equal(active(), true);
+  send('level:reset', {});
+  assert.equal(active(), true, 'a restore within the room keeps occupancy');
+  send('room:entered', { id: 'B01_entry' });
+  assert.equal(active(), false);
 });

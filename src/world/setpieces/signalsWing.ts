@@ -161,6 +161,7 @@ function bridgeDustMap(): THREE.DataTexture {
 export const signalsWing: SetPiece = {
   id: 'signals_wing',
   attach(level) {
+    if (level.id === 'mina_morning') return null;
     const exchange = level.roomGroup(EXCHANGE);
     if (!exchange) return null;
     const { events } = level;

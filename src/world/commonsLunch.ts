@@ -10,7 +10,7 @@ const diningLights = [
   'ud_commons_pendant_bar1', 'ud_commons_pendant_bar2',
 ];
 
-/** Episode 1 only. The later Commons visit controls the same fixtures independently. */
+/** Jay and Mina see the same shift change. Upper Deck controls its fixtures independently. */
 export function setCommonsLunch(level: Pick<Level, 'setLight'>, lunch: boolean): void {
   for (const id of diningLights) level.setLight(id, lunch ? 'off' : 'steady');
 }

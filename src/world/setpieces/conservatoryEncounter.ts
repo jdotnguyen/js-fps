@@ -23,6 +23,7 @@ export function createConservatoryEncounter(): SetPiece {
   return {
     id: 'conservatory_encounter',
     attach(level) {
+      if (level.id === 'mina_morning') return null;
       const room = level.roomGroup('C01_conservatory');
       if (!room) return null;
       const { events } = level;

@@ -1,0 +1,176 @@
+{
+  "name": "Ocean Glass Skybridge",
+  "area": "skybridge",
+  "palette": "dock",
+  "height": 4.4,
+  "hull": false,
+  "atmosphere": {
+    "fog": "#051018",
+    "fogDensity": 0.008,
+    "ambient": "gallery",
+    "reverb": "metal_hall",
+    "ambience": "hull_hum",
+    "capture": [4, 33.8, -88]
+  },
+  "layout": {
+    "cells": [
+      [1, -20],
+      [1, -21],
+      [1, -22],
+      [1, -23],
+      [1, -24]
+    ],
+    "deck": 8,
+    "open": [
+      "1,-20,w",
+      "1,-20,e",
+      "1,-21,w",
+      "1,-21,e",
+      "1,-22,w",
+      "1,-22,e",
+      "1,-23,w",
+      "1,-23,e",
+      "1,-24,w",
+      "1,-24,e"
+    ],
+    "ceiling": "conservatory_void",
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": [
+      "wall_panel"
+    ],
+    "fixtures": []
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "skybridge_spine_0",
+      "pattern": "steady",
+      "color": "#ffdaaa",
+      "intensity": 30,
+      "range": 7,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "skybridge_tube_1",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "skybridge_spine_1",
+      "pattern": "steady",
+      "color": "#c5e6f3",
+      "intensity": 17,
+      "range": 8,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "skybridge_tube_1",
+        "emitter": 1,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "id": "skybridge_spine_2",
+      "pattern": "steady",
+      "color": "#ffddb1",
+      "intensity": 20,
+      "range": 9,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "skybridge_tube_1",
+        "emitter": 2,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "skybridge_tube_1",
+      "kit": "skybridge_tube",
+      "pos": [4, 32, -88],
+      "rot": 0,
+      "params": {
+        "length": 20
+      }
+    },
+    {
+      "key": "signals_vent_1",
+      "id": "signals_vent",
+      "kit": "signals_vent",
+      "pos": [4, 35, -97.69],
+      "rot": 180
+    },
+    {
+      "key": "document_1",
+      "group": "aftermath",
+      "kit": "document",
+      "pos": [5.08, 32.87, -88],
+      "rot": 90,
+      "params": {
+        "doc": "ep03_skybridge_map",
+        "look": "screen",
+        "prompt": "Inspect Skybridge hull & relay schematic"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "skybridge_start",
+      "pos": [4, 32, -79.2],
+      "yaw": 0
+    },
+    {
+      "id": "skybridge_mid",
+      "pos": [3.75, 32, -88],
+      "yaw": 0
+    },
+    {
+      "id": "skybridge_north",
+      "pos": [4, 32, -96.4],
+      "yaw": 0
+    },
+    {
+      "id": "bridge_giles_panel",
+      "pos": [5.05, 32, -96.95],
+      "yaw": 0
+    },
+    {
+      "id": "signals_bridge_giles",
+      "pos": [4.9, 32, -80.4],
+      "yaw": 0
+    },
+    {
+      "id": "signals_bridge_mina",
+      "pos": [3.1, 32, -80.9],
+      "yaw": 0
+    },
+    {
+      "id": "bridge_mina",
+      "pos": [2.95, 32, -94.6],
+      "yaw": -35
+    },
+    {
+      "id": "bridge_hale_lock",
+      "pos": [4.9, 33.1, -97.6],
+      "yaw": 0
+    },
+    {
+      "id": "bridge_duct",
+      "pos": [4, 35.6, -89],
+      "yaw": 0
+    },
+    {
+      "id": "bridge_vent",
+      "pos": [4, 35, -97.69],
+      "yaw": 0
+    }
+  ]
+}

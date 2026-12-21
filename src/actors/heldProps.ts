@@ -238,10 +238,13 @@ let material: THREE.Material | null = null;
 function mugGeometry(): THREE.BufferGeometry {
   if (geometry) return geometry;
   const body = new THREE.LatheGeometry(
-    [new THREE.Vector2(0, 0), new THREE.Vector2(0.04, 0), new THREE.Vector2(0.043, 0.095), new THREE.Vector2(0.038, 0.095), new THREE.Vector2(0.035, 0.012), new THREE.Vector2(0, 0.012)],
-    14,
+    [new THREE.Vector2(0, 0), new THREE.Vector2(0.04, 0),
+      new THREE.Vector2(0.043, 0.093), new THREE.Vector2(0.042, 0.095),
+      new THREE.Vector2(0.039, 0.095), new THREE.Vector2(0.038, 0.093),
+      new THREE.Vector2(0.035, 0.012), new THREE.Vector2(0, 0.012)],
+    36,
   );
-  const handle = new THREE.TorusGeometry(0.026, 0.007, 6, 12, Math.PI);
+  const handle = new THREE.TorusGeometry(0.026, 0.007, 10, 18, Math.PI);
   handle.rotateZ(-Math.PI / 2);
   handle.translate(0.043, 0.048, 0);
   // Merge by hand (no BufferGeometryUtils import): both are non-indexed after toNonIndexed().

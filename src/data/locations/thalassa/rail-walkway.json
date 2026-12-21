@@ -1,0 +1,257 @@
+{
+  "name": "Rail Walkway",
+  "area": "upper_deck",
+  "palette": "dock",
+  "height": 3.2,
+  "hull": false,
+  "atmosphere": {
+    "fog": "#192837",
+    "fogDensity": 0.014,
+    "ambient": "hydro",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [80, 5.6, 32]
+  },
+  "layout": {
+    "cells": [
+      [20, 1],
+      [20, 2],
+      [20, 3],
+      [20, 4],
+      [20, 5],
+      [20, 6],
+      [20, 7],
+      [20, 8],
+      [20, 9],
+      [20, 10]
+    ],
+    "deck": 1,
+    "floor": "floor_tiles",
+    "floorMaterial": "rubber",
+    "walls": [
+      "wall_plain"
+    ],
+    "wallMaterial": "cleanWall",
+    "wallOverride": {
+      "20,1,e": "wall_rail_window",
+      "20,2,e": "wall_rail_window",
+      "20,3,e": "wall_rail_window",
+      "20,4,e": "wall_rail_window",
+      "20,5,e": "wall_rail_window",
+      "20,6,e": "wall_rail_window",
+      "20,7,e": "wall_rail_window",
+      "20,8,e": "wall_rail_window",
+      "20,9,e": "wall_rail_window",
+      "20,10,e": "wall_rail_window"
+    },
+    "ceiling": "ceiling",
+    "ceilingMaterial": "cleanWall",
+    "fixtures": []
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "ud_rail_entry",
+      "pattern": "steady",
+      "color": "#ffe3ba",
+      "intensity": 9,
+      "range": 8,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "ud_rail_first",
+      "pattern": "steady",
+      "color": "#ffcf92",
+      "intensity": 9,
+      "range": 9,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 1,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "id": "ud_rail_service",
+      "pattern": "steady",
+      "color": "#ffe4c1",
+      "intensity": 8,
+      "range": 9,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 2,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_4",
+      "id": "ud_rail_far",
+      "pattern": "steady",
+      "color": "#ffd299",
+      "intensity": 9,
+      "range": 9,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 3,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_5",
+      "id": "ud_rail_home",
+      "pattern": "steady",
+      "color": "#ffcf92",
+      "intensity": 10,
+      "range": 9,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 4,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_6",
+      "id": "ud_rail_exit",
+      "pattern": "steady",
+      "color": "#ffe1b8",
+      "intensity": 8,
+      "range": 8,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 5,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_7",
+      "id": "ud_rail_track_a",
+      "pattern": "steady",
+      "color": "#96c7f4",
+      "intensity": 7,
+      "range": 6,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 6,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_8",
+      "id": "ud_rail_track_b",
+      "pattern": "steady",
+      "color": "#b6dcf8",
+      "intensity": 6,
+      "range": 6,
+      "shadow": true,
+      "cookie": "grille",
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 7,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_9",
+      "id": "ud_rail_track_c",
+      "pattern": "steady",
+      "color": "#96c7f4",
+      "intensity": 6,
+      "range": 6,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 8,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_10",
+      "id": "ud_rail_track_d",
+      "pattern": "steady",
+      "color": "#b6dcf8",
+      "intensity": 7,
+      "range": 6,
+      "shadow": true,
+      "mount": {
+        "source": "ud_rail_tunnel_1",
+        "emitter": 9,
+        "kind": "wall"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "ud_rail_tunnel_1",
+      "kit": "ud_rail_tunnel",
+      "pos": [80, 4, 22]
+    },
+    {
+      "key": "pa_speaker_1",
+      "kit": "pa_speaker",
+      "pos": [78.32, 4, 8],
+      "rot": 270,
+      "params": {
+        "id": "ud_rail_pa_1"
+      }
+    },
+    {
+      "key": "pa_speaker_2",
+      "kit": "pa_speaker",
+      "pos": [78.32, 4, 16],
+      "rot": 270,
+      "params": {
+        "id": "ud_rail_pa_2"
+      }
+    },
+    {
+      "key": "pa_speaker_3",
+      "kit": "pa_speaker",
+      "pos": [78.32, 4, 24],
+      "rot": 270,
+      "params": {
+        "id": "ud_rail_pa_3"
+      }
+    },
+    {
+      "key": "pa_speaker_4",
+      "kit": "pa_speaker",
+      "pos": [78.32, 4, 32],
+      "rot": 270,
+      "params": {
+        "id": "ud_rail_pa_4"
+      }
+    },
+    {
+      "key": "pa_speaker_5",
+      "kit": "pa_speaker",
+      "pos": [78.32, 4, 40],
+      "rot": 270,
+      "params": {
+        "id": "ud_rail_pa_5"
+      }
+    },
+    {
+      "key": "door_sign_1",
+      "kit": "door_sign",
+      "pos": [80, 4, 41.63],
+      "params": {
+        "door": "D_U17_U18",
+        "style": "light",
+        "height": 0.52,
+        "y": 2.82
+      }
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "U05",
+  "location": "thalassa/security-room",
+  "changes": [
+    {
+      "target": "aftermath",
+      "reason": "Before the alarm and the evacuation",
+      "state": "missing"
+    }
+  ]
+}

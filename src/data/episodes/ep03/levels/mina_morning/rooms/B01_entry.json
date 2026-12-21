@@ -1,0 +1,8 @@
+{
+  "id": "B01_entry",
+  "location": "thalassa/bridge-airlock",
+  "visibleFrom": [
+    "C01_conservatory",
+    "E01_signals_hall"
+  ]
+}

@@ -179,8 +179,7 @@ export const sanctuaryBenchPiece: PieceDef = {
 
 /**
  * A PA speaker on a post, playing a nature recording from where it stands (the forest is planted, the birds are a tape).
- * It plays while the breather lasts, on `conservatory:calm_music`: it starts with the dome's music and dies with the
- * first bang from the lift shaft. Its pilot lamp is lit while it plays. Faces -Z.
+ * Both visits hear the tape inside the garden. Only the sanctuary scene runs the score. Faces -Z.
  *
  * Params: `sound` (a registered loop), `gain`, `range` (m), `post` (m, the speaker's height).
  */
@@ -220,7 +219,8 @@ export const natureSpeakerPiece: PieceDef = {
       playing = next;
       lampMat.emissiveIntensity = next ? 2.5 : 0.05;
     };
-    b.on('conservatory:calm_music', (payload) => set((payload as { on?: boolean } | undefined)?.on === true));
+    b.on('room:entered', (payload) => set((payload as { id: string }).id === 'C01_conservatory'));
+    // PropAudio resets its handles separately. A same-room restore does not emit another room:entered.
     b.soundLoop({
       sound: strParam(p, 'sound', 'conservatorySpeakerBirdsA') as SampleName,
       pos: [0, post - 0.1, -0.2],

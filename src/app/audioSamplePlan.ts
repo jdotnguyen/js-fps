@@ -182,6 +182,7 @@ export const FREIGHT_ENCOUNTER_SAMPLES: readonly SampleName[] = [
 
 /** Episode 3 Main Stairwell vertical chase sample bank, registered with `S01`. */
 export const STAIRWELL_ENCOUNTER_SAMPLES: readonly SampleName[] = [
+  'drip',
   // Giles fires on 8B via stairwell:cover, outside the squad combat director.
   'squadPistolShot',
   'airlockHiss',
@@ -1014,6 +1015,7 @@ export class AudioSamplePlan {
         for (const s of TERMINAL_MENU_SAMPLES) menuOut.add(s);
       }
       else if (prop.kit === 'ceiling_vent' || prop.kit === 'vent_grate') addIfGameplay(out, 'grateClatter');
+      else if (prop.kit === 'signals_reels') addIfGameplay(out, 'relayClick');
       else if (prop.kit === 'dehumidifier') addIfGameplay(out, 'humidityAlarm');
       else if (prop.kit === 'hydro_mister' || prop.kit === 'mist_bar') addAllGameplay(out, ['misterValve', 'misterSpray', 'misterSputter']);
       // The lever sequence starts from the prop, so its first sound must be ready before the interaction.
@@ -1025,6 +1027,14 @@ export class AudioSamplePlan {
     }
 
     // 5. Room foley, Commons ambient life, and scenery pacers.
+    if (this.level.id === 'mina_morning') {
+      if (roomId === 'U06' || roomId === 'U04' || roomId === 'U03') addAllGameplay(out, ['crewLocker', 'coatShift', 'relayClick']);
+      if (roomId === 'U18' || roomId === 'MCAR' || roomId === 'C00_lift_lobby') addIfGameplay(out, 'liftTravel');
+      if (roomId === 'E02_signals_exchange' || roomId === 'E04_waiting_room' || roomId === 'E03_front_office') {
+        addAllGameplay(out, ['officeType', 'officeChair', 'coatShift']);
+      }
+      if (roomId === 'B01_skybridge') addIfGameplay(out, 'railCreak');
+    }
     for (const s of this.foleyByRoom.get(roomId) ?? []) out.add(s);
     if (roomId === this.overheardRoom && !ctx.flags['drop_started']) addAllGameplay(out, COMMONS_LIFE_SAMPLES);
     for (const pacer of room.pacers ?? []) {

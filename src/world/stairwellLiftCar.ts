@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { PieceBuilder, type PieceDef } from './kit/types.ts';
 
 /**
  * LIFT 01's stalled car for the Deck 1 camera desk (openspec ep03-main-stairwell-refinement D4): the car's interior (CAM 01)
@@ -517,11 +518,11 @@ const C = {
 } as const;
 
 /** Inside: brushed panels, rubber floor, handrails, kick plates, ceiling lamps and the operating panel. */
-function buildCabin(panels: Baker, floor: Baker, fittings: Baker): void {
+function buildCabin(panels: Baker, floor: Baker, fittings: Baker, sealed = true): void {
   panel(panels, C.panel, HX * 2, H, [0, H / 2, -HZ], [0, 0, 0], [3, 1]);
   panel(panels, C.panel, HZ * 2, H, [-HX, H / 2, 0], [0, Math.PI / 2, 0], [(HZ * 2) / 0.6, 1]);
   panel(panels, C.panel, HZ * 2, H, [HX, H / 2, 0], [0, -Math.PI / 2, 0], [(HZ * 2) / 0.6, 1]);
-  panel(panels, C.door, HX * 2, H, [0, H / 2, HZ], [0, Math.PI, 0], [3, 1]);
+  if (sealed) panel(panels, C.door, HX * 2, H, [0, H / 2, HZ], [0, Math.PI, 0], [3, 1]);
   panel(floor, C.floor, HX * 2, HZ * 2, [0, 0, 0], [-Math.PI / 2, 0, 0], [3, (HZ * 2) / 0.6]);
   panel(fittings, C.ceiling, HX * 2, HZ * 2, [0, H, 0], [Math.PI / 2, 0, 0], [1, 1], 0.15);
 
@@ -531,7 +532,7 @@ function buildCabin(panels: Baker, floor: Baker, fittings: Baker): void {
     box(fittings, C.seam, [0.006, H, 0.012], [-HX + 0.003, H / 2, z]);
     box(fittings, C.seam, [0.006, H, 0.012], [HX - 0.003, H / 2, z]);
   }
-  box(fittings, C.seam, [0.014, H, 0.008], [0, H / 2, HZ - 0.004]);
+  if (sealed) box(fittings, C.seam, [0.014, H, 0.008], [0, H / 2, HZ - 0.004]);
   for (const x of [-HX + 0.02, HX - 0.02]) box(fittings, C.darkSteel, [0.04, H, 0.012], [x, H / 2, HZ - 0.006]);
   // Kick plates and the door sill.
   box(fittings, C.kick, [HX * 2, 0.22, 0.008], [0, 0.11, -HZ + 0.004]);
@@ -799,6 +800,51 @@ function buildShaft(walls: Baker, steel: Baker, glow: Baker): void {
     box(steel, C.darkSteel, [0.24, 0.04, 0.24], [x, SHAFT_BOTTOM + 0.02, 0]);
   }
 }
+
+/** A portable holdall, centred on its own origin. Its scene owns the geometry and material. */
+export function buildLiftBag(): THREE.Group {
+  const parts = new Baker(shadeCabinLit);
+  buildBag(parts);
+  const group = new THREE.Group();
+  group.add(parts.build(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lift01_holdall').mesh);
+  return group;
+}
+
+// The walkable cabin fills the inside of one modular tile. Use the same fittings, panel,
+// door sill and inspection corner as CAM 01. The level supplies the working sliding leaves.
+const cabinScale = new THREE.Vector3(1.55 / HX, 2.74 / H, 1.68 / HZ);
+export const LIFT_CAR_PIECES: PieceDef[] = [{
+  id: 'lift_01_car', family: 'prop', footprint: [0, 0],
+  generate() {
+    const b = new PieceBuilder();
+    const panels = new Baker(shadeCabinLit);
+    const floor = new Baker(shadeCabinLit);
+    const fittings = new Baker(shadeCabinDark, shadeCabinLit);
+    buildCabin(panels, floor, fittings, false);
+    const material = (map: THREE.Texture | null) => new THREE.MeshBasicMaterial({ map, vertexColors: true });
+    const cabin = b.dynamic(new THREE.Group());
+    cabin.scale.copy(cabinScale);
+    cabin.position.y = 0.008;
+    const trim = fittings.build(material(null), 'lift01_fittings');
+    trim.mesh.geometry.setAttribute('color', new THREE.BufferAttribute(trim.tones[1]!, 3));
+    cabin.add(trim.mesh, panels.build(material(makePanelTexture()), 'lift01_panels').mesh,
+      floor.build(material(makeCabinFloorTexture()), 'lift01_floor').mesh);
+    b.solid(-1.59, 0, -1.72, 1.59, 2.75, -1.68);
+    b.solid(-1.59, 0, -1.68, -1.55, 2.75, 1.68);
+    b.solid(1.55, 0, -1.68, 1.59, 2.75, 1.68);
+    b.solid(-1.59, 2.74, -1.72, 1.59, 2.82, 1.68);
+    return b.build();
+  },
+}, {
+  id: 'lift_01_bag', family: 'prop', footprint: [0, 0],
+  generate() {
+    const b = new PieceBuilder();
+    const bag = b.dynamic(buildLiftBag());
+    bag.position.set(-1.31, BAG_PROPPED.pos.y, -1.38);
+    bag.rotation.copy(BAG_PROPPED.rot);
+    return b.build();
+  },
+}];
 
 export function buildStalledLiftCar(): StalledLiftCar {
   const root = new THREE.Group();

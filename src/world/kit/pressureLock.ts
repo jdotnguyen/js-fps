@@ -267,6 +267,8 @@ export const pressureLock: PieceDef = {
     const buttonAtRest = button.position.clone();
     const push = new THREE.Vector3(0, 0, -1).transformDirection(deck);
     let phase = 'idle', elapsed = 0;
+    b.soundLoop({ sound: 'ductHiss', pos: [1.23, 1.1, -0.08], gain: 0.25, maxDist: 4,
+      cutoff: 2500, reverb: 0.12, active: () => phase === 'ready' });
     b.on('pressure_lock:phase', (payload) => {
       phase = (payload as { phase: string }).phase;
       elapsed = 0;

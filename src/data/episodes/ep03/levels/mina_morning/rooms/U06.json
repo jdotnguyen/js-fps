@@ -1,0 +1,17 @@
+{
+  "id": "U06",
+  "location": "thalassa/crew-quarters",
+  "visibleFrom": [],
+  "changes": [
+    {
+      "target": "other_routes",
+      "reason": "These branches are closed to staff on this route",
+      "state": "missing"
+    },
+    {
+      "target": "staff",
+      "state": "connected",
+      "reason": "Mina has morning access to the staff stair"
+    }
+  ]
+}

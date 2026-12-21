@@ -1,0 +1,465 @@
+{
+  "name": "Station Operations",
+  "area": "upper_deck",
+  "palette": "control",
+  "height": 7,
+  "atmosphere": {
+    "fog": "#0a141c",
+    "fogDensity": 0.003,
+    "ambient": "hydro",
+    "reverb": "hall",
+    "ambience": "hull_hum",
+    "capture": [68, 6.2, -4]
+  },
+  "layout": {
+    "cells": [
+      [15, -3],
+      [16, -3],
+      [17, -3],
+      [18, -3],
+      [19, -3],
+      [15, -2],
+      [16, -2],
+      [17, -2],
+      [18, -2],
+      [19, -2],
+      [15, -1],
+      [16, -1],
+      [17, -1],
+      [18, -1],
+      [19, -1],
+      [15, 0],
+      [16, 0],
+      [17, 0],
+      [18, 0],
+      [19, 0],
+      [15, 1],
+      [16, 1],
+      [17, 1],
+      [18, 1],
+      [19, 1]
+    ],
+    "deck": 1,
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": [
+      "wall_plain"
+    ],
+    "wallOverride": {
+      "17,-3,n": "wall_window_tall",
+      "18,-3,n": "wall_window_tall"
+    },
+    "wallMaterial": "cleanSlate",
+    "ceiling": "ceiling",
+    "ceilingMaterial": "steelDark",
+    "fixtures": []
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "ud_ops_pendant_nw",
+      "pattern": "steady",
+      "color": "#e0e8e9",
+      "intensity": 18,
+      "range": 11,
+      "shadow": true,
+      "mount": {
+        "source": "ops_ceiling_rig_1",
+        "emitter": 0,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "ud_ops_pendant_sw",
+      "pattern": "steady",
+      "color": "#e0e8e9",
+      "intensity": 18,
+      "range": 11,
+      "shadow": true,
+      "mount": {
+        "source": "ops_ceiling_rig_1",
+        "emitter": 1,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "id": "ud_ops_pendant_n",
+      "pattern": "steady",
+      "color": "#b4dbea",
+      "intensity": 15,
+      "range": 10,
+      "shadow": true,
+      "mount": {
+        "source": "ops_ceiling_rig_1",
+        "emitter": 2,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "fixture_4",
+      "id": "ud_ops_pendant_s",
+      "pattern": "steady",
+      "color": "#ecdfc8",
+      "intensity": 14,
+      "range": 10,
+      "shadow": true,
+      "mount": {
+        "source": "ops_ceiling_rig_1",
+        "emitter": 3,
+        "kind": "pendant"
+      }
+    },
+    {
+      "key": "fixture_5",
+      "id": "ud_ops_board_n",
+      "pattern": "steady",
+      "color": "#a9cdf0",
+      "intensity": 10,
+      "range": 8,
+      "shadow": false,
+      "mount": {
+        "source": "ops_station_board_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_6",
+      "id": "ud_ops_board_s",
+      "pattern": "steady",
+      "color": "#a9cdf0",
+      "intensity": 10,
+      "range": 8,
+      "shadow": false,
+      "mount": {
+        "source": "ops_station_board_1",
+        "emitter": 1,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_7",
+      "id": "ud_ops_desk_lamp",
+      "pattern": "steady",
+      "color": "#ffc27a",
+      "intensity": 6,
+      "range": 4,
+      "shadow": true,
+      "priority": 1,
+      "mount": {
+        "source": "ops_duty_desk_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_8",
+      "id": "ud_ops_console_n",
+      "pattern": "steady",
+      "color": "#ffbf74",
+      "intensity": 1.12,
+      "range": 2.8,
+      "shadow": false,
+      "mount": {
+        "source": "ops_console_arc_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_9",
+      "id": "ud_ops_console_s",
+      "pattern": "steady",
+      "color": "#ffbf74",
+      "intensity": 1.12,
+      "range": 2.8,
+      "shadow": false,
+      "mount": {
+        "source": "ops_console_arc_2",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_10",
+      "id": "ud_ops_watch_n",
+      "pattern": "steady",
+      "color": "#ffcf8e",
+      "intensity": 4,
+      "range": 3.3,
+      "drop": 0,
+      "shaft": 0,
+      "shadow": true,
+      "mount": {
+        "source": "ops_observation_galleries_1",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_11",
+      "id": "ud_ops_watch_s",
+      "pattern": "steady",
+      "color": "#ffbd76",
+      "intensity": 5.2,
+      "range": 3.3,
+      "drop": 0,
+      "shaft": 0,
+      "shadow": true,
+      "mount": {
+        "source": "ops_observation_galleries_1",
+        "emitter": 1,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_12",
+      "id": "ud_ops_lock_strip",
+      "pattern": "steady",
+      "color": "#ffe3be",
+      "intensity": 6.8,
+      "range": 4.6,
+      "drop": 0,
+      "shaft": 0,
+      "shadow": true,
+      "priority": 1,
+      "mount": {
+        "source": "ops_observation_galleries_1",
+        "emitter": 2,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_13",
+      "id": "ud_ops_ocean",
+      "pattern": "steady",
+      "color": "#6cc8e1",
+      "intensity": 7.5,
+      "range": 5.6,
+      "drop": 0,
+      "shaft": 0,
+      "shadow": true,
+      "mount": {
+        "source": "ops_observation_galleries_1",
+        "emitter": 3,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_14",
+      "id": "ud_ops_switch_n",
+      "pattern": "steady",
+      "color": "#b2e6ff",
+      "intensity": 2.3,
+      "range": 2.8,
+      "shadow": true,
+      "mount": {
+        "source": "ops_transfer_panel_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_15",
+      "id": "ud_ops_switch_s",
+      "pattern": "steady",
+      "color": "#ffdb9f",
+      "intensity": 2.3,
+      "range": 2.8,
+      "shadow": true,
+      "mount": {
+        "source": "ops_transfer_panel_2",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "ops_command_floor_1",
+      "kit": "ops_command_floor",
+      "pos": [68, 4, -4],
+      "rot": 0
+    },
+    {
+      "key": "ops_ceiling_rig_1",
+      "kit": "ops_ceiling_rig",
+      "pos": [68, 4, -4],
+      "rot": 0,
+      "params": {
+        "height": 7,
+        "drop": 5.2,
+        "slots": 4
+      }
+    },
+    {
+      "key": "ops_observation_galleries_1",
+      "kit": "ops_observation_galleries",
+      "pos": [68, 4, -4]
+    },
+    {
+      "key": "ops_station_board_1",
+      "kit": "ops_station_board",
+      "pos": [77.56, 4, -4.6],
+      "rot": 270,
+      "params": {
+        "width": 13.5,
+        "height": 4.38,
+        "bottom": 1.31
+      }
+    },
+    {
+      "key": "ops_duty_desk_1",
+      "kit": "ops_duty_desk",
+      "pos": [73.35, 4, -4],
+      "rot": 90,
+      "params": {
+        "width": 6.85
+      }
+    },
+    {
+      "key": "ops_console_arc_1",
+      "kit": "ops_console_arc",
+      "pos": [74, 4, -4],
+      "rot": 0,
+      "params": {
+        "radius": 5.23,
+        "from": -11.5,
+        "to": -78,
+        "lamp": 0,
+        "glows": 0.42
+      }
+    },
+    {
+      "key": "ops_console_arc_2",
+      "kit": "ops_console_arc",
+      "pos": [74, 4, -4],
+      "rot": 0,
+      "params": {
+        "radius": 5.23,
+        "from": 11.5,
+        "to": 78,
+        "lamp": 0,
+        "glows": 0.42
+      }
+    },
+    {
+      "key": "ops_console_arc_3",
+      "kit": "ops_console_arc",
+      "pos": [74, 4.54, -4],
+      "rot": 0,
+      "params": {
+        "radius": 8.36,
+        "from": -7.5,
+        "to": -21,
+        "glows": 1
+      }
+    },
+    {
+      "key": "ops_console_arc_4",
+      "kit": "ops_console_arc",
+      "pos": [74, 4.54, -4],
+      "rot": 0,
+      "params": {
+        "radius": 8.36,
+        "from": -37,
+        "to": -82,
+        "glows": 0.3
+      }
+    },
+    {
+      "key": "ops_console_arc_5",
+      "kit": "ops_console_arc",
+      "pos": [74, 4.54, -4],
+      "rot": 0,
+      "params": {
+        "radius": 8.36,
+        "from": 7.5,
+        "to": 33,
+        "glows": 1
+      }
+    },
+    {
+      "key": "ops_console_arc_6",
+      "kit": "ops_console_arc",
+      "pos": [74, 4.54, -4],
+      "rot": 0,
+      "params": {
+        "radius": 8.36,
+        "from": 66,
+        "to": 82,
+        "glows": 0.3
+      }
+    },
+    {
+      "key": "ud_lift_reader_1",
+      "kit": "ud_lift_reader",
+      "pos": [72.88, 4, -4],
+      "rot": 270
+    },
+    {
+      "key": "ops_transfer_panel_1",
+      "kit": "ops_transfer_panel",
+      "pos": [61.7, 7.25, -13.54],
+      "params": {
+        "north": true
+      }
+    },
+    {
+      "key": "ops_transfer_panel_2",
+      "kit": "ops_transfer_panel",
+      "pos": [74.1, 7.25, 5.54],
+      "rot": 180
+    },
+    {
+      "key": "ops_load_board_1",
+      "kit": "ops_load_board",
+      "pos": [73.4, 4.98, -3.88],
+      "rot": 270
+    }
+  ],
+  "anchors": [
+    {
+      "id": "ud_reserve",
+      "pos": [61.3, 8.57, -13.24],
+      "yaw": 0
+    },
+    {
+      "id": "ud_sump",
+      "pos": [62.1, 8.57, -13.24],
+      "yaw": 0
+    },
+    {
+      "id": "ud_transfer",
+      "pos": [74.5, 8.57, 5.24],
+      "yaw": 180
+    },
+    {
+      "id": "ud_lights",
+      "pos": [73.7, 8.57, 5.24],
+      "yaw": 180
+    },
+    {
+      "id": "ud_duty_reader",
+      "pos": [71.9, 4, -4],
+      "yaw": -90
+    },
+    {
+      "id": "ud_operations_view",
+      "pos": [64.4, 4.54, -4],
+      "yaw": -90
+    },
+    {
+      "id": "ud_operations_priya",
+      "pos": [74.5, 4, -4],
+      "yaw": 90
+    },
+    {
+      "id": "ud_operations_threshold",
+      "pos": [59, 4, -12],
+      "yaw": -119
+    }
+  ]
+}

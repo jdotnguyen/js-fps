@@ -1,7 +1,6 @@
 import { dockCeiling, dockDeck, dockPortal, dockWall } from '../kit/dockTerminal.ts';
 import { dockWalk } from '../kit/dockWalk.ts';
-import { crewBoard, galleyHatch } from '../kit/galleyHatch.ts';
-import { interruptedBreakfast, twoPlaces } from '../kit/commonsMeals.ts';
+import { crewBoard } from '../kit/galleyHatch.ts';
 import { EP01_DEEP_PROPS } from '../kit/ep01Deep.ts';
 import { EP01_ROUNDS_PROPS } from '../kit/ep01Rounds.ts';
 import { tunnel } from '../kit/ep01TransitRail.ts';
@@ -21,10 +20,7 @@ import { r06CeilingClaw } from '../setpieces/r06CeilingClaw.ts';
 export const pieces = [
   tunnel,
   dockWalk,
-  galleyHatch,
   crewBoard,
-  interruptedBreakfast,
-  twoPlaces,
   ...EP01_DEEP_PROPS,
   ...EP01_ROUNDS_PROPS,
   tile('floor_dock', (p, _rng, m) => dockDeck(p, m)),

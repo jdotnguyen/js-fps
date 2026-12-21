@@ -21,6 +21,14 @@ const SPEAKER_NPC: Readonly<Record<string, string>> = {
 /** Speakers voiced by whichever of several NPCs is nearest when the line starts (the hydroponics botanists). */
 const SPEAKER_POOL: Readonly<Record<string, readonly string[]>> = { crew_botanist: ['botanist_1', 'botanist_2', 'botanist_3'] };
 
+// In the morning Mina is the listener. Jay and both members of his squad are visiting NPCs.
+const MORNING_BODIES: Readonly<Record<string, readonly string[]>> = {
+  mina: [], player: ['jay'], engineer: ['visit_giles'], medic: ['visit_okafor'],
+  crew_admin_visitor: ['visitor'], crew_exec_3: ['analyst'], crew_mess: ['drill_crew'], crew_dock_guard: ['drill_guard'],
+  morning_holm: ['holm'], morning_ferreira: ['ferreira'], morning_oyelaran: ['oyelaran'],
+  morning_duval: ['duval'], morning_brandt: ['brandt'], morning_abara: ['abara'],
+};
+
 /**
  * Speakers with local lines that deliberately play centred, with no body (voice-playback: Every local speaker has a
  * body): Jay (and Josh, whom the player plays in Episode 2) is the listener, and the mess crew member is an offscreen
@@ -35,7 +43,8 @@ export function npcIdForSpeaker(speaker: string): string | null {
 }
 
 /** Every NPC that may say a speaker's lines: the pool, or the one mapped NPC, or none. */
-export function npcCandidatesForSpeaker(speaker: string): readonly string[] {
+export function npcCandidatesForSpeaker(speaker: string, levelId?: string | null): readonly string[] {
+  if (levelId === 'mina_morning' && MORNING_BODIES[speaker]) return MORNING_BODIES[speaker];
   const pool = SPEAKER_POOL[speaker];
   if (pool) return pool;
   const id = npcIdForSpeaker(speaker);

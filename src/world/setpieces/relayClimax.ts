@@ -240,6 +240,7 @@ export function createRelayClimax(): SetPiece {
   return {
     id: 'relay_climax',
     attach(level: SetPieceLevel): SetPieceInstance | null {
+      if (level.id === 'mina_morning') return null;
       const gallery = level.roomGroup(GALLERY_ROOM);
       const booth = level.roomGroup(BOOTH_ROOM);
       if (!gallery || !booth) return null;

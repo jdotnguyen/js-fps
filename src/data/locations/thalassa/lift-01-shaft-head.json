@@ -1,0 +1,51 @@
+{
+  "name": "LIFT 01 Shaft Head",
+  "area": "conservatory",
+  "palette": "dock",
+  "height": 4,
+  "atmosphere": {
+    "fog": "#0d1a16",
+    "fogDensity": 0.012,
+    "ambient": "gallery",
+    "reverb": "corridor",
+    "ambience": "hydro_vestibule",
+    "capture": [-4, 33.7, -8]
+  },
+  "layout": {
+    "cells": [
+      [-1, -2]
+    ],
+    "deck": 8,
+    "open": [
+      "-1,-2,n"
+    ],
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": [
+      "wall_panel",
+      "wall_plain"
+    ],
+    "ceiling": "ceiling_pipes",
+    "fixtures": []
+  },
+  "props": [
+    {
+      "key": "lift_shaft_head_1",
+      "kit": "lift_shaft_head",
+      "pos": [-4, 32, -8],
+      "rot": 0
+    }
+  ],
+  "anchors": [
+    {
+      "id": "lift_lobby_doors",
+      "pos": [-4, 32, -8.6],
+      "yaw": 0
+    },
+    {
+      "id": "lift_lobby_mid",
+      "pos": [-4, 32, -9.6],
+      "yaw": 0
+    }
+  ]
+}

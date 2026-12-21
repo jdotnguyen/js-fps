@@ -171,7 +171,7 @@ for (const outcome of ['ended', 'skipped', 'dropped'] as const) {
     let disposed = () => outcome === 'dropped';
     let skip: (() => void) | undefined;
     const run = new OpeningRun({
-      id: episode.openingCinematic,
+      id: episode.additionalLevels.find(v => v.level === 'stairwell')!.cinematic,
       deps: () => deps,
       factories: {
         main_stairwell: async (opts) => new MainStairwell({

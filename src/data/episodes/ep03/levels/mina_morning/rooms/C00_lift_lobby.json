@@ -1,0 +1,15 @@
+{
+  "id": "C00_lift_lobby",
+  "location": "thalassa/lift-01-shaft-head",
+  "changes": [{ "target": "lift_shaft_head_1", "state": "missing", "reason": "The car covers the shaft" }],
+  "add": {
+    "reason": "Mina and Elias step out of the working car, leaving the bag behind",
+    "props": [
+      { "key": "arrived", "kit": "lift_01_car", "pos": [-4, 32, -8], "rot": 180 },
+      { "key": "forgotten", "kit": "lift_01_bag", "pos": [-4, 32, -8], "rot": 180, "shownWhen": "mina_bag" }
+    ]
+  },
+  "visibleFrom": [
+    "C01_conservatory"
+  ]
+}

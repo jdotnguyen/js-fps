@@ -1,0 +1,25 @@
+{
+  "doors": [
+    { "id": "D_R02_R14a", "kit": "glass_slide", "between": ["R02", "R14a"], "cell": [8, 0, 3], "rot": 270, "state": "locked", "unlockBy": "script" },
+    { "id": "D_R14a_R14b", "kit": "glass_slide", "between": ["R14a", "R14b"], "cell": [9, 0, 2], "rot": 270, "state": "open" },
+    { "id": "D_R14b_R14c", "kit": "glass_slide", "between": ["R14b", "R14c"], "cell": [12, 0, 1], "rot": 270, "state": "open" },
+    { "id": "D_R14b_R14d", "kit": "glass_slide", "between": ["R14b", "R14d"], "cell": [11, 0, 1], "rot": 0, "state": "open" },
+    { "id": "D_R14a_R14e", "kit": "pressure_slide", "between": ["R14a", "R14e"], "cell": [9, 0, 2], "rot": 0, "state": "locked", "unlockBy": "script" },
+    { "id": "D_R14b_MSTAFF", "kit": "pressure_slide", "between": ["R14b", "MSTAFF"], "cell": [12, 0, 2], "rot": 180, "state": "locked", "unlockBy": "script" },
+    { "id": "D_MSTAFF_U06", "kit": "pressure_slide", "between": ["MSTAFF", "U06"], "cell": [11, 1, 3], "rot": 270, "state": "locked", "unlockBy": "script", "params": { "frameHeight": 7.2 } },
+    { "id": "D_U04_U06", "kit": "pressure_slide", "between": ["U04", "U06"], "cell": [14, 1, 1], "rot": 0, "state": "open" },
+    { "id": "D_U04_U05", "kit": "pressure_slide", "between": ["U04", "U05"], "cell": [14, 1, 2], "rot": 90, "state": "open" },
+    { "id": "D_U03_U04", "kit": "pressure_slide", "between": ["U03", "U04"], "cell": [15, 1, 3], "rot": 90, "state": "open" },
+    { "id": "D_U16_U03", "kit": "pressure_slide", "between": ["U16", "U03"], "cell": [17, 1, 1], "rot": 180, "state": "open" },
+    { "id": "D_U16_U17", "kit": "pressure_slide", "between": ["U16", "U17"], "cell": [19, 1, 1], "rot": 270, "state": "open" },
+    { "id": "D_U17_U18", "kit": "pressure_slide", "between": ["U17", "U18"], "cell": [20, 1, 10], "rot": 180, "state": "open" },
+    { "id": "D_MCAR", "kit": "pressure_slide", "between": ["U18", "MCAR"], "cell": [20, 1, 12], "rot": 180, "state": "locked", "unlockBy": "script", "params": { "frameHeight": 4, "split": true } },
+    { "id": "D_C01_B01", "kit": "pressure_slide", "between": ["C01_conservatory", "B01_entry"], "cell": [1, 8, -17], "rot": 0, "state": "open", "params": { "frameHeight": 4, "split": true } },
+    { "id": "D_B01E_E01", "kit": "pressure_slide", "between": ["B01_entry", "E01_signals_hall"], "cell": [1, 8, -18], "rot": 90, "state": "open", "params": { "frameHeight": 4 } },
+    { "id": "D_E01_E02", "kit": "glass_slide", "between": ["E01_signals_hall", "E02_signals_exchange"], "cell": [0, 8, -18], "rot": 90, "state": "open", "params": { "frameHeight": 3.6 } },
+    { "id": "D_E02_E03", "kit": "pressure_slide", "between": ["E02_signals_exchange", "E03_front_office"], "cell": [0, 8, -19], "rot": 90, "state": "open", "params": { "frameHeight": 3.6 } },
+    { "id": "D_E02_E04", "kit": "pressure_slide", "between": ["E02_signals_exchange", "E04_waiting_room"], "cell": [-1, 8, -18], "rot": 90, "state": "open", "params": { "frameHeight": 3.6 } },
+    { "id": "D_B01E_B01", "kit": "pressure_slide", "between": ["E03_front_office", "B01_skybridge"], "cell": [1, 8, -19], "rot": 0, "state": "locked", "unlockBy": "script", "params": { "frameHeight": 3.6, "split": true } },
+    { "id": "D_B01_H01", "kit": "pressure_slide", "between": ["B01_skybridge", "H01_relay_gallery"], "cell": [1, 8, -24], "rot": 0, "state": "locked", "unlockBy": "script" }
+  ]
+}

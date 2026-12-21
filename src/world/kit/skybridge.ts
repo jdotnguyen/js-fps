@@ -195,6 +195,14 @@ const skybridgeTubePiece: PieceDef = {
     const length = numParam(p, 'length', SKYBRIDGE_LENGTH);
     if (length < 12 || length % 4 !== 0) throw new Error(`skybridge_tube: length is a whole number of 4 m cells from 12 m, not ${length}`);
     const lampAt = length / 2 - 4;
+    // The duct has its own travelling sound. Leave a gap for the pass.
+    let passing = false;
+    b.on('signals:duct_at', p => { passing = !!(p as { at: unknown }).at; });
+    b.on('level:reset', () => { passing = false; });
+    for (const side of [-1, 1]) {
+      b.soundLoop({ sound: 'glassCurrent', pos: [side * 2, 2.5, side * length * 0.23],
+        gain: 0.46, rate: side > 0 ? 1.12 : 0.93, maxDist: 8, active: () => !passing });
+    }
 
     const sea = buildBridgeOcean();
     g.add(buildPressureTube(length), sea.root);
@@ -263,6 +271,15 @@ const relayBoothPartitionPiece: PieceDef = {
     const b = new PieceBuilder();
     const g = new THREE.Group();
     g.name = 'relay_booth_partition_root';
+    // Loop occlusion is authored. Keep the source behind the partition and off until the struggle ends.
+    let flooded = false;
+    b.on('relay:state', p => {
+      const { state } = p as { state: string };
+      flooded = state === 'relay_ready' || state === 'buoy_launched';
+    });
+    b.on('level:reset', () => { flooded = false; });
+    b.soundLoop({ sound: 'waterLap', pos: [0.85, 1.05, 0], gain: 0.31, rate: 0.72, cutoff: 620,
+      maxDist: 7, reverb: 0.08, active: () => flooded });
 
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x222d34, roughness: 0.56, metalness: 0.72 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x3e505c, roughness: 0.44, metalness: 0.78 });
@@ -414,6 +431,8 @@ const relaySignalConsolePiece: PieceDef = {
     const b = new PieceBuilder();
     const g = new THREE.Group();
     g.name = 'relay_signal_console_root';
+    b.soundLoop({ sound: 'freightBoothHum', pos: [0, 0.72, 0], gain: 0.18, rate: 1.16,
+      maxDist: 6, cutoff: 2100, reverb: 0.11 });
 
     const chassisMat = new THREE.MeshStandardMaterial({ color: 0x202b32, roughness: 0.54, metalness: 0.68 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x455866, roughness: 0.42, metalness: 0.74 });

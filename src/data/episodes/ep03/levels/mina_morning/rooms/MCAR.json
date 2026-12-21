@@ -1,0 +1,16 @@
+{
+  "id": "MCAR",
+  "name": "Lift 01",
+  "area": "upper_deck",
+  "height": 4,
+  "atmosphere": { "fog": "#192837", "fogDensity": 0.014, "ambient": "gallery", "reverb": "corridor", "ambience": "hull_hum", "capture": [80, 5.6, 52] },
+  "layout": { "cells": [[20, 13]], "deck": 1, "floor": "floor_tiles", "walls": ["wall_plain"], "ceiling": "ceiling", "fixtures": [] },
+  "props": [
+    { "kit": "lift_01_car", "pos": [80, 4, 52], "rot": 180 },
+    { "kit": "lift_01_bag", "pos": [80, 4, 52], "rot": 180, "shownWhen": "mina_bag" }
+  ],
+  "anchors": [
+    { "id": "mina_car_panel", "pos": [78.48, 5.4, 50.95] },
+    { "id": "mina_car_mid", "pos": [80, 4, 52] }
+  ]
+}

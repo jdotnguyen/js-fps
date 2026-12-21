@@ -54,18 +54,22 @@ class MockAmbienceAudio implements AmbienceAudio {
   }
 }
 
-test('every ambience id authored in slice01 resolves to an explicit preset', () => {
-  const raw = readLevel('slice01') as {
-    rooms: Array<{ id: string; atmosphere?: { ambience?: string } }>;
-  };
-  const ids = new Set<string>();
-  for (const room of raw.rooms) {
-    if (room.atmosphere?.ambience) ids.add(room.atmosphere.ambience);
-  }
-  assert.ok(ids.size >= 8, `expected authored ambience presets in slice01, found ${ids.size}`);
-  for (const id of ids) {
-    assert.ok(isAmbiencePreset(id), `slice01 ambience "${id}" missing from AMBIENCE_PRESETS`);
-  }
+for (const level of ['slice01', 'mina_morning', 'stairwell']) {
+  test(`every ambience id authored in ${level} resolves to an explicit preset`, () => {
+    const raw = readLevel(level) as { rooms: Array<{ id: string; atmosphere?: { ambience?: string } }> };
+    const ids = new Set<string>();
+    for (const room of raw.rooms) {
+      const id = room.atmosphere?.ambience;
+      if (!id || id === 'none') continue;
+      assert.ok(isAmbiencePreset(id), `${level}/${room.id}: unknown ambience "${id}"`);
+      ids.add(id);
+    }
+    assert.ok(ids.size >= (level === 'slice01' ? 8 : 1), `expected authored ambience presets in ${level}, found ${ids.size}`);
+  });
+}
+
+test('unknown and missing ambience use the station fallback', () => {
+  assert.equal(resolveAmbience('unknown'), 'hull_hum');
   assert.equal(resolveAmbience(undefined), 'hull_hum');
   assert.equal(resolveAmbience('none'), 'silent');
 });

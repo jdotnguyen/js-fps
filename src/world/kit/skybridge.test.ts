@@ -43,6 +43,25 @@ test('the vault clears the bridge deck across the full walking width', () => {
   }
 });
 
+test('the sealed booth starts its residual water after the struggle or on a direct restore', () => {
+  const pane = new KitRegistry({ glb: {} }).create('relay_booth_partition', {}, new Rng(1), mats);
+  const active = pane.soundLoops![0]!.active!;
+  const send = (event: string, state?: string) => {
+    for (const l of pane.listeners ?? []) if (l.event === event) l.fn({ state });
+  };
+  assert.ok(!active());
+  send('relay:state', 'flooding');
+  assert.ok(!active());
+  send('relay:state', 'relay_ready');
+  assert.ok(active());
+  send('level:reset');
+  assert.ok(!active());
+  send('relay:state', 'relay_ready');
+  assert.ok(active());
+  send('relay:state', 'complete');
+  assert.ok(!active());
+});
+
 test('the impact is local to the failing pane and clears on a breach, restore or reset', () => {
   const reg = new KitRegistry({ glb: {} });
   const pane = reg.create('relay_ocean_pane', {}, new Rng(1), mats);

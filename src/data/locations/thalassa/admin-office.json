@@ -1,0 +1,286 @@
+{
+  "name": "Open Office",
+  "area": "admin",
+  "atmosphere": {
+    "fog": "#14110e",
+    "fogDensity": 0.012,
+    "ambient": "admin",
+    "reverb": "small_office",
+    "ambience": "admin_open_office"
+  },
+  "layout": {
+    "cells": [
+      [10, 1],
+      [11, 1],
+      [12, 1],
+      [10, 2],
+      [11, 2],
+      [12, 2]
+    ],
+    "floor": "floor_carpet",
+    "walls": [
+      "wall_wood"
+    ],
+    "wallOverride": {
+      "10,1,n": "wall_glass_partition",
+      "12,1,n": "wall_glass_partition",
+      "12,2,e": "wall_glass_partition"
+    },
+    "fixtures": [
+      [10, 1],
+      [12, 1],
+      [11, 2]
+    ]
+  },
+  "props": [
+    {
+      "key": "office_desk_1",
+      "kit": "office_desk",
+      "pos": [40.6, 0, 3.2],
+      "rot": 180,
+      "params": {
+        "width": 1.6,
+        "papers": 2
+      }
+    },
+    {
+      "key": "chair_1",
+      "kit": "chair",
+      "pos": [40.6, 0, 3.92],
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "office_desk_2",
+      "kit": "office_desk",
+      "pos": [46.8, 0, 3.2],
+      "rot": 180,
+      "params": {
+        "width": 1.6,
+        "papers": 2
+      }
+    },
+    {
+      "key": "chair_2",
+      "kit": "chair",
+      "pos": [46.8, 0, 3.92]
+    },
+    {
+      "key": "office_desk_3",
+      "kit": "office_desk",
+      "pos": [41.6, 0, 7.4],
+      "rot": 180,
+      "params": {
+        "width": 1.6,
+        "papers": 2
+      }
+    },
+    {
+      "key": "chair_3",
+      "kit": "chair",
+      "pos": [41.6, 0, 8.12]
+    },
+    {
+      "key": "office_desk_4",
+      "kit": "office_desk",
+      "pos": [45.6, 0, 7.4],
+      "rot": 180,
+      "params": {
+        "width": 1.6,
+        "papers": 2
+      }
+    },
+    {
+      "key": "chair_4",
+      "kit": "chair",
+      "pos": [45.6, 0, 8.12],
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "potted_plant_1",
+      "kit": "potted_plant",
+      "pos": [38.65, 0, 2.65],
+      "params": {
+        "kind": "tall",
+        "pot": "white"
+      }
+    },
+    {
+      "key": "potted_plant_2",
+      "kit": "potted_plant",
+      "pos": [49.35, 0, 2.65],
+      "params": {
+        "kind": "fern",
+        "pot": "white"
+      }
+    },
+    {
+      "key": "potted_plant_3",
+      "kit": "potted_plant",
+      "pos": [38.65, 0, 9.35],
+      "params": {
+        "kind": "shrub",
+        "pot": "white"
+      }
+    },
+    {
+      "key": "potted_plant_4",
+      "kit": "potted_plant",
+      "pos": [43.6, 0, 9.35],
+      "params": {
+        "kind": "palm",
+        "pot": "white"
+      }
+    },
+    {
+      "key": "hanging_plant_1",
+      "kit": "hanging_plant",
+      "pos": [43.6, 0, 5.6],
+      "params": {
+        "drop": 0.7,
+        "pot": "white"
+      }
+    },
+    {
+      "key": "pa_speaker_1",
+      "kit": "pa_speaker",
+      "pos": [41, 0, 9.74],
+      "params": {
+        "id": "pa_office"
+      }
+    },
+    {
+      "key": "tag_ceiling_raft_1",
+      "kit": "tag_ceiling_raft",
+      "pos": [40, 0, 4]
+    },
+    {
+      "key": "tag_ceiling_raft_2",
+      "kit": "tag_ceiling_raft",
+      "pos": [48, 0, 4]
+    },
+    {
+      "key": "tag_ceiling_raft_3",
+      "kit": "tag_ceiling_raft",
+      "pos": [44, 0, 8]
+    },
+    {
+      "key": "tag_terminal_trim_1",
+      "kit": "tag_terminal_trim",
+      "pos": [40.6, 0, 3.2],
+      "rot": 180
+    },
+    {
+      "key": "tag_terminal_trim_2",
+      "kit": "tag_terminal_trim",
+      "pos": [46.8, 0, 3.2],
+      "rot": 180
+    },
+    {
+      "key": "tag_terminal_trim_3",
+      "kit": "tag_terminal_trim",
+      "pos": [41.6, 0, 7.4],
+      "rot": 180
+    },
+    {
+      "key": "tag_terminal_trim_4",
+      "kit": "tag_terminal_trim",
+      "pos": [45.6, 0, 7.4],
+      "rot": 180
+    },
+    {
+      "key": "hanging_plant_2",
+      "kit": "hanging_plant",
+      "pos": [39.15, 0, 5.67],
+      "params": {
+        "drop": 0.62,
+        "pot": "dark"
+      }
+    },
+    {
+      "key": "hanging_plant_3",
+      "kit": "hanging_plant",
+      "pos": [48.85, 0, 5.65],
+      "params": {
+        "drop": 0.63,
+        "pot": "dark"
+      }
+    },
+    {
+      "key": "staff_door",
+      "kit": "staff_door",
+      "pos": [48, 0, 9.66],
+      "rot": 0,
+      "connections": [
+        "staff"
+      ],
+      "params": {
+        "upper": false
+      }
+    }
+  ],
+  "lights": [
+    {
+      "key": "fixture_1",
+      "pattern": "steady",
+      "color": "#fff0d8",
+      "intensity": 14,
+      "range": 13,
+      "shaft": 0.01,
+      "emissive": 2.2,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@10,1/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "pattern": "steady",
+      "color": "#fff0d8",
+      "intensity": 14,
+      "range": 13,
+      "shaft": 0.01,
+      "emissive": 2.2,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@12,1/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "pattern": "steady",
+      "color": "#ffce92",
+      "intensity": 14,
+      "range": 13,
+      "shaft": 0.01,
+      "emissive": 2.2,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@11,2/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "admin_hall_post",
+      "pos": [44.2, 0, 5.6],
+      "yaw": 90
+    }
+  ],
+  "boundaries": [
+    {
+      "key": "staff",
+      "kind": "door",
+      "edge": "12,2,s"
+    }
+  ]
+}

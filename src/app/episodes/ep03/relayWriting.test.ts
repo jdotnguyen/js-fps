@@ -41,13 +41,28 @@ test('one notebook through handoff, writing and reset, without changing the shar
     assert.ok(wrist.distanceTo(offset) < 0.002, 'wrist holds the pencil through the seated idle');
   }
   assert.ok(offset && desk.book.visible);
-  const privateSkin = meshes.find((m, i) => m.geometry !== original[i]);
-  assert.ok(privateSkin);
-  let disposed = 0;
-  privateSkin.geometry.addEventListener('dispose', () => disposed++);
+  assert.ok(meshes.every((m, i) => m.geometry === original[i]), 'the grip uses the original skin');
+  // A planted wrist can still leave the shaft floating between the fingers.
+  // Measure the three pads in the pencil's frame, along its local Y axis.
+  body.group.updateMatrixWorld(true);
+  const pencil = desk.pencil.matrixWorld.clone().invert();
+  const pad = new THREE.Vector3();
+  const contacts = new Set<string>();
+  for (const mesh of meshes) {
+    const skin = mesh.geometry.getAttribute('skinIndex');
+    for (let i = 0; i < skin.count; i++) {
+      const name = mesh.skeleton.bones[skin.getX(i)]!.name;
+      if (!/^finger_R_(thumb|index|middle)_3$/.test(name)) continue;
+      mesh.getVertexPosition(i, pad).applyMatrix4(mesh.matrixWorld).applyMatrix4(pencil);
+      if (pad.y < .018 || pad.y > .151) continue;
+      const clearance = Math.hypot(pad.x,pad.z) - .005;
+      assert.ok(clearance >= -.002, `${name} crosses the pencil`);
+      if (clearance < .004) contacts.add(name);
+    }
+  }
+  assert.equal(contacts.size, 3, 'thumb, index and middle fingers support the pencil');
   writer.reset();
   writer.reset();
-  assert.equal(disposed, 1);
   assert.ok(meshes.every((m, i) => m.geometry === original[i]));
   assert.ok(carried.visible && !desk.book.visible);
   setHandedItem(body, NOTEBOOK_ITEM, false);

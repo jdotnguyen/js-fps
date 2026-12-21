@@ -8,6 +8,27 @@ Keep Episodes 1 and 2 settled. Play as Dr. Tomas Okafor alongside August Giles. 
 
 **The Conservatory is a sanctuary.** The north path rises to the airlock. A player who passes the clearing early can leave immediately with Giles.
 
+## By Lunch — Mina’s playable morning
+
+**Shared locations [Decided].** Build each recurring place once under `src/data/locations/thalassa/`, following the [station locations spec](../openspec/specs/station-locations/spec.md) and [grid standard](modular-grid-standard.md#returning-to-a-location). Keep the same doorway, sign and landing on every visit. Each level owns its actors, dialogue, access and damage. Where a route is absent, seal the boundary against sight and movement and omit the rooms beyond it.
+
+The [storyboard](../public/assets/episodes/ep03/concept-art/mina-morning.png) follows Mina from Admin to Signals. The two entrances reach the same lift shaft. The playable visits are `mina_morning` and `stairwell`. A single Episode 3 save identifies the current visit.
+
+| Place | Visits |
+| --- | --- |
+| TAG Admin and the staff stair | R14a reception, R14b open office, R14c Hale’s office and R14d boardroom share their shells with Jay’s visit. Jay sees the closed staff entrance during rounds. Mina and Elias take MSTAFF from R14b up to U06 on Deck 2. The Commons stair U10 retains its own view of the breakfast booth. |
+| Upper Deck and Lift 01 | Share the rooms along Mina’s route with Episode 4. She passes through Crew Quarters, Security Hall, Muster, Operations and the Rail Walkway to U18 while the lift works. Jay and Katie later find the staff route sealed and have to restore the lift. |
+| Arrival Concourse and the main stairwell | Episodes 1 and 2 already share [R16b](../src/data/locations/thalassa/arrival-concourse.json). Put the signed exit to the Deck 1 stairwell lobby there once. Jay cannot use it. Giles and Tomas take it after the split. Mina boards at Deck 2 and bypasses R16. |
+| Deck 9 | Mina leaves Lift 01 at the Conservatory. Tomas and Giles arrive later by the stairs. Both visits use the same garden, Signals rooms and Skybridge. Hale’s one-person lift to Arrival is separate. |
+
+Keep the final Commons walk clear whichever errand Jay finishes last. Use the senior-staff announcement to synchronise Mina’s departure with Jay’s return to the gallery.
+
+On 14 March, Jay collects his card before Hale takes the case to Research. The vault records 09:12 and the observation room clears at 09:14. The announcement follows all three errands around 09:15–09:20. Mina takes the diary past U06 → U04 (U05 staffed) → U03 → U16 → U17 → U18. The working car takes her to C00. The alarm catches the pair on Nine and Elias leaves the bag behind. Tomas finds it on CAM 01 after the car stalls between Three and Two.
+
+The garden stays safe. Go through B01 entry and E01 to E02. The waiting room E04 and front office E03 each open off the Exchange. The local Hydroponics call at 09:26 leaves the held 09:24 packet intact. Registration runs from 09:26 through 09:39. Hale returns separately on normal lift power. Leave through E03 and cross the bridge. End Mina’s view on her acknowledgement outside H01. Hale shuts the group out before sealing the separate H02 booth at 09:42. The audit shows line 07 at 09:43, seven held packets at 09:47 and Tokyo completion at 10:15 after the live exchange. These are story times. Exploration never advances a deadline.
+
+Meridian precedes the morning on New Game. Episode 2 Continue starts at reception. The existing Main Stairwell film plays at the switch to Tomas, followed by the single live title at his desk. Old stairwell saves resume directly. See [the morning checks](PLAYTEST.md#episode-3-by-lunch).
+
 ## Route and playtest priorities
 
 | Beat | Current game | What to check |

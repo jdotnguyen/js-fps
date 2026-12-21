@@ -1,0 +1,107 @@
+{
+  "name": "Skybridge Airlock",
+  "area": "skybridge",
+  "palette": "dock",
+  "height": 4,
+  "atmosphere": {
+    "fog": "#081218",
+    "fogDensity": 0.012,
+    "ambient": "gallery",
+    "reverb": "corridor",
+    "ambience": "hull_hum",
+    "capture": [4, 33.7, -72]
+  },
+  "layout": {
+    "cells": [
+      [1, -18]
+    ],
+    "deck": 8,
+    "floor": "floor_tiles",
+    "floorMaterial": "concretePainted",
+    "walls": [
+      "wall_panel",
+      "wall_plain"
+    ],
+    "ceiling": "ceiling_pipes",
+    "fixtures": [
+      [1, -18]
+    ]
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "skybridge_entry_l0",
+      "pattern": "steady",
+      "color": "#8fc8ea",
+      "intensity": 22,
+      "range": 10,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "ceiling@1,-18/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "skybridge_entry_warm",
+      "pattern": "steady",
+      "color": "#ffcf8a",
+      "intensity": 6,
+      "range": 3.5,
+      "shadow": false,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "pressure_lock_dressing_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "pressure_lock_dressing_1",
+      "kit": "pressure_lock_dressing",
+      "pos": [4, 32, -70.28],
+      "rot": 180,
+      "params": {
+        "door": "D_C01_B01",
+        "warm": "#ffcf8a",
+        "cold": "#8fd0ea",
+        "seed": 19
+      }
+    },
+    {
+      "key": "ambient_loop_1",
+      "kit": "ambient_loop",
+      "pos": [4, 32, -70.5],
+      "rot": 0,
+      "params": {
+        "sound": "conservatoryWarmAirHiss",
+        "gain": 0.22,
+        "range": 4.5,
+        "y": 1.2
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "skybridge_airlock_start",
+      "pos": [4, 32, -72],
+      "yaw": 0
+    },
+    {
+      "id": "signals_air_giles",
+      "pos": [5.1, 32, -71.2],
+      "yaw": 60
+    },
+    {
+      "id": "signals_air_mina",
+      "pos": [5.1, 32, -72.9],
+      "yaw": 70
+    }
+  ]
+}

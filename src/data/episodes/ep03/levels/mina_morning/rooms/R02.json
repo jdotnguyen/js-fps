@@ -1,0 +1,37 @@
+{
+  "id": "R02",
+  "location": "thalassa/commons",
+  "visibleFrom": [
+    "R14a"
+  ],
+  "changes": [
+    {
+      "target": "booth_paper",
+      "state": "missing",
+      "reason": "The window table is clear until the two lunch settings arrive"
+    }
+  ],
+  "add": {
+    "reason": "Lunch is laid at the window when senior staff leave for the Gallery",
+    "props": [
+      {
+        "key": "window_lunch",
+        "kit": "commons_two_places",
+        "pos": [20.45, 0.76, 24.99],
+        "shownWhen": "mina_gallery"
+      },
+      {
+        "key": "door_sign_11",
+        "kit": "door_sign",
+        "pos": [33.61, 0, 12],
+        "rot": 90,
+        "params": {
+          "door": "D_R02_R14a",
+          "style": "light",
+          "y": 2.88,
+          "height": 0.45
+        }
+      }
+    ]
+  }
+}

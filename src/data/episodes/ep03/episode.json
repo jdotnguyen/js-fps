@@ -3,12 +3,12 @@
   "number": 3,
   "title": "Surface Relay",
   "status": "playable",
-  "description": "With the lift stalled, Dr. Okafor and Giles must climb eight decks to reach the relay.",
-  "level": "stairwell",
+  "description": "Mina Castell opens the Director’s office upstairs. Eight decks below, Dr. Okafor and Giles need a way to the surface relay.",
+  "level": "mina_morning",
+  "additionalLevels": [{ "level": "stairwell", "cinematic": "main_stairwell" }],
   "card": { "title": "EPISODE 3", "sub": "SURFACE RELAY", "s": 4 },
   "startLoadout": { "weapons": ["pistol"], "ammo": { "pistol": { "mag": 12, "reserve": 36 } }, "health": 100, "items": [] },
   "art": "assets/episodes/ep03/card.webp",
   "artShot": { "level": "stairwell", "jump": "skybridge", "at": [4, 33.55, -81.4], "look": [4, 33.95, -97.6] },
-  "coldOpen": true,
-  "openingCinematic": "main_stairwell"
+  "coldOpen": true
 }

@@ -1,0 +1,507 @@
+{
+  "name": "Waiting Room",
+  "area": "signals",
+  "palette": "admin",
+  "height": 3.2,
+  "atmosphere": {
+    "fog": "#14110d",
+    "fogDensity": 0.012,
+    "ambient": "waiting",
+    "reverb": "small_office",
+    "ambience": "admin_reception",
+    "capture": [-10, 33.6, -74]
+  },
+  "layout": {
+    "cells": [
+      [-3, -19],
+      [-2, -19],
+      [-3, -18],
+      [-2, -18]
+    ],
+    "deck": 8,
+    "open": [
+      "-3,-19,n",
+      "-2,-19,n"
+    ],
+    "floor": "floor_tiles",
+    "ceilingParams": {
+      "-3,-19": {
+        "patina": true
+      },
+      "-2,-19": {
+        "patina": true
+      },
+      "-3,-18": {
+        "patina": true
+      },
+      "-2,-18": {
+        "patina": true
+      }
+    },
+    "floorParams": {
+      "-3,-19": {
+        "material": "concretePainted",
+        "waxed": true,
+        "patina": true
+      },
+      "-2,-19": {
+        "material": "concretePainted",
+        "waxed": true,
+        "patina": true
+      },
+      "-3,-18": {
+        "material": "concretePainted",
+        "waxed": true,
+        "patina": true
+      },
+      "-2,-18": {
+        "material": "concretePainted",
+        "waxed": true,
+        "patina": true
+      }
+    },
+    "wallParams": {
+      "-3,-19,w": {
+        "material": "cleanWall",
+        "worn": true,
+        "patina": true
+      },
+      "-3,-18,w": {
+        "material": "cleanWall",
+        "worn": true,
+        "patina": true
+      },
+      "-3,-18,s": {
+        "material": "cleanWall",
+        "worn": true,
+        "patina": true
+      },
+      "-2,-18,s": {
+        "material": "cleanWall",
+        "worn": true,
+        "patina": true
+      },
+      "-2,-19,e": {
+        "material": "cleanWall",
+        "worn": true,
+        "patina": true
+      },
+      "-2,-18,e": {
+        "material": "cleanWall",
+        "worn": true,
+        "patina": true
+      }
+    },
+    "walls": [
+      "wall_plain"
+    ],
+    "fixtures": []
+  },
+  "lights": [
+    {
+      "key": "fixture_1",
+      "id": "signals_wait_glass",
+      "pattern": "steady",
+      "color": "#ffbf80",
+      "intensity": 1.6,
+      "range": 3.3,
+      "shadow": false,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "signals_glass_lamp_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "id": "signals_wait_l0",
+      "pattern": "steady",
+      "color": "#ffc281",
+      "intensity": 5.1,
+      "range": 6.1,
+      "shadow": false,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "signals_blind_1",
+        "emitter": 0,
+        "kind": "wall"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "id": "signals_wait_l1",
+      "pattern": "steady",
+      "color": "#ffe5ce",
+      "intensity": 6.8,
+      "emissive": 0.11,
+      "shaft": 0,
+      "range": 6.8,
+      "shadow": true,
+      "backupScale": 1,
+      "ownColor": true,
+      "mount": {
+        "source": "signals_exam_light_1",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "props": [
+    {
+      "key": "signals_glass_lamp_1",
+      "kit": "signals_glass_lamp",
+      "pos": [-11.16, 32, -77.88]
+    },
+    {
+      "key": "signals_blind_1",
+      "kit": "signals_blind",
+      "pos": [-10.255, 32, -70.298]
+    },
+    {
+      "key": "signals_exam_light_1",
+      "kit": "signals_exam_light",
+      "pos": [-11.48, 32, -74.61]
+    },
+    {
+      "key": "signals_print_1",
+      "kit": "signals_print",
+      "pos": [-13.68, 32, -74.67],
+      "rot": 270
+    },
+    {
+      "key": "signals_print_2",
+      "kit": "signals_print",
+      "pos": [-13.68, 32, -73.46],
+      "rot": 270,
+      "params": {
+        "sail": true
+      }
+    },
+    {
+      "key": "signals_papers_1",
+      "group": "aftermath",
+      "kit": "signals_papers",
+      "pos": [-10.25, 32, -72.71]
+    },
+    {
+      "key": "waiting_chair_1",
+      "id": "signals_mina_chair",
+      "kit": "waiting_chair",
+      "pos": [-13.25, 32, -74.6],
+      "rot": 270,
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "signals_seated_1",
+      "group": "aftermath",
+      "id": "signals_mina_use",
+      "kit": "signals_seated",
+      "pos": [-13.1, 32, -74.6],
+      "rot": 270,
+      "params": {
+        "who": "mina"
+      }
+    },
+    {
+      "key": "waiting_chair_2",
+      "id": "signals_elias_chair",
+      "kit": "waiting_chair",
+      "pos": [-9, 32, -70.72],
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "signals_seated_2",
+      "group": "aftermath",
+      "id": "signals_elias_use",
+      "kit": "signals_seated",
+      "pos": [-9, 32, -70.8],
+      "params": {
+        "who": "elias"
+      }
+    },
+    {
+      "key": "waiting_chair_3",
+      "kit": "waiting_chair",
+      "pos": [-10.1, 32, -70.72],
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "waiting_chair_4",
+      "kit": "waiting_chair",
+      "pos": [-13.25, 32, -73.4],
+      "rot": 270,
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "sofa_1",
+      "kit": "sofa",
+      "pos": [-9.6, 32, -75.9],
+      "rot": 180,
+      "params": {
+        "width": 2,
+        "tone": "warm",
+        "patina": true
+      }
+    },
+    {
+      "key": "coffee_table_1",
+      "kit": "coffee_table",
+      "pos": [-9.6, 32, -74.7],
+      "params": {
+        "width": 1.1,
+        "depth": 0.55,
+        "patina": true
+      }
+    },
+    {
+      "key": "potted_plant_1",
+      "kit": "potted_plant",
+      "pos": [-13.2, 32, -77.2],
+      "params": {
+        "kind": "fern",
+        "pot": "white",
+        "size": 1.34
+      }
+    },
+    {
+      "key": "tag_poster_1",
+      "kit": "tag_poster",
+      "pos": [-6.32, 32, -75],
+      "rot": 90,
+      "params": {
+        "slogan": "THANK YOU FOR WAITING.",
+        "width": 1.1
+      }
+    },
+    {
+      "key": "wall_clock_1",
+      "kit": "wall_clock",
+      "pos": [-12.4, 32, -70.31],
+      "params": {
+        "hour": 9,
+        "minute": 42
+      }
+    },
+    {
+      "key": "blood_decal_1",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-12.6, 32, -74.6],
+      "params": {
+        "variant": "pool",
+        "width": 0.9,
+        "height": 0.9,
+        "seed": "sig_mina"
+      }
+    },
+    {
+      "key": "blood_decal_2",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-10.6, 32, -73.2],
+      "rot": 70,
+      "params": {
+        "variant": "smear",
+        "width": 0.5,
+        "height": 2.2,
+        "seed": "sig_mina_trail"
+      }
+    },
+    {
+      "key": "blood_decal_3",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-12.6, 32, -74.6],
+      "params": {
+        "seed": "wr_mina",
+        "variant": "pool",
+        "width": 0.4,
+        "height": 0.4,
+        "count": 16,
+        "spreadW": 1.2,
+        "spreadH": 1.2
+      }
+    },
+    {
+      "key": "blood_decal_4",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-13.99, 32, -74.6],
+      "rot": 270,
+      "params": {
+        "seed": "wr_mina_wall",
+        "surface": "wall",
+        "variant": "spatter",
+        "width": 0.45,
+        "height": 0.45,
+        "y": 1.1,
+        "count": 18,
+        "spreadW": 1.4,
+        "spreadH": 1
+      }
+    },
+    {
+      "key": "blood_decal_5",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-9.5, 32, -73.2],
+      "rot": -22,
+      "params": {
+        "seed": "wr_trail",
+        "variant": "smear",
+        "width": 0.45,
+        "height": 0.45,
+        "count": 26,
+        "spreadW": 6,
+        "spreadH": 0.5,
+        "yawJitter": 14
+      }
+    },
+    {
+      "key": "blood_decal_6",
+      "group": "aftermath",
+      "kit": "blood_decal",
+      "pos": [-11.2, 32, -77.9],
+      "params": {
+        "seed": "wr_glass_drops",
+        "variant": "drop",
+        "width": 0.2,
+        "height": 0.2,
+        "count": 9,
+        "spreadW": 1.2,
+        "spreadH": 0.4
+      }
+    },
+    {
+      "key": "waiting_chair_5",
+      "kit": "waiting_chair",
+      "pos": [-11.2, 32, -70.72],
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "cardigan_1",
+      "kit": "cardigan",
+      "pos": [-11.2, 32, -70.72]
+    },
+    {
+      "key": "luggage_cluster_1",
+      "kit": "luggage_cluster",
+      "pos": [-12.4, 32, -71.1],
+      "rot": -20,
+      "params": {
+        "tipped": false
+      }
+    },
+    {
+      "key": "station_water_cooler_1",
+      "kit": "station_water_cooler",
+      "pos": [-6.45, 32, -77.5],
+      "rot": 90
+    },
+    {
+      "key": "document_1",
+      "group": "aftermath",
+      "kit": "document",
+      "pos": [-9.88, 32.44, -74.72],
+      "rot": 20,
+      "params": {
+        "look": "papers"
+      }
+    },
+    {
+      "key": "document_2",
+      "group": "aftermath",
+      "kit": "document",
+      "pos": [-9.42, 32.44, -74.7],
+      "rot": -12,
+      "params": {
+        "doc": "ep03_waiting_signin",
+        "look": "clipboard",
+        "form": "sign-in",
+        "prompt": "Read the sign-in sheet"
+      }
+    },
+    {
+      "key": "mug_1",
+      "kit": "mug",
+      "pos": [-9.13, 32.44, -74.87],
+      "params": {
+        "coffee": true
+      }
+    },
+    {
+      "key": "mug_2",
+      "kit": "mug",
+      "pos": [-10.05, 32.44, -74.52],
+      "params": {
+        "color": "teal",
+        "coffee": true
+      }
+    },
+    {
+      "key": "notice_board_1",
+      "kit": "notice_board",
+      "pos": [-7.4, 32, -70.27],
+      "params": {
+        "width": 1,
+        "text": "APPOINTMENTS",
+        "detail": "PLEASE WAIT TO BE CALLED"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "signals_treat_spot",
+      "pos": [-12.1, 32, -74.6],
+      "yaw": 90
+    },
+    {
+      "id": "signals_mina_approach",
+      "pos": [-12.52, 32, -74.6],
+      "yaw": -90
+    },
+    {
+      "id": "signals_mina_seat",
+      "pos": [-13.25, 32, -74.6],
+      "yaw": -90
+    },
+    {
+      "id": "signals_mina_glass",
+      "pos": [-11.38, 32, -77.7],
+      "yaw": -19
+    },
+    {
+      "id": "signals_elias_seat",
+      "pos": [-9, 32, -70.72],
+      "yaw": 0
+    },
+    {
+      "id": "signals_elias_up",
+      "pos": [-8.3, 32, -72.4],
+      "yaw": 60
+    },
+    {
+      "id": "signals_giles_finish",
+      "pos": [-5.2, 32, -72],
+      "yaw": 90
+    },
+    {
+      "id": "signals_waiting_door",
+      "pos": [-6.9, 32, -72],
+      "yaw": 90
+    }
+  ]
+}

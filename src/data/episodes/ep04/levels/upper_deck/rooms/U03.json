@@ -1,30 +1,4 @@
 {
-  "id": "U03", "name": "Muster Hall", "area": "upper_deck", "palette": "dock", "height": 8,
-  "atmosphere": {
-    "fog": "#1a262e", "fogDensity": 0.016, "ambient": "dock", "reverb": "hall",
-    "ambience": "hull_hum", "capture": [66,5.6,14]
-  },
-  "layout": {
-    "cells": [[15,2],[16,2],[17,2],[18,2],[15,3],[16,3],[17,3],[18,3],[15,4],[16,4],[17,4],[18,4],[15,5],[16,5],[17,5],[18,5]],
-    "deck": 1, "floor": "floor_ud_office", "floorMaterial": "concretePainted", "ceiling": "ceiling_pipes",
-    "walls": ["wall_plain"], "wallMaterial": "cleanWall", "fixtures": []
-  },
-  "lights": [
-    { "id": "ud_north", "slot": "wall", "pattern": "steady", "color": "#ffb673", "intensity": 10, "range": 8, "shadow": true },
-    { "id": "ud_west", "slot": "wall", "pattern": "steady", "color": "#ffb467", "intensity": 11, "range": 8, "shadow": true },
-    { "id": "ud_muster_a", "slot": "ceiling", "pattern": "steady", "color": "#c5e5ff", "intensity": 30, "range": 13, "shadow": true, "shaft": 0.14 },
-    { "id": "ud_muster_b", "slot": "ceiling", "pattern": "steady", "color": "#d9efff", "intensity": 31, "range": 13, "shadow": true, "shaft": 0.12 },
-    { "id": "ud_threshold", "slot": "ceiling", "pattern": "steady", "color": "#ffdbad", "intensity": 9, "range": 10, "shadow": true },
-    { "id": "ud_east", "slot": "wall", "pattern": "steady", "color": "#ffc579", "intensity": 2.4, "range": 4, "drop": 0, "shadow": true }
-  ],
-  "props": [
-    { "kit": "ud_assembly", "pos": [66,4,14] },
-    { "kit": "ud_muster_bank", "pos": [71.5,4,15.25], "rot": 270 },
-    { "kit": "ud_muster_seat", "pos": [60,4,17], "params": { "bag": "left", "coat": true } },
-    { "kit": "ud_muster_seat", "pos": [61,4,15.25] },
-    { "kit": "ud_muster_seat", "pos": [61,4,13.5], "params": { "bag": "left" } },
-    { "kit": "ud_muster_seat", "pos": [60.25,4,8.25] },
-    { "kit": "door_sign", "pos": [58.4,4,12], "rot": 270, "params": { "door": "D_U03_U04" } },
-    { "kit": "door_sign", "pos": [68,4,6.4], "rot": 180, "params": { "door": "D_U16_U03" } }
-  ]
+  "id": "U03",
+  "location": "thalassa/muster"
 }

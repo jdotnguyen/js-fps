@@ -1,124 +1,39 @@
 {
   "id": "H01_relay_gallery",
-  "name": "Surface Relay Gallery",
-  "area": "relay",
-  "palette": "admin",
-  "height": 3.5,
-  "visibleFrom": ["B01_skybridge", "H02_hale_booth"],
-  "atmosphere": {
-    "fog": "#061118",
-    "fogDensity": 0.008,
-    "ambient": "gallery",
-    "reverb": "corridor",
-    "ambience": "hull_hum",
-    "capture": [4, 34, -104]
-  },
-  "layout": {
-    "cells": [
-      [1, -27],
-      [1, -26],
-      [1, -25]
-    ],
-    "deck": 8,
-    "open": ["1,-26,e"],
-    "wallOverride": { "1,-27,n": "wall_window_tall" },
-    "floor": "floor_tiles",
-    "floorMaterial": "diamond",
-    "walls": ["wall_panel", "wall_plain"],
-    "ceiling": "ceiling_pipes",
-    "fixtures": [[1, -26], [1, -25], [1, -27]]
-  },
-  "lights": [
-    {
-      "id": "relay_gal_l0",
-      "slot": 0,
-      "pattern": "steady",
-      "color": "#9fd2ea",
-      "intensity": 9,
-      "range": 12,
-      "shadow": true,
-      "backupScale": 1,
-      "ownColor": true,
-      "shaft": 0.014,
-      "emissive": 0.25
-    },
-    {
-      "id": "relay_gal_l1",
-      "slot": 1,
-      "pattern": "steady",
-      "color": "#ffd598",
-      "intensity": 10,
-      "range": 12,
-      "shadow": true,
-      "backupScale": 1,
-      "ownColor": true,
-      "shaft": 0.014,
-      "emissive": 0.25
-    },
-    {
-      "id": "relay_gal_l2",
-      "slot": 2,
-      "pattern": "steady",
-      "color": "#9fd2ea",
-      "intensity": 7,
-      "range": 12,
-      "shadow": true,
-      "backupScale": 1,
-      "ownColor": true,
-      "shaft": 0.014,
-      "emissive": 0.25
-    },
-    { "id": "relay_hatch_lamp", "slot": "wall", "pattern": "steady", "color": "#ffb36c", "intensity": 22, "range": 6, "shadow": false, "ownColor": true },
-    { "id": "relay_face_light", "slot": "wall", "pattern": "steady", "color": "#ffce94", "intensity": 6, "range": 4, "shadow": false, "ownColor": true },
-    { "id": "relay_buoy_lamp", "slot": "wall", "pattern": "steady", "color": "#ffd29a", "intensity": 15, "range": 6, "shadow": false, "ownColor": true }
-  ],
-  "props": [
-    { "kit": "relay_aisle", "pos": [4, 32, -98], "rot": 0 },
-    { "kit": "relay_gallery_ribs", "pos": [4, 32, -104], "rot": 0 },
-    { "kit": "relay_booth_partition", "pos": [6, 32, -104], "rot": 0 },
-    { "kit": "relay_gallery_intercom", "pos": [5.79, 32, -103.1], "rot": 270 },
-    { "kit": "relay_signal_console", "pos": [2.99, 32, -102.35], "rot": 28 },
-    { "kit": "relay_buoy_rig", "pos": [3, 31.2, -113.5], "rot": 0 },
-    { "kit": "security_monitor", "pos": [2.55, 32, -104.84], "rot": 270, "params": { "id": "relay_cctv", "camera": "CAM 06  R16 PLATFORM", "feed": "static" } },
-    { "kit": "relay_watch", "pos": [2.55, 32, -104.84], "rot": 270, "params": { "id": "relay_cctv" } },
-    {
-      "kit": "cctv_wall",
-      "pos": [2.66, 32, -104.84],
-      "rot": 270,
-      "params": {
-        "id": "relay_cctv",
-        "width": 1.94,
-        "y": 1.97,
-        "live": 0,
-        "static": "4|5",
-        "feed": "static",
-        "labels": "CAM 06  R16 PLATFORM|CAM 05  R16 CONCOURSE|CAM 15  DEPARTURE R15A|CAM 31  UPPER DECK SECURITY|CAM 12  VAULT DOORS|CAM 40  HYDROPONICS"
-      }
-    },
-    { "kit": "chair", "pos": [3.36, 32, -104.32], "rot": 90, "params": { "fixed": true } },
-    { "kit": "chair", "pos": [3.36, 32, -105.46], "rot": 90, "params": { "fixed": true } },
-    { "kit": "document", "pos": [2.89, 32.94, -107.55], "rot": 255, "params": { "doc": "ep03_okafor_pending_memo", "look": "clipboard", "prompt": "Read Lab B requisition log" } },
-    { "kit": "document", "pos": [5.4, 32.94, -107.44], "rot": 115, "params": { "doc": "ep03_hale_override_log", "look": "folder", "prompt": "Read Relay override dossier" } }
+  "location": "thalassa/relay-gallery",
+  "visibleFrom": [
+    "B01_skybridge",
+    "H02_hale_booth"
   ],
   "walks": [
-    { "id": "giles_past_scope", "points": ["relay_giles_spot", [5.35, 32, -101.12], [5.16, 32, -102.02], [4.44, 32, -103.38], "relay_giles_console"] }
-  ],
-  "anchors": [
-    { "id": "relay_threshold", "pos": [4, 32, -98.94], "yaw": 0 },
-    { "id": "relay_listen", "pos": [5.36, 32, -99.82], "yaw": 4 },
-    { "id": "relay_booth_corner", "pos": [5.03, 33.35, -104.4], "yaw": 0 },
-    { "id": "relay_entry", "pos": [4.41, 32, -100.76], "yaw": 0 },
-    { "id": "relay_giles_spot", "pos": [4.9, 32, -100], "yaw": 60 },
-    { "id": "relay_glass_view", "pos": [4.6, 32, -102.5], "yaw": -90 },
-    { "id": "relay_console_spot", "pos": [4.23, 32, -101.02], "yaw": 34 },
-    { "id": "relay_giles_console", "pos": [4.08, 32, -104.32], "yaw": -55 },
-    { "id": "relay_giles_approach", "pos": [3.97, 32, -104.32], "yaw": 90 },
-    { "id": "relay_mina_approach", "pos": [3.97, 32, -105.46], "yaw": 90 },
-    { "id": "relay_giles_cctv", "pos": [3.36, 32, -104.32], "yaw": 90 },
-    { "id": "relay_mina_glass", "pos": [5.28, 32, -103.35], "yaw": -93 },
-    { "id": "relay_mina_cctv", "pos": [3.36, 32, -105.46], "yaw": 90 }
+    {
+      "id": "giles_past_scope",
+      "points": [
+        "relay_giles_spot",
+        [5.35, 32, -101.12],
+        [5.16, 32, -102.02],
+        [4.44, 32, -103.38],
+        "relay_giles_console"
+      ]
+    }
   ],
   "triggers": [
-    { "id": "T_relay_enter", "on": "enter", "box": [[2.1, 31.8, -105.8], [5.9, 35.8, -100.56]], "once": true, "emit": "relay:gallery_entered" }
+    {
+      "id": "T_relay_enter",
+      "on": "enter",
+      "box": [
+        [2.1, 31.8, -105.8],
+        [5.9, 35.8, -100.56]
+      ],
+      "once": true,
+      "emit": "relay:gallery_entered"
+    }
+  ],
+  "changes": [
+    {
+      "target": "booth",
+      "state": "connected",
+      "reason": "The booth is visible from the gallery"
+    }
   ]
 }

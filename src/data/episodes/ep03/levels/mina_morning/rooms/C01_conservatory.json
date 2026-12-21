@@ -1,0 +1,9 @@
+{
+  "id": "C01_conservatory",
+  "location": "thalassa/conservatory",
+  "changes": [{ "target": "arrival", "state": "connected", "reason": "Lift 01 reaches Deck 9 before the fault" }],
+  "visibleFrom": [
+    "C00_lift_lobby",
+    "B01_entry"
+  ]
+}

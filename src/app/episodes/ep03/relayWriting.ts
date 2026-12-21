@@ -14,15 +14,14 @@ export function watchWriter(desk: WatchNotebook, mina: () => Humanoid | null) {
   const target = new THREE.Vector3(), pole = new THREE.Vector3();
   const orientation = new THREE.Quaternion(), parent = new THREE.Quaternion();
   let held: THREE.Object3D | null = null;
-  let release: (() => void) | undefined;
+  let poseHands: ReturnType<typeof writingHands> | undefined;
   let elapsed = 0;
 
   function reset() {
     if (!held) return;
     held.visible = true;
     held = null;
-    release?.();
-    release = undefined;
+    poseHands = undefined;
     desk.reset();
     elapsed = 0;
   }
@@ -37,7 +36,7 @@ export function watchWriter(desk: WatchNotebook, mina: () => Humanoid | null) {
     if (book !== held) {
       reset();
       held = book;
-      release = writingHands(body);
+      poseHands = writingHands(body);
     }
     elapsed += dt;
     // Reach while settling into the chair, then open the cover and take up
@@ -47,11 +46,12 @@ export function watchWriter(desk: WatchNotebook, mina: () => Humanoid | null) {
     const pickup = THREE.MathUtils.smoothstep(elapsed, 0.4, 0.75);
     desk.write((elapsed - 0.75) / 1.55, opening, pickup);
     held.visible = !desk.book.visible;
+    poseHands?.(weight, pickup);
     for (const side of ['L', 'R'] as const) {
       const writing = side === 'R';
       const hand = body.bones[`hand_${side}`], arm = body.bones[`foreArm_${side}`];
       if (writing) {
-        target.set(0.134, 0.066, 0.108).add(desk.pencil.position);
+        target.set(0.131, 0.075, 0.1).add(desk.pencil.position);
         target.x -= 0.034 * (1 - pickup);
       } else {
         const lift = Math.sin(opening * Math.PI);

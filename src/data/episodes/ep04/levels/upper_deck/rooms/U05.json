@@ -1,41 +1,4 @@
 {
-  "id": "U05", "name": "Security Room", "area": "upper_deck", "palette": "security", "height": 3.2,
-  "atmosphere": {
-    "fog": "#101619", "fogDensity": 0.012, "ambient": "gallery", "reverb": "corridor",
-    "ambience": "hull_hum", "capture": [50,5.6,8]
-  },
-  "layout": {
-    "cells": [[12,2],[13,2]], "deck": 1, "walls": ["wall_ud_office"],
-    "ceiling": "ceiling_ud_office", "fixtures": []
-  },
-  "props": [
-    { "kit": "ud_office_surround", "pos": [54,4,8], "rot": 270, "params": { "reverse": true } },
-    { "kit": "ud_office_services", "pos": [50,4,7.34], "rot": 90 },
-    { "kit": "ud_office_desk", "pos": [49.4,4,6.67], "rot": 180, "params": { "id": "ud_hall", "camera": "CAM 11  B-DECK SPINE", "feed": "static" } },
-    { "kit": "ud_office_bank", "pos": [52.1,4,6.34], "rot": 180, "params": { "id": "ud_bank", "width": 1.7, "y": 1.15, "static": "2|4", "labels": "CAM 01  B DECK|CAM 02  SPINE|CAM 03  OFFICE|CAM 04  CREW|CAM 05  ACCESS|CAM 06  HALL" } },
-    { "kit": "ud_office_roster", "pos": [48.256,4,6.25] },
-    { "kit": "wall_clock", "pos": [49.42,4,6.274], "rot": 180, "params": { "y": 2.22, "radius": 0.212, "hour": 9, "minute": 57 } },
-    { "kit": "ud_office_lamp", "pos": [48.78,4.825,6.51] },
-    { "kit": "chair", "pos": [48.55,4,7.47], "rot": -35, "params": { "fixed": true } },
-    { "kit": "radio", "pos": [48.6,4.825,6.8], "rot": 165 },
-    { "kit": "station_radio", "pos": [49.12,4.825,6.63], "rot": 170 },
-    { "kit": "blood_decal", "pos": [49.7,4.825,6.67], "rot": 4, "params": { "surface": "floor", "variant": "spatter", "width": 0.6, "height": 0.3, "count": 4, "spreadW": 0.9, "spreadH": 0.06, "seed": "secroom-desk", "flush": true } },
-    { "kit": "blood_decal", "pos": [49.26,4.825,6.73], "rot": 70, "params": { "surface": "floor", "variant": "pool", "width": 0.6, "height": 0.45, "seed": "secroom-desk-pool", "flush": true } },
-    { "kit": "blood_decal", "pos": [49.8,4,7.38], "rot": 30, "params": { "surface": "floor", "variant": "pool", "width": 1.2, "height": 1, "seed": "secroom-pool" } },
-    { "kit": "blood_decal", "pos": [50.4,4,8.48], "rot": 29, "params": { "surface": "floor", "variant": "smear", "width": 1.3, "height": 0.6, "count": 3, "spreadW": 1.25, "spreadH": 0.3, "yawJitter": 12, "seed": "secroom-drag" } },
-    { "kit": "ud_rifle_locker", "pos": [46.62,4,7.1], "rot": 90 },
-    { "kit": "ud_vault", "pos": [50.65,4,9.4], "rot": 180 },
-    { "kit": "ud_office_pedestal", "pos": [50.65,4,9.4], "rot": 180 },
-    { "kit": "crate", "pos": [53.1,4,9.25], "params": { "size": 0.6 } },
-    { "kit": "laundry_cage_lamp", "pos": [53.39,4,6.25], "params": { "y": 2.47, "color": "#ff4b32", "glow": 3, "halo": 0.52 } },
-    { "kit": "laundry_cage_lamp", "pos": [48.4,4,6.25], "params": { "y": 2.37, "color": "#9cd7eb", "glow": 1.6 } },
-    { "kit": "laundry_cage_lamp", "pos": [46.25,4,7.1], "rot": 90, "params": { "y": 2.22, "color": "#ffc280", "glow": 1.6 } }
-  ],
-  "lights": [
-    { "id": "ud_security_red", "slot": "wall", "pattern": "steady", "color": "#ff4221", "intensity": 8, "range": 5.5, "shadow": true },
-    { "id": "ud_security_screen", "slot": "wall", "pattern": "steady", "color": "#a2ddee", "intensity": 6.5, "range": 6, "shadow": true },
-    { "id": "ud_security_locker", "slot": "wall", "pattern": "steady", "color": "#ffe0aa", "intensity": 4, "range": 6, "shadow": true },
-    { "id": "ud_office_task", "slot": "pendant", "pattern": "steady", "color": "#ffbd70", "intensity": 2.05, "drop": 0.03, "range": 2.8, "shadow": true },
-    { "id": "ud_office_recess", "slot": "pendant", "pattern": "steady", "color": "#b3eaff", "intensity": 0.64, "drop": 0, "range": 1.6, "shadow": true }
-  ]
+  "id": "U05",
+  "location": "thalassa/security-room"
 }

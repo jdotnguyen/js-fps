@@ -1,230 +1,36 @@
 {
   "id": "R14a",
-  "name": "TAG Reception",
-  "area": "admin",
-  "atmosphere": {
-    "fog": "#14110e",
-    "fogDensity": 0.012,
-    "ambient": "admin",
-    "reverb": "small_office",
-    "ambience": "admin_reception"
-  },
-  "layout": {
-    "cells": [
-      [
-        9,
-        2
-      ],
-      [
-        9,
-        3
-      ]
-    ],
-    "floor": "floor_carpet",
-    "walls": [
-      "wall_wood"
-    ]
-  },
-  "props": [
-    {
-      "kit": "map_station",
-      "pos": [
-        36,
-        0,
-        13.69
-      ],
-      "params": {
-        "area": "ADMIN",
-        "id": "admin_map_station"
-      }
-    },
-    {
-      "kit": "office_desk",
-      "pos": [
-        36.5,
-        0,
-        10.87
-      ],
-      "rot": 270,
-      "params": {
-        "width": 2.3,
-        "papers": 0,
-        "monitor": false,
-        "mug": false
-      }
-    },
-    {
-      "kit": "chair",
-      "pos": [
-        37.17,
-        0,
-        10.63
-      ],
-      "rot": 90,
-      "params": {
-        "fixed": true
-      }
-    },
-    {
-      "kit": "sofa",
-      "pos": [
-        34.72,
-        0,
-        8.4
-      ],
-      "rot": 270,
-      "params": {
-        "width": 1.8,
-        "tone": "warm"
-      }
-    },
-    {
-      "kit": "tag_poster",
-      "pos": [
-        34.31,
-        0,
-        7.6
-      ],
-      "rot": 270,
-      "params": {
-        "slogan": "THE FUTURE IS DEEP."
-      }
-    },
-    {
-      "kit": "potted_plant",
-      "pos": [
-        34.65,
-        0,
-        6.65
-      ],
-      "params": {
-        "kind": "palm",
-        "pot": "white",
-        "size": 1
-      }
-    },
-    {
-      "kit": "potted_plant",
-      "pos": [
-        37.35,
-        0,
-        13.35
-      ],
-      "params": {
-        "kind": "fern",
-        "pot": "white",
-        "size": 1
-      }
-    },
-    {
-      "kit": "potted_plant",
-      "pos": [
-        37.35,
-        0,
-        6.65
-      ],
-      "params": {
-        "kind": "tall",
-        "pot": "white",
-        "size": 1
-      }
-    },
-    {
-      "kit": "pa_speaker",
-      "pos": [
-        34.26,
-        0,
-        7
-      ],
-      "rot": 270,
-      "params": {
-        "id": "pa_reception",
-        "serves": "R14e"
-      }
-    },
-    { "kit": "tag_brass_mark", "pos": [37.68, 0, 11.26], "rot": 90, "params": { "y": 2.15 } },
-    { "kit": "tag_terminal_trim", "pos": [36.5, 0, 10.87], "rot": 270, "params": { "width": 2.3, "reception": true, "monitor": false } },
-    { "kit": "tag_ceiling_raft", "pos": [36, 0, 8] },
-    { "kit": "tag_ceiling_raft", "pos": [36, 0, 12] }
-  ],
-  "lights": [
-    {
-      "slot": 0,
-      "pattern": "steady",
-      "color": "#ffddb1",
-      "intensity": 13,
-      "range": 12,
-      "shaft": 0.01,
-      "emissive": 2.2,
-      "shadow": true
-    },
-    {
-      "slot": 1,
-      "pattern": "steady",
-      "color": "#ffce92",
-      "intensity": 13,
-      "range": 12,
-      "shaft": 0.01,
-      "emissive": 2.2,
-      "shadow": true
-    }
-  ],
+  "location": "thalassa/admin-reception",
   "triggers": [
     {
       "id": "trig_admin_enter",
       "box": [
-        [
-          34.3,
-          0,
-          10.3
-        ],
-        [
-          37.7,
-          2.6,
-          13.7
-        ]
+        [34.3, 0, 10.3],
+        [37.7, 2.6, 13.7]
       ],
       "on": "enter",
       "emit": "trigger:admin_enter",
       "once": false
     }
   ],
-  "anchors": [
-    { "id": "admin_coffee", "pos": [37.19, 0, 11.45], "yaw": 70 },
-    { "id": "reception_counter", "pos": [36.5, 0.775, 10.87] },
-    {
-      "id": "admin_entry",
-      "pos": [
-        35,
-        0,
-        12
-      ],
-      "yaw": 90
-    }
-  ],
-  "npcs": [
-    {
-      "id": "assistant",
-      "look": "assistant",
-      "at": [
-        37.17,
-        0,
-        10.63
-      ],
-      "yaw": 90,
-      "pose": "sit_typing"
-    },
-    {
-      "id": "admin_visitor",
-      "look": "lab",
-      "at": [
-        35.76,
-        0,
-        10.04
-      ],
-      "yaw": 242,
-      "model": "botanist1",
-      "pose": "idle"
-    }
-  ]
+  "add": {
+    "reason": "The cast and casualties belong to this visit",
+    "npcs": [
+      {
+        "id": "assistant",
+        "look": "assistant",
+        "at": [37.17, 0, 10.63],
+        "yaw": 90,
+        "pose": "sit_typing"
+      },
+      {
+        "id": "admin_visitor",
+        "look": "lab",
+        "at": [35.76, 0, 10.04],
+        "yaw": 242,
+        "model": "botanist1",
+        "pose": "idle"
+      }
+    ]
+  }
 }

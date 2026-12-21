@@ -1,0 +1,190 @@
+{
+  "name": "TAG Reception",
+  "area": "admin",
+  "atmosphere": {
+    "fog": "#14110e",
+    "fogDensity": 0.012,
+    "ambient": "admin",
+    "reverb": "small_office",
+    "ambience": "admin_reception"
+  },
+  "layout": {
+    "cells": [
+      [9, 2],
+      [9, 3]
+    ],
+    "floor": "floor_carpet",
+    "walls": [
+      "wall_wood"
+    ]
+  },
+  "props": [
+    {
+      "key": "map_station_1",
+      "kit": "map_station",
+      "pos": [36, 0, 13.69],
+      "params": {
+        "area": "ADMIN",
+        "id": "admin_map_station"
+      }
+    },
+    {
+      "key": "office_desk_1",
+      "kit": "office_desk",
+      "pos": [36.5, 0, 10.87],
+      "rot": 270,
+      "params": {
+        "width": 2.3,
+        "papers": 0,
+        "monitor": false,
+        "mug": false
+      }
+    },
+    {
+      "key": "chair_1",
+      "kit": "chair",
+      "pos": [37.17, 0, 10.63],
+      "rot": 90,
+      "params": {
+        "fixed": true
+      }
+    },
+    {
+      "key": "sofa_1",
+      "kit": "sofa",
+      "pos": [34.72, 0, 8.4],
+      "rot": 270,
+      "params": {
+        "width": 1.8,
+        "tone": "warm"
+      }
+    },
+    {
+      "key": "tag_poster_1",
+      "kit": "tag_poster",
+      "pos": [34.31, 0, 7.6],
+      "rot": 270,
+      "params": {
+        "slogan": "THE FUTURE IS DEEP."
+      }
+    },
+    {
+      "key": "potted_plant_1",
+      "kit": "potted_plant",
+      "pos": [34.65, 0, 6.65],
+      "params": {
+        "kind": "palm",
+        "pot": "white",
+        "size": 1
+      }
+    },
+    {
+      "key": "potted_plant_2",
+      "kit": "potted_plant",
+      "pos": [37.35, 0, 13.35],
+      "params": {
+        "kind": "fern",
+        "pot": "white",
+        "size": 1
+      }
+    },
+    {
+      "key": "potted_plant_3",
+      "kit": "potted_plant",
+      "pos": [37.35, 0, 6.65],
+      "params": {
+        "kind": "tall",
+        "pot": "white",
+        "size": 1
+      }
+    },
+    {
+      "key": "pa_speaker_1",
+      "kit": "pa_speaker",
+      "pos": [34.26, 0, 7],
+      "rot": 270,
+      "params": {
+        "id": "pa_reception",
+        "serves": "R14e"
+      }
+    },
+    {
+      "key": "tag_brass_mark_1",
+      "kit": "tag_brass_mark",
+      "pos": [37.68, 0, 11.26],
+      "rot": 90,
+      "params": {
+        "y": 2.15
+      }
+    },
+    {
+      "key": "tag_terminal_trim_1",
+      "kit": "tag_terminal_trim",
+      "pos": [36.5, 0, 10.87],
+      "rot": 270,
+      "params": {
+        "width": 2.3,
+        "reception": true,
+        "monitor": false
+      }
+    },
+    {
+      "key": "tag_ceiling_raft_1",
+      "kit": "tag_ceiling_raft",
+      "pos": [36, 0, 8]
+    },
+    {
+      "key": "tag_ceiling_raft_2",
+      "kit": "tag_ceiling_raft",
+      "pos": [36, 0, 12]
+    }
+  ],
+  "lights": [
+    {
+      "key": "fixture_1",
+      "pattern": "steady",
+      "color": "#ffddb1",
+      "intensity": 13,
+      "range": 12,
+      "shaft": 0.01,
+      "emissive": 2.2,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@9,2/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "pattern": "steady",
+      "color": "#ffce92",
+      "intensity": 13,
+      "range": 12,
+      "shaft": 0.01,
+      "emissive": 2.2,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@9,3/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ],
+  "anchors": [
+    {
+      "id": "admin_coffee",
+      "pos": [37.19, 0, 11.45],
+      "yaw": 70
+    },
+    {
+      "id": "reception_counter",
+      "pos": [36.5, 0.775, 10.87]
+    },
+    {
+      "id": "admin_entry",
+      "pos": [35, 0, 12],
+      "yaw": 90
+    }
+  ]
+}

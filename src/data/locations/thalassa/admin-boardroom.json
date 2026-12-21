@@ -1,0 +1,224 @@
+{
+  "name": "Boardroom",
+  "area": "admin",
+  "atmosphere": {
+    "fog": "#14110e",
+    "fogDensity": 0.011,
+    "ambient": "admin",
+    "reverb": "small_office",
+    "ambience": "admin_boardroom"
+  },
+  "layout": {
+    "cells": [
+      [10, -1],
+      [11, -1],
+      [12, -1],
+      [10, 0],
+      [11, 0],
+      [12, 0]
+    ],
+    "floor": "floor_carpet",
+    "walls": [
+      "wall_wood"
+    ],
+    "wallOverride": {
+      "10,-1,n": "wall_sanity_screen",
+      "11,-1,n": "wall_sanity_screen",
+      "12,-1,n": "wall_sanity_screen"
+    },
+    "open": [
+      "10,0,s",
+      "12,0,s"
+    ],
+    "fixtures": [
+      [10, -1],
+      [12, -1],
+      [11, 0]
+    ]
+  },
+  "props": [
+    {
+      "key": "conference_table_1",
+      "kit": "conference_table",
+      "pos": [44, 0, -2],
+      "params": {
+        "width": 4.4,
+        "depth": 1.3,
+        "sideSeats": 3,
+        "endEast": true
+      }
+    },
+    {
+      "key": "pendant_light_1",
+      "kit": "pendant_light",
+      "pos": [44, 0, -2],
+      "params": {
+        "ceiling": 3.2,
+        "drop": 1.05,
+        "count": 3,
+        "spacing": 1.4,
+        "shade": "brass"
+      }
+    },
+    {
+      "key": "wall_screen_1",
+      "kit": "wall_screen",
+      "pos": [38.31, 0, -2],
+      "rot": 270,
+      "params": {
+        "id": "admin_tv",
+        "width": 3,
+        "channel": "boardroom",
+        "state": "on"
+      }
+    },
+    {
+      "key": "credenza_1",
+      "kit": "credenza",
+      "pos": [49.45, 0, -2],
+      "rot": 90,
+      "params": {
+        "width": 2.6
+      }
+    },
+    {
+      "key": "bookshelf_1",
+      "kit": "bookshelf",
+      "pos": [49.55, 0, 0.35],
+      "rot": 90,
+      "params": {
+        "width": 1.4,
+        "height": 2.2
+      }
+    },
+    {
+      "key": "tag_poster_1",
+      "kit": "tag_poster",
+      "pos": [49.69, 0, -4.4],
+      "rot": 90,
+      "params": {
+        "slogan": "DEEPER. FURTHER. TOGETHER.",
+        "width": 1
+      }
+    },
+    {
+      "key": "potted_plant_1",
+      "kit": "potted_plant",
+      "pos": [38.7, 0, -5.25],
+      "params": {
+        "kind": "palm",
+        "pot": "dark",
+        "size": 1.1
+      }
+    },
+    {
+      "key": "potted_plant_2",
+      "kit": "potted_plant",
+      "pos": [49.25, 0, -5.25],
+      "params": {
+        "kind": "tall",
+        "pot": "white",
+        "size": 1
+      }
+    },
+    {
+      "key": "potted_plant_3",
+      "kit": "potted_plant",
+      "pos": [38.7, 0, 1.25],
+      "params": {
+        "kind": "fern",
+        "pot": "white",
+        "size": 1
+      }
+    },
+    {
+      "key": "pa_speaker_1",
+      "kit": "pa_speaker",
+      "pos": [49.74, 0, -3],
+      "rot": 90,
+      "params": {
+        "id": "pa_boardroom"
+      }
+    },
+    {
+      "key": "tag_ceiling_raft_1",
+      "kit": "tag_ceiling_raft",
+      "pos": [44, 0, -2],
+      "params": {
+        "board": true
+      }
+    },
+    {
+      "key": "tag_brass_mark_1",
+      "kit": "tag_brass_mark",
+      "pos": [49.68, 0, -1.72],
+      "rot": 90
+    },
+    {
+      "key": "tag_window_cove_1",
+      "kit": "tag_window_cove",
+      "pos": [40, 0, -5.65],
+      "rot": 180
+    },
+    {
+      "key": "tag_window_cove_2",
+      "kit": "tag_window_cove",
+      "pos": [44, 0, -5.65],
+      "rot": 180
+    },
+    {
+      "key": "tag_window_cove_3",
+      "kit": "tag_window_cove",
+      "pos": [48, 0, -5.65],
+      "rot": 180
+    }
+  ],
+  "lights": [
+    {
+      "key": "fixture_1",
+      "pattern": "steady",
+      "color": "#ffdfb4",
+      "intensity": 13,
+      "range": 13,
+      "shaft": 0.01,
+      "emissive": 2.1,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@10,-1/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_2",
+      "pattern": "steady",
+      "color": "#ffc380",
+      "intensity": 13,
+      "range": 13,
+      "shaft": 0.01,
+      "emissive": 2.1,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@12,-1/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    },
+    {
+      "key": "fixture_3",
+      "pattern": "steady",
+      "color": "#ffdcad",
+      "intensity": 16,
+      "range": 14,
+      "drop": 0.85,
+      "shaft": 0.018,
+      "emissive": 2.2,
+      "shadow": true,
+      "mount": {
+        "source": "ceiling@11,0/0",
+        "emitter": 0,
+        "kind": "ceiling"
+      }
+    }
+  ]
+}

@@ -3033,6 +3033,77 @@ export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
     trim: { startThresholdDb: -38, maxSeconds: 2.4, fadeOut: 0.4 },
     mono: true,
   },
+  // Episode 3 living soundscape.
+  {
+    id: 'signalsTape',
+    file: 'emitter-signals-tape.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 12,
+    promptInfluence: 0.5,
+    prompt:
+      'A vintage reel to reel data recorder running steadily, fine tape flutter and a soft whirring capstan motor with gentle irregular mechanical ticking, close dry isolated mechanism, constant speed, seamless loop, no start or stop, no speech, no music, no beeps',
+    mono: true,
+    loopCrossfade: 0.75,
+  },
+  {
+    id: 'gardenLeaves',
+    file: 'emitter-garden-leaves.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 17,
+    promptInfluence: 0.5,
+    prompt:
+      'Soft broad green leaves brushing together in slow pulses of circulated air inside an indoor botanical garden, delicate crisp rustles, intimate quiet detail, seamless loop, no birds, no water, no voices or music',
+    mono: true,
+    loopCrossfade: 0.75,
+  },
+  {
+    id: 'liftTravel',
+    file: 'emitter-lift-travel.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 8,
+    promptInfluence: 0.5,
+    prompt:
+      'Interior of an old industrial passenger elevator in steady upward motion, soft moving air and steel cables rolling over pulleys, muted passing floor seams, seamless mechanical loop without beginning or end, no bells, no speech, no music',
+    mono: true,
+    loopCrossfade: 0.75,
+  },
+  {
+    id: 'glassCurrent',
+    file: 'emitter-glass-current.mp3',
+    category: 'emitter',
+    loop: true,
+    duration: 16,
+    promptInfluence: 0.5,
+    prompt:
+      'Deep broad surging underwater roar, long slow swells of dark moving seawater rushing around a heavy steel hull. Very low pitched, smooth muffled rolling waves, distant bass turbulence, continuous even ambience, no animal sounds, no squeaks, no voices or music',
+    mono: true,
+    loopCrossfade: 0.75,
+  },
+  {
+    id: 'crewLocker',
+    file: 'oneshot-crew-locker.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.2,
+    promptInfluence: 0.65,
+    prompt:
+      'Small metal locker gently opened and closed in a crew cabin, latch and soft rattle, muffled from across the hallway, no knock or slam, no voices, no music',
+    mono: true,
+  },
+  {
+    id: 'coatShift',
+    file: 'oneshot-coat-shift.mp3',
+    category: 'oneshot',
+    loop: false,
+    duration: 2.4,
+    promptInfluence: 0.65,
+    prompt:
+      'A seated person shifts their weight in a canvas work jacket, two soft close dry fabric shuffles, quiet clothing foley, no voice, no breathing, no footsteps, no music',
+    mono: true,
+  },
   {
     id: 'signalsPatchIn',
     file: 'oneshot-signals-patch-in.mp3',

@@ -1,0 +1,15 @@
+{
+  "id": "R14b",
+  "location": "thalassa/admin-office",
+  "visibleFrom": [
+    "R14d",
+    "R14c"
+  ],
+  "changes": [
+    {
+      "target": "staff",
+      "state": "connected",
+      "reason": "Mina has morning access to the staff stair"
+    }
+  ]
+}

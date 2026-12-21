@@ -81,6 +81,18 @@ test('each room gets the pieces its layout and the doors build (spec content-lay
   assert.deepStrictEqual(r01!.layout, { cells: [[0, 0]], walls: ['wall_plain'] }, 'the layout stays on the room');
 });
 
+test('a stair door opens its two shells and leaves the stacked room sealed', () => {
+  const p = parts(['office', 'stair', 'landing']);
+  p.rooms.office = room('office', { cells: [[0, 0]] });
+  p.rooms.stair = room('stair', { cells: [[1, 0]] });
+  p.rooms.landing = room('landing', { cells: [[0, 0]], deck: 1 });
+  p.doors = { doors: [{ id: 'upper', between: ['stair', 'landing'], cell: [0, 1, 0], rot: 270 }] };
+  const [office, stair, landing] = assembleLevel(p).rooms;
+  assert.ok(office!.pieces.some(piece => piece.rot === 270));
+  assert.ok(!stair!.pieces.some(piece => piece.rot === 90));
+  assert.ok(!landing!.pieces.some(piece => piece.rot === 270));
+});
+
 test('a room file stores a layout, never pieces', () => {
   const stored = parts(['R01']);
   stored.rooms['R01'] = { ...room('R01'), pieces: [] };

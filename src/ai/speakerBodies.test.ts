@@ -6,6 +6,9 @@ import { npcCandidatesForSpeaker, npcIdForSpeaker, wireListenLook, wireSpeechAct
 import type { Humanoid } from '../actors/humanoid.ts';
 import '../dialogue/speech.ts';
 import { readLevel } from '../data/levels/readLevel.ts';
+import type { SessionServices } from '../app/episodeSession.ts';
+import { createCast } from '../app/episodes/ep03/morningCast.ts';
+import { Morning, stages } from '../game/minaMorning.ts';
 
 test('speakers map to the NPCs that say their lines', () => {
   assert.equal(npcIdForSpeaker('engineer'), 'giles');
@@ -66,12 +69,25 @@ test('every local line has a body to speak from (in an episode level or spawned 
     Object.values(o).forEach(spawned);
   };
   for (const file of contentFiles('sequences')) spawned(json(file.url.href));
+  // By Lunch spawns its visitors in the session module. Exercise each rebuild without a renderer.
+  const morning = new Set<string>();
+  const services = { npcs: {
+    actor: () => null,
+    command: (action: string, args: { npc: string }) => { if (action === 'spawn') morning.add(args.npc); },
+  } } as unknown as SessionServices;
+  for (const mina_stage of stages) createCast(services, new Morning(() => ({ mina_stage }))).rebuild();
+  assert.deepEqual(npcCandidatesForSpeaker('mina', 'mina_morning'), []);
+  assert.deepEqual(npcCandidatesForSpeaker('mina', 'stairwell'), ['mina']);
+  assert.deepEqual(npcCandidatesForSpeaker('player', 'mina_morning'), ['jay']);
   const missing: string[] = [];
   for (const file of contentFiles('dialogue')) {
     const data = json(file.url.href) as { lines?: Array<{ id: string; speaker: string; channel: string }> };
     for (const line of data.lines ?? []) {
-      if (line.channel !== 'local' || DISEMBODIED.has(line.speaker)) continue;
-      if (!npcCandidatesForSpeaker(line.speaker).some((id) => npcIds.has(id))) missing.push(`${line.id} (${line.speaker})`);
+      if (line.channel !== 'local') continue;
+      const isMorning = file.name === 'by_lunch.json';
+      if (isMorning ? line.speaker === 'mina' : DISEMBODIED.has(line.speaker)) continue;
+      const candidates = npcCandidatesForSpeaker(line.speaker, isMorning ? 'mina_morning' : null);
+      if (!candidates.some(id => (isMorning ? morning : npcIds).has(id))) missing.push(`${line.id} (${line.speaker})`);
     }
   }
   assert.deepEqual(missing, [], `local lines whose speaker has no NPC: ${missing.join(', ')}`);

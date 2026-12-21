@@ -8,7 +8,7 @@ import { levelFileIds, readLevel, readLevelParts } from './readLevel.ts';
 
 test('each lazy level imports exactly the definitions read from disk, in either reader', () => {
   for (const [id, episode] of Object.entries({
-    slice01: 'ep01', research_wing: 'ep02',
+    slice01: 'ep01', research_wing: 'ep02', mina_morning: 'ep03', stairwell: 'ep03',
     josh_evening: 'ep04', upper_deck: 'ep04', south_line: 'ep05',
   })) {
     const parts = readLevelParts(id);
@@ -19,6 +19,44 @@ test('each lazy level imports exactly the definitions read from disk, in either 
     const browser = assembleLevel({ ...parts, getDefinition(file) { used.add(file); return imports(file); } });
     assert.deepEqual(browser, readLevel(id), id);
     assert.deepEqual([...used].sort(), files.map(m => m[2]).sort(), id);
+  }
+});
+
+test('the morning route shares shells while the other visits retain their own gates and encounters', () => {
+  const morning = readLevel('mina_morning') as LevelData;
+  const get = (level: LevelData, id: string) => level.rooms.find(room => room.id === id)!;
+  const admin = readLevel('slice01') as LevelData;
+  const upper = readLevel('upper_deck') as LevelData;
+  const later = readLevel('stairwell') as LevelData;
+  for (const room of morning.rooms) {
+    if (room.id === 'MSTAFF' || room.id === 'MCAR') continue;
+    const other = get(room.id.startsWith('R') ? admin : room.id.startsWith('U') ? upper : later, room.id);
+    assert.ok(room.location && room.location === other.location, room.id);
+    assert.deepEqual(room.layout!.cells, other.layout!.cells);
+    assert.ok(!room.spawns?.length && !room.triggers?.length && !room.npcs?.length);
+    for (const prop of room.props ?? []) {
+      assert.ok(!['blood_decal', 'signals_pistol', 'signals_seated'].includes(prop.kit));
+      assert.notEqual(prop.params?.doc, 'ep03_waiting_signin');
+    }
+  }
+  for (const [visit, room] of [[admin, 'R14b'], [upper, 'U06']] as const) {
+    const reader = (data: LevelData) => get(data, room).props!.find(p => p.member === 'staff_door')!;
+    assert.equal(reader(visit).params?.staff, false);
+    assert.equal(reader(morning).params?.staff, true);
+    assert.ok(!visit.rooms.some(r => r.id === 'MSTAFF'));
+  }
+  for (const id of ['D_U16_U03', 'D_U16_U17', 'D_U17_U18']) {
+    assert.equal(morning.doors.find(d => d.id === id)?.state, 'open');
+    assert.equal(upper.doors.find(d => d.id === id)?.state, 'locked');
+  }
+  assert.ok(morning.checkpoints.every(c => c.scripted));
+  assert.ok(!morning.rooms.some(r => r.id === 'H02_hale_booth'));
+  for (const visit of [admin, readLevel('research_wing') as LevelData]) {
+    const hall = get(visit, 'R16b');
+    assert.ok(hall.anchors!.some(a => a.id === 'r16_lobby_bulkhead'));
+    assert.ok(hall.pieces.some(p => p.kit.startsWith('wall_') && !p.rot &&
+      (p.cells ?? []).some(([x, , z]) => x === 17 && z === 6)), 'the lobby end has an intact wall');
+    assert.ok(!visit.doors.some(d => d.between.includes('R16b') && d.between.includes('S01')));
   }
 });
 

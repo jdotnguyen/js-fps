@@ -1,0 +1,16 @@
+{
+  "id": "B01_skybridge",
+  "location": "thalassa/skybridge",
+  "visibleFrom": [
+    "E03_front_office",
+    "E02_signals_exchange",
+    "H01_relay_gallery"
+  ],
+  "changes": [
+    {
+      "target": "aftermath",
+      "reason": "Before the alarm and the evacuation",
+      "state": "missing"
+    }
+  ]
+}

@@ -51,6 +51,8 @@ On second use, move the common room into `src/data/locations/<station>/<place>.j
 
 Use `connectedPieces` on a boundary for structure such as the stairs to a raised threshold. A prop can list boundary keys in `connections` to receive their connected states as boolean parameters. Group structural extensions and props when they must disappear together. For example, `closedTrack` includes the end of the rails, its ceiling, the opaque bore and its collision. Episode 2 removes the group because the playable override tunnel owns that space. Test the approach from both sides, including any collision that projects into a neighbour.
 
+When several props listen to the same event channel, one prop owns `params.id`. Set `params.listenTo` on the others to its member key. They receive the owner's bound id when the location loads. The Relay gallery monitor, tally and camera bank use this arrangement.
+
 Give each shared light a `mount` such as `{"source":"ceiling@20,8/0","emitter":0,"kind":"ceiling"}`. A tile source uses its kit, original grid coordinates and rotation. A prop source uses its member key. Emitters count from zero within the source. Legacy standalone lights still take `slot`. A local `ambience` change needs a sound and story reason, for example when a crowd has left.
 
 A reusable assembly lives in `src/data/prefabs/<key>.json`. A placement in props such as `{"prefab":"table","key":"work","pos":[1,0,0],"rot":90}` rotates the assembly and its anchors about local Y before translating them in metres. Prefabs contain leaf props, lights and anchors. Each member needs a stable key or id. Do not nest assemblies. See `src/data/levels/locations.test.ts` for worked examples.

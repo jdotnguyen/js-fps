@@ -212,35 +212,10 @@
         "shownWhen": "rounds_done",
         "swapUnseen": true
       },
-      { "key": "bar_breakfast_1", "kit": "commons_breakfast_plate", "pos": [21.47, 0.765, 19.14], "rot": 90 },
-      { "key": "bar_breakfast_2", "kit": "commons_breakfast_plate", "pos": [21.86, 0.765, 19.57] },
-      { "key": "bar_breakfast_3", "kit": "commons_breakfast_plate", "pos": [21.43, 0.765, 19.96], "rot": 270 },
-      { "key": "window_breakfast", "kit": "commons_breakfast_plate", "pos": [20.78, 0.765, 22.13], "rot": 180 },
-      { "key": "aisle_breakfast", "kit": "commons_breakfast_plate", "pos": [26.26, 0.765, 16.94], "rot": 180 },
-      { "key": "lounge_breakfast_1", "kit": "commons_breakfast_plate", "pos": [26.64, 0.765, 19.53], "rot": 180 },
-      { "key": "lounge_breakfast_2", "kit": "commons_breakfast_plate", "pos": [27.45, 0.765, 19.57] },
-      { "key": "pass_breakfast", "kit": "commons_breakfast_plate", "pos": [30.57, 0.765, 17.2], "rot": 270 },
-      {
-        "key": "galley_hatch_1",
-        "kit": "galley_hatch",
-        "pos": [30.3, 0, 13.7]
-      },
       {
         "key": "commons_reading_lamp_2",
         "kit": "commons_reading_lamp",
         "pos": [30, 0.44, 23.9]
-      },
-      {
-        "key": "wall_screen_3",
-        "kit": "wall_screen",
-        "pos": [33.69, 0, 23.6],
-        "rot": 90,
-        "params": {
-          "id": "commons_tv",
-          "width": 2.2,
-          "channel": "commons",
-          "state": "on"
-        }
       },
       {
         "key": "map_station_4",

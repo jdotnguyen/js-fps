@@ -1920,7 +1920,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const speakerNpcId = (speaker: string): string | null => {
       const held = pooledVoice.get(speaker);
       if (held && npcs!.has(held)) return held;
-      const options = npcCandidatesForSpeaker(speaker).filter((id) => npcs!.has(id));
+      const options = npcCandidatesForSpeaker(speaker, levelId).filter((id) => npcs!.has(id));
       if (options.length <= 1) return options[0] ?? null;
       let best: string | null = null;
       let bestD = Infinity;
@@ -1947,7 +1947,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const id = speakerNpcId(speaker);
       return id ? (npcs!.actor(id, false)?.body ?? null) : null;
     });
-    const talkerId = (speaker: string): string | null => (speaker === 'player' ? 'player' : speakerNpcId(speaker));
+    const talkerId = (speaker: string): string | null => speakerNpcId(speaker) ?? (speaker === 'player' ? 'player' : null);
     const addresseeId = (to: string | undefined): string | null => {
       if (!to) return null;
       if (to === 'player') return 'player';

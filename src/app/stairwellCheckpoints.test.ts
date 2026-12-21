@@ -127,10 +127,10 @@ function setup(anchor?: SetPieceLevel['anchor']) {
 
 const near = (a: THREE.Vector3, b: THREE.Vector3): boolean => a.distanceTo(b) < 1e-6;
 
-test('continuing Episode 2 replaces its end save before the first encounter and never replays the card on restart', (t) => {
+test('the first live inspection replaces the bridge save and never replays the card on restart', (t) => {
   const h = setup();
   t.after(h.dispose);
-  const episode = episodeValidator('ep03', new Set([LEVEL.id]))(episodeJson, 'ep03/episode.json');
+  const episode = episodeValidator('ep03', new Set([episodeJson.level, LEVEL.id]))(episodeJson, 'ep03/episode.json');
   const end = { ...h.game.snapshot('auto'), episode: 'ep02', level: 'research_wing', next: episode.id, flags: { slice_done: true } };
   h.saves.write(end);
   assert.equal(resumeChoice(end, [episode]).kind, 'continue');
@@ -142,11 +142,15 @@ test('continuing Episode 2 replaces its end save before the first encounter and 
   } as unknown as GameHostDeps);
   const seq = new SequenceManager(host, validateSequences({ 'stairwell_opening.json': opening }));
   t.after(() => seq.dispose());
-  h.game.startNextEpisode(end);
+  const bridge = { ...end, next: null, episode: episode.id, level: episode.level! };
+  h.saves.write(bridge);
+  h.game.startNextLevel(bridge);
+  assert.equal(h.saves.read(end.slot, 'auto').data!.level, bridge.level);
   h.chase.update?.(1 / 60, h.feet);
   const initial = h.saves.read(end.slot, 'auto').data!;
   assert.equal(initial.episode, episode.id);
-  assert.equal(initial.level, episode.level);
+  assert.equal(initial.level, LEVEL.id);
+  assert.ok(episode.additionalLevels?.some(v => v.level === initial.level));
   assert.equal(initial.next, null);
   assert.equal(initial.checkpoint, 'cp_stairwell_start');
   assert.equal(initial.flags.slice_done, undefined);

@@ -1,0 +1,14 @@
+{
+  "id": "E04_waiting_room",
+  "location": "thalassa/waiting-room",
+  "visibleFrom": [
+    "E02_signals_exchange"
+  ],
+  "changes": [
+    {
+      "target": "aftermath",
+      "reason": "Before the alarm and the evacuation",
+      "state": "missing"
+    }
+  ]
+}

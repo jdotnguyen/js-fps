@@ -9,5 +9,12 @@ export default assembleLevel({
     '../../../../locations/thalassa/departure-boarding-bay.json',
     '../../../../locations/thalassa/upper-deck-access.json',
     '../../../../locations/thalassa/commons.json',
+    '../../../../locations/thalassa/muster.json',
+    '../../../../locations/thalassa/security-hall.json',
+    '../../../../locations/thalassa/security-room.json',
+    '../../../../locations/thalassa/crew-quarters.json',
+    '../../../../locations/thalassa/operations.json',
+    '../../../../locations/thalassa/rail-walkway.json',
+    '../../../../locations/thalassa/lift-01-landing.json',
   ], { eager: true, import: 'default' })),
 });
