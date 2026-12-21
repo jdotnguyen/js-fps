@@ -20,6 +20,20 @@ What a body holds in the right hand follows its pose (`src/actors/heldProps.ts`,
 - **Scanning wand** (`*_wand` poses): a radius wrap round its handle.
 - **Pistol** (Giles, squad-sidearms). The same prop stays on his right hand through lowered carry, aim and reload. It appears or disappears halfway through a blend to or from empty hands. Its model is `public/assets/models/weapons/squad_pistol.glb`, prepared by `scripts/import-squad-pistol.mjs`. The `grip` marker anchors both hands. The `muzzle` and `ejectPort` markers locate the shot effects and brass. The `slide` animates independently.
 
+### Reviewing seated crew and meals
+
+Use the sandbox to inspect the arm and hand from both sides at quarter speed. Check table contact and the timing of ambient gestures in [the Commons](PLAYTEST.md#commons-breakfast), where the seat, furniture colliders and conversation are present.
+
+| Seat | Hold pose | Gesture | Commons actors |
+| --- | --- | --- | --- |
+| Dining chair | `sit_chair_toast` | `sit_chair_toast_bite` | `diner_6` and `diner_7` |
+| Dining chair | `sit_chair_mug` | `sit_chair_mug_drink` | `diner_3` and `tea_1` |
+| Sofa | `sit_sofa_mug` | `sit_sofa_mug_drink` | `crew_3` |
+
+Keep the seat's `spot` and assign the hold as the actor's `pose`. The ambient gesture chooses the raised variant. Ordinary chair, stool and sofa poses leave both hands available. [seatedHands.ts](../src/actors/seatedHands.ts) fits each palm to the visible mesh, finds a reachable tabletop or counter, and falls back to the moving thigh. Check the skin at the heel of the palm and the fingertips. Wrist position alone can hide a gap.
+
+For toast, compare the wrist with the forearm throughout the lift. The elbow should carry the hand up while the diner dips their head. The thumb and index finger should pinch the lower part of the slice. The `npc02` and `office1` scans lack separate finger joints. [heldProps.ts](../src/actors/heldProps.ts) fits the slice to each hand and [toastGrip.ts](../src/actors/toastGrip.ts) curls the fingers on that instance until release. Check both fits again if the models change. For coffee, follow the near rim to the lower lip and check that the cup returns upright.
+
 ### Reviewing Giles's hands
 
 1. For the lowered pose, use an Episode 1 scratch playtest with `&jump=r06` or `&jump=r06_entry` for more approach time. Dismiss any tutorial cards as they appear. If the jump leaves the squad behind, face the far door and run `__scene.squad().regroup()` in the debug console. Before approaching the panel, inspect Giles from above and either side. His right index should follow the visible contour and his left hand should stay against the right through breathing, steps and turns. Okafor stays unarmed in game.

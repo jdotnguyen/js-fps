@@ -60,6 +60,11 @@ When the right hand holds a prop, a calm line SHALL gesture with the free left f
 - **THEN** its left forearm gestures and its left upper arm stays within 6° of its idle pose
 - **AND** its right arm gains no speech gesture and the mug stays within 10° of vertical
 
+#### Scenario: A seated diner answers with food in hand
+- **WHEN** a diner holding toast or coffee in the right hand speaks a calm line
+- **THEN** the left hand can lift from its support to gesture and settles back afterwards
+- **AND** the right hand keeps its grip while the meal gesture pauses
+
 ### Requirement: Heightened lines keep their full gestures
 Lines with emote `urgent`, `alarmed`, `pained`, `dread` or `scream` SHALL keep their generated whole-arm gestures. They are unaffected by the calm-line rules, but like every line they get no arm motion from a talk capture.
 

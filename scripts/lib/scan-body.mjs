@@ -1352,8 +1352,7 @@ export async function packBody({ dst, meshName, materialName, generator, extras,
   const ibm = new Float32Array(names.length * 16);
   names.forEach((n, i) => ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -J[n][0], -J[n][1], -J[n][2], 1], i * 16));
   const ibmAcc = acc(addRaw(ibm), 5126, 'MAT4', names.length);
-  const colorView = addRaw(color);
-  const normalView = addRaw(normal);
+  const images = [color, ...(normal ? [normal] : [])].map((bytes) => ({ bufferView: addRaw(bytes), mimeType: 'image/webp' }));
 
   const boneIndex = new Map(names.map((n, i) => [n, i]));
   const nodes = names.map((n) => {
@@ -1378,11 +1377,11 @@ export async function packBody({ dst, meshName, materialName, generator, extras,
       name: materialName,
       ...(doubleSided ? { doubleSided: true } : {}),
       pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.8 },
-      normalTexture: { index: 1 },
+      ...(normal ? { normalTexture: { index: 1 } } : {}),
     }],
     samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }],
-    textures: [0, 1].map((source) => ({ sampler: 0, extensions: { EXT_texture_webp: { source } } })),
-    images: [{ bufferView: colorView, mimeType: 'image/webp' }, { bufferView: normalView, mimeType: 'image/webp' }],
+    textures: images.map((_, source) => ({ sampler: 0, extensions: { EXT_texture_webp: { source } } })),
+    images,
     accessors,
     bufferViews: views,
     buffers: [{ byteLength: packed }, { byteLength: raw, extensions: { EXT_meshopt_compression: { fallback: true } } }],

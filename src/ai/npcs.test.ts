@@ -827,6 +827,31 @@ test('no brief crossing (keep-crossed-arms): standing and seated NPCs left for f
   }
 });
 
+test('ambient diners wait for their line to finish, take a bite or sip, then return to their seated hold', () => {
+  const { npcs } = setup();
+  const meals = ['sit_chair_mug', 'sit_chair_toast', 'sit_sofa_mug'];
+  npcs.spawnFromLevel(meals.map((pose, i) => ({ id: pose, pose, look: 'crew', pos: new THREE.Vector3(0, 0, -4 + i * 3), yaw: 0 })));
+  const raised = new Set<string>();
+  const returned = new Set<string>();
+  try {
+    for (const pose of meals) npcs.actor(pose)!.body.speak('Morning.', null, 9);
+    for (let frame = 0; frame < 16 * 30; frame++) {
+      npcs.update(1 / 30, null);
+      for (const pose of meals) {
+        const body = npcs.actor(pose)!.body;
+        const toast = pose.endsWith('_toast');
+        assert.equal(body.holding, toast ? 'toast' : 'mug');
+        if (body.speaking) assert.equal(body.poseName, pose);
+        if (body.poseName === pose + (toast ? '_bite' : '_drink')) raised.add(pose);
+        else if (raised.has(pose) && body.poseName === pose) returned.add(pose);
+      }
+    }
+    assert.deepEqual(returned, new Set(meals));
+  } finally {
+    npcs.dispose();
+  }
+});
+
 test('spawn can lay down a body: a dead, posed corpse, replaced by a second spawn (ep02-josh-death D7)', async () => {
   const { npcs } = setup();
   await npcs.command('spawn', { npc: 'body', kind: 'lab', at: [0, 0, 2], pose: 'corpseWallSlump', dead: true, blood: true });

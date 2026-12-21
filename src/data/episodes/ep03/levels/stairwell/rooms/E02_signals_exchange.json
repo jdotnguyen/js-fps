@@ -869,7 +869,7 @@
     {
       "id": "signals_staff_8",
       "look": "exec",
-      "model": "office1",
+      "model": "npc13",
       "at": [
         -10.12,
         32.032,
@@ -996,7 +996,7 @@
       "variant": "shambler",
       "yaw": 91,
       "look": "exec",
-      "model": "office1",
+      "model": "npc13",
       "start": "rise",
       "pose": "corpseProneFold",
       "blood": "heavy",

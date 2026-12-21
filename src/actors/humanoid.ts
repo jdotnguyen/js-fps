@@ -36,7 +36,8 @@ import { contactBodies, type ContactSample } from '../render/contactShadows.ts';
 import { bandageGeometry, bandageMaterial } from './bandage.ts';
 import { dressWorkwear } from './workwear.ts';
 import { WorkwearMotion } from './workwearMotion.ts';
-import { gripFrameFor, HELD_GRIP_RADIUS,heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, wandGripFrameFor, type HeldItem } from './heldProps.ts';
+import { gripFrameFor, HELD_GRIP_RADIUS, heldDuringBlend, heldItemFor, heldTiltFor, levelHeld, makeHeld, MOUTH_IN_HEAD, mouthFromJaw, MUG_RIM, pistolGripFrameFor, TOAST_BITE, wandGripFrameFor, type HeldItem } from './heldProps.ts';
+import { curlToastFingers, TOAST_RAISED, TOAST_REST } from './toastGrip.ts';
 import { isCarryPose, PistolSupport } from './pistolSupport.ts';
 import { AIM_CLAMP, aimSwing, ARM_AIM_CLAMP, ARM_AIM_EASE, MUZZLE_FLASH_TIME, pistolParts, SLIDE_CYCLE, slideOffset, type HeldPistolParts } from './squadPistol.ts';
 import { settleUprightTurn, Spring1D, stepUprightTurn, type UprightTurnState } from './springs.ts';
@@ -578,14 +579,20 @@ export class Humanoid {
 
   /** Show one held item (making it on first use) and hide the rest. */
   private showHeld(item: HeldItem | null): void {
+    if (this.heldNow !== item) {
+      this.releaseToast?.();
+      this.releaseToast = item === 'toast'
+        ? curlToastFingers(this.meshes, this.bindJoint.get('hand_R')!, this.geo.scale.y, this.modelId)
+        : undefined;
+    }
     this.heldNow = item;
     if (item && !this.heldItems.has(item)) {
       // A mug, pistol, or wand in a hand with finger bones: its rig's own grip frame and the wrap solved for it.
-      this.solvedGrips[item] = heldGripFor(this.geo.handBones, item);
+      if (item !== 'toast') this.solvedGrips[item] = heldGripFor(this.geo.handBones, item);
       const grip =
         this.solvedGrips[item]?.frame ??
         (item === 'pistol' ? pistolGripFrameFor(this.geo.handBones) : item === 'wand' ? wandGripFrameFor(this.geo.handBones) : null);
-      const mesh = makeHeld(item, grip);
+      const mesh = makeHeld(item, grip, this.modelId);
       this.heldItems.set(item, mesh);
       this.bones.hand_R.add(mesh);
     }
@@ -683,8 +690,9 @@ export class Humanoid {
   speak(text: string, emote: Emote | null, duration: number, seed = text, loudness?: LoudnessEnvelope): void {
     if (this.state !== 'alive' || this.infectionLevel >= 1) return;
     const plan = planSpeech(text, emote, duration, seed);
-    // Gesture with the free left hand while the right holds a mug or radio.
-    if (heldItemFor(this.idlePose) === 'mug' || this.carrying()?.userData['item'] === 'station_radio') plan.side = 1;
+    // Gesture with the free left hand during meals or while holding the radio.
+    const item = heldItemFor(this.idlePose);
+    if (item === 'mug' || item === 'toast' || this.carrying()?.userData['item'] === 'station_radio') plan.side = 1;
     this.animator.speak(plan);
     if (this.kill?.screamJaw && emote === 'scream' && loudness) this.animator.screamLine(loudness);
     else this.animator.endScream();
@@ -1986,6 +1994,9 @@ export class Humanoid {
     const supportBlocked = !!(ikTargetL || ikTargetR || this.reacting || this.latchReach || this.latchW > 0 || this.kill || this.floorFix || this.transformAnim);
     const supportAvailable = !!this.pistolSupport && uprightAlive && !this.armUnavailable('L') && !this.armUnavailable('R');
     const supportLeft = supportAvailable && !supportBlocked && !!this.pistol && isCarryPose(this.poseName);
+    const seatedRest = handContactEligible && this.spec.role === 'npc' && this.speed <= 0.1 && !this.reacting
+      ? this.animator.seatedRest : 0;
+    const gesture = this.animator.speechPrimarySide;
     this.limbContact.solve({
       group: this.group,
       bones: this.bones,
@@ -2000,6 +2011,11 @@ export class Humanoid {
       enabled: handContactEligible,
       dt,
       keepElbows: this.animator.armsPlaced,
+      parts: this.geo.parts,
+      restL: seatedRest && !this.handProps.L && !this.armUnavailable('L')
+        ? seatedRest * (gesture === 'L' ? 1 - this.animator.speechWeight : 1) : 0,
+      restR: seatedRest && !this.handProps.R && !this.heldNow && !this.armUnavailable('R')
+        ? seatedRest * (gesture === 'R' ? 1 - this.animator.speechWeight : 1) : 0,
     });
     this.handPhysics.update({
       supportLeft,
@@ -2035,13 +2051,14 @@ export class Humanoid {
       clipFingers: this.animator.clipFingers,
       clipFingerWeight: this.animator.clipFingerW,
       // Solved contact wrap for mug, pistol, and wand when finger bones exist; radius fallback only for hands without solved grip.
-      heldRadiusR: this.heldNow === 'wand' && !this.solvedGrips.wand ? HELD_GRIP_RADIUS.wand : null,
+      heldRadiusR: this.heldNow === 'toast' ? HELD_GRIP_RADIUS.toast :
+        this.heldNow === 'wand' && !this.solvedGrips.wand ? HELD_GRIP_RADIUS.wand : null,
       heldGripR: this.heldNow ? this.solvedGrips[this.heldNow] : this.carriedWrapR,
     });
     this.bladeArm?.keep();
     this.keepHandsOffFloor(dt);
     this.updateLatchReach(dt);
-    this.levelHeldMug(dt);
+    this.levelHeldMeal(dt);
     this.aimHeldPistol(dt);
     this.pistolSupport?.update({
       profile: this.spec.profile,
@@ -2180,18 +2197,27 @@ export class Humanoid {
   private readonly towardFace = new THREE.Vector3();
 
   /**
-   * Keep a held mug upright, or tipped toward the face in a drink pose (held-props spec, upright-mug-grip D3), by swinging the
-   * right hand after everything else has moved it (pose, hold clip, contact, wrist springs, speech).
+   * Seated meals follow the arm blend so an interrupted
+   * lift can reverse partway through. Other mug poses use the leveling spring (upright-mug-grip D3).
    */
-  private levelHeldMug(dt: number): void {
-    const mug = this.heldNow === 'mug' ? this.heldItems.get('mug') : undefined;
+  private levelHeldMeal(dt: number): void {
+    const item = this.heldNow;
+    const toast = item === 'toast';
+    const prop = toast || item === 'mug' ? this.heldItems.get(item) : undefined;
     const limpR = !this.limbAttached('R', true) || this.animator.limp.has(JOINT_INDEX.hand_R) || this.animator.limp.has(JOINT_INDEX.foreArm_R);
-    if (!mug?.visible || this.state !== 'alive' || limpR) {
+    if (!prop?.visible || this.state !== 'alive' || limpR) {
       this.heldTiltReady = false;
       return;
     }
-    const want = heldTiltFor(this.animator.poseName);
-    if (!this.heldTiltReady) {
+    if (toast) {
+      this.heldTiltReady = false;
+      this.reachToMouth(prop, 0, this.animator.mealReach, true);
+      return;
+    }
+    const seated = /^sit_.*_mug(?:_drink)?$/.test(this.animator.poseName);
+    const lift = seated ? this.animator.mealReach : 0;
+    const want = seated ? lift * heldTiltFor('drink') : heldTiltFor(this.animator.poseName);
+    if (!this.heldTiltReady || seated) {
       this.heldTilt.reset(want);
       this.heldTiltReady = true;
     } else if (dt > 0) {
@@ -2200,9 +2226,9 @@ export class Humanoid {
     // From in front of the body back toward the face (the body faces -Z).
     this.towardFace.set(0, 0, 1).applyQuaternion(this.group.quaternion);
     const tilt = Math.max(0, this.heldTilt.value);
-    this.heldSwing = levelHeld(this.bones.hand_R, mug, tilt, this.towardFace);
-    const reach = THREE.MathUtils.clamp(tilt / heldTiltFor('drink'), 0, 1);
-    if (reach > 0.01) this.reachMugToMouth(mug, tilt, reach);
+    this.heldSwing = levelHeld(this.bones.hand_R, prop, tilt, this.towardFace);
+    const reach = seated ? lift : THREE.MathUtils.clamp(tilt / heldTiltFor('drink'), 0, 1);
+    if (reach > 0.01) this.reachToMouth(prop, tilt, reach, false);
   }
 
   /** This body's mouth in its head bone's frame (measured from its jaw mesh once, on first use). */
@@ -2216,10 +2242,10 @@ export class Humanoid {
   private readonly reachTmp = { mouth: new THREE.Vector3(), rim: new THREE.Vector3(), up: new THREE.Vector3(), side: new THREE.Vector3(), target: new THREE.Vector3(), elbow: new THREE.Vector3(), handQ: new THREE.Quaternion(), parentQ: new THREE.Quaternion() };
 
   /**
-   * Drink poses (upright-mug-grip D3c): move the leveled mug so its rim is at the mouth, solving the right arm with two-bone IK
-   * (the elbow keeps its side) and keeping the hand's leveled orientation. `weight` blends from the authored arm (0) to the reach (1).
+   * Bring the rim or crust to the lips with two-bone IK.
+   * `weight` blends the mug's arm pose or advances the toast along its arc.
    */
-  private reachMugToMouth(mug: THREE.Object3D, tilt: number, weight: number): void {
+  private reachToMouth(prop: THREE.Object3D, tilt: number, weight: number, toast: boolean): void {
     const t = this.reachTmp;
     const hand = this.bones.hand_R;
     const upper = this.bones.upperArm_R;
@@ -2227,26 +2253,43 @@ export class Humanoid {
     this.group.updateMatrixWorld(true);
     // The mouth, a little in front of the lips.
     this.bones.head.localToWorld(this.mouthInHead(t.mouth));
-    t.mouth.addScaledVector(this.towardFace, -0.015);
-    // The rim point nearest the face, on the leveled mug.
-    const e = mug.matrixWorld.elements;
-    t.up.set(e[4]!, e[5]!, e[6]!);
-    const worldScale = t.up.length();
-    t.up.divideScalar(worldScale);
-    t.side.copy(this.towardFace).addScaledVector(t.up, -this.towardFace.dot(t.up));
-    if (t.side.lengthSq() < 1e-8) return;
-    t.side.normalize();
-    mug.localToWorld(t.rim.set(0, MUG_RIM.y, 0)).addScaledVector(t.side, MUG_RIM.r * worldScale);
-    // Where the hand must go for that rim to sit at the mouth.
-    hand.getWorldPosition(t.target).add(t.mouth).sub(t.rim);
-    hand.getWorldQuaternion(t.handQ);
-    lower.getWorldPosition(t.elbow);
-    solveTwoBone(upper, lower, hand, t.target, t.elbow.addScaledVector(this.towardFace, 0.1), weight);
-    // Keep the hand's leveled orientation through the arm's new angles, then level out what the solve left.
+    if (toast) {
+      // Work back from the bite to the wrist in seat space. Levelling the
+      // slice like a mug would fold the wrist back as the forearm rises.
+      t.rim.copy(TOAST_BITE).applyMatrix4(prop.matrix).applyQuaternion(TOAST_RAISED).multiplyScalar(this.geo.scale.y);
+      this.group.worldToLocal(t.target.copy(t.mouth)).sub(t.rim);
+      t.target.y -= 0.006;
+      t.target.z -= 0.005;
+      t.target.lerp(t.side.set(0.186, 0.847, -0.355), 1 - weight);
+      t.target.z -= 0.18 * weight * (1 - weight);
+      this.group.localToWorld(t.target);
+      this.group.localToWorld(t.elbow.set(0.38, 0.45, -0.32));
+      this.group.getWorldQuaternion(t.handQ).multiply(t.parentQ.slerpQuaternions(TOAST_REST, TOAST_RAISED, weight));
+    } else {
+      t.mouth.addScaledVector(this.towardFace, -0.015);
+      // The point on the mug rim nearest the face.
+      const e = prop.matrixWorld.elements;
+      t.up.set(e[4]!, e[5]!, e[6]!);
+      const worldScale = t.up.length();
+      t.up.divideScalar(worldScale);
+      t.side.copy(this.towardFace).addScaledVector(t.up, -this.towardFace.dot(t.up));
+      if (t.side.lengthSq() < 1e-8) return;
+      t.side.normalize();
+      prop.localToWorld(t.rim.set(0, MUG_RIM.y, 0)).addScaledVector(t.side, MUG_RIM.r * worldScale);
+      hand.getWorldPosition(t.target).add(t.mouth).sub(t.rim);
+      hand.getWorldQuaternion(t.handQ);
+      if (this.animator.poseName.startsWith('sit_')) {
+        this.group.localToWorld(t.elbow.set(0.35, 0.55, -0.32));
+      } else {
+        lower.getWorldPosition(t.elbow).addScaledVector(this.towardFace, 0.1);
+      }
+    }
+    solveTwoBone(upper, lower, hand, t.target, t.elbow, toast ? 1 : weight);
+    // Preserve the intended hand orientation through the arm's new angles.
     hand.parent!.getWorldQuaternion(t.parentQ).invert();
     hand.quaternion.copy(t.parentQ.multiply(t.handQ));
     hand.updateMatrixWorld(true);
-    levelHeld(hand, mug, tilt, this.towardFace);
+    if (!toast) levelHeld(hand, prop, tilt, this.towardFace);
   }
 
   /** How far (radians) the last frame's leveling had to swing the right hand to keep the held mug at its tilt (tests). */
@@ -2268,7 +2311,7 @@ export class Humanoid {
   /** ADR-0029: a mug in the right hand while the pose is a mug or drink pose (made on first use). */
   private readonly heldItems = new Map<HeldItem, THREE.Object3D>();
   /** The solved item wrap for this body's hand, or null for a hand without finger bones. */
-  private readonly solvedGrips: Record<SolvedItem, HeldGrip | null> = { mug: null, pistol: null, wand: null };
+  private readonly solvedGrips: Record<HeldItem, HeldGrip | null> = { mug: null, pistol: null, wand: null, toast: null };
   /** What showed when the held item last changed target, and the target: a pistol swaps between them at the blend's midpoint. */
   private heldFrom: HeldItem | null = null;
   private heldTarget: HeldItem | null = null;
@@ -2277,6 +2320,7 @@ export class Humanoid {
   private heldOverride: HeldItem | null | undefined = undefined;
   /** What the right hand holds now (for the hand solver's grip). */
   private heldNow: HeldItem | null = null;
+  private releaseToast: (() => void) | undefined;
   private readonly footPlanted: [boolean, boolean] = [true, true];
   private readonly footCooldown: [number, number] = [0, 0];
   private readonly footPosTmp = new THREE.Vector3();

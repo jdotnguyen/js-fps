@@ -251,7 +251,7 @@
       ],
       "spot": "sit_chair",
       "chat": "admin_boardroom",
-      "model": "office3"
+      "model": "npc06"
     },
     {
       "id": "board_2",
@@ -263,7 +263,7 @@
       ],
       "spot": "sit_chair",
       "chat": "admin_boardroom",
-      "model": "office2"
+      "model": "npc08"
     },
     {
       "id": "board_3",
@@ -275,7 +275,7 @@
       ],
       "spot": "sit_chair",
       "chat": "admin_boardroom",
-      "model": "botanist2"
+      "model": "npc05"
     },
     {
       "id": "board_4",
@@ -287,7 +287,7 @@
       ],
       "yaw": 270,
       "chat": "admin_boardroom",
-      "model": "office1",
+      "model": "npc13",
       "pose": "idle"
     }
   ]

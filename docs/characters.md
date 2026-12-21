@@ -194,6 +194,18 @@ Use the imported cast models as visual references for scenes and concept art.
 - [August Giles](../src/data/cast/giles/body.json) wears navy mechanic’s coveralls with reflective bands around the lower legs, a navy cap and dark work boots.
 - [Dr. Tomas Okafor](../src/data/cast/okafor/body.json) is a white man with short grey hair, a grey beard and round glasses. He wears a white lab coat over a pale blue shirt and dark tie, dark trousers and brown shoes.
 
+### Background crew
+
+The station uses nine bodies from the [20 NPC Characters Pack](../CREDITS.md). Their model IDs are `npc01` through `npc06`, plus `npc08`, `npc13` and `npc15`. Assign a `model` on the individual actor and keep the existing `look`, identity and dialogue. The entries in [body-models.json](../src/data/body-models.json) have zero random spawn share.
+
+| Location | Where the model assignment belongs |
+| --- | --- |
+| Episode 1 Commons and Boardroom | The visit's cast in R02 and R14d |
+| Arrival Concourse in Episodes 1 and 2 | The shared [Arrival Concourse](../src/data/locations/thalassa/arrival-concourse.json) cast |
+| Episode 3 Signals Exchange and Front Office | Match each placed body to its floor enemy for `signals_staff_5` through `signals_staff_8` so the same person gets up |
+
+To rebuild these bodies from the original lineup GLB, run `node scripts/import-npc-pack.mjs "<path-to-glb>"` from the repository root. The [importer](../scripts/import-npc-pack.mjs) selects the nine numbered meshes, removes lineup transforms, fits the skeleton and jaw, and packs each mesh with its own WebP diffuse map in `public/assets/models/crew/npc/`. The pack has no separate normal maps. Review the arm and wrist landmarks after a source change, then run `npm test -- src/actors/crewBodies.test.ts src/actors/seatedHands.test.ts`. Keep the source credit in the catalogue, CREDITS.md and the rolls for Episodes 1–3.
+
 ## Decided
 - Okafor's platform-fire past stays as written. [Decided]
 - Priya Anand is the medic dragged away in R08. [Decided]

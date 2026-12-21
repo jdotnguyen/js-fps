@@ -70,6 +70,32 @@ When a script, sequence or task holds a character in an authored pose (for examp
 - **WHEN** a character holds a pose for which its profile names no idle clip
 - **THEN** the pose is still animated by that character's style values (tempo, fidget rate, posture), not frozen
 
+### Requirement: Seated crew rest each free hand on a reachable support
+A stationary NPC resting on a chair, stool or sofa SHALL place each free palm on a reachable table or counter in front of the seat. With no suitable surface the hand SHALL rest on the corresponding thigh. Contact SHALL account for the body's arm length and the offset from wrist to palm.
+
+#### Scenario: A diner looks across the table
+- **WHEN** a seated NPC breathes, glances or leans while resting at a reachable tabletop
+- **THEN** the visible hands remain on the surface without hovering or sinking through it
+- **AND** a hand holding a prop or following an explicit target remains free of the rest pose
+
+#### Scenario: A low table or a short reach
+- **WHEN** the table is too low or too far away for the seated NPC
+- **THEN** the palms follow the thighs through idle movement
+- **AND** standing up releases seated contact
+
+### Requirement: Ambient diners alternate between holding and eating or drinking
+Only diners assigned a meal pose SHALL cycle through its matching bite or sip at individually staggered intervals. They SHALL keep their seat and return to the same hold. A passing player SHALL NOT draw the diner's gaze away during a lift. Scripted looks and conversation targets retain priority.
+
+#### Scenario: Breakfast in the Commons
+- **WHEN** the player watches the occupied breakfast tables and sofa in R02
+- **THEN** some diners take bites, others sip from mugs, and diners without meal poses keep their usual idle gestures
+- **AND** the free hand stays supported between gestures
+
+#### Scenario: A line interrupts the lift
+- **WHEN** a diner starts speaking during a bite or sip
+- **THEN** the arm returns smoothly from its current position to the hold
+- **AND** chewing stops and no new lift starts while the diner speaks
+
 ### Requirement: Captured motion is not buried under generated motion
 A character playing a clip from its own profile SHALL keep the clip's arm, hand and head motion readable. The procedural arm, fidget and breathing layers SHALL be reduced on that body so they add to the capture and do not replace it. Talk clips are the exception (spec `speech-acting`): they move only the trunk, never the arms, and a calm line's forearm gesture plays at full strength. Giles keeps his captured arms.
 

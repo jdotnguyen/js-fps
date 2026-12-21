@@ -512,6 +512,27 @@ export class Animator {
     return this.blendT;
   }
 
+  /** Keep contact through seated glances, releasing it for authored actions and stand-up blends. */
+  get seatedRest(): number {
+    const rest = /^sit_(?:chair|stool|sofa)(?:_(?:glance(?:_other)?|look_down|lean|hands|mug(?:_drink)?|toast(?:_bite)?))?$/;
+    const to = rest.test(this.to.name);
+    if (this.blendT >= 1) return Number(to);
+    const from = rest.test(this.from.name);
+    if (from === to) return Number(to);
+    return THREE.MathUtils.smoothstep(to ? this.blendT : 1 - this.blendT, 0.48, 1);
+  }
+
+  /** Synchronise the last part of a seated lift with the arm blend in both directions. */
+  get mealReach(): number {
+    const raised = /_(?:toast_bite|mug_drink)$/;
+    const t = THREE.MathUtils.smoothstep(this.blendT, 0, 1);
+    return THREE.MathUtils.lerp(this.mealFrom, Number(raised.test(this.to.name)), t);
+  }
+
+  private mealFrom = 0;
+  private biteTime = 0;
+  private chewTime = 0;
+
   get sequencePlaying(): boolean {
     return this.seq !== null;
   }
@@ -1157,6 +1178,20 @@ export class Animator {
       // damped under the body's own clips the way the whole-arm gestures of heightened lines are.
       if (this.speech?.style.forearmOnly && !this.twitchy) this.armScale = 1;
       this.updateSpeech(dt);
+      if (this.to.name === 'sit_chair_toast_bite' && !this.speaking) {
+        const lift = this.mealReach;
+        // Open on approach, then bite down while the crust is still at the lips.
+        this.biteTime = lift >= 0.99 ? this.biteTime + dt : 0;
+        const close = THREE.MathUtils.smoothstep(this.biteTime, 0.04, 0.21);
+        this.add('jaw', (-12 + 9 * close) * THREE.MathUtils.smoothstep(lift, 0.55, 0.95), 0, 0);
+        if (this.biteTime > 0) this.chewTime = 1.6;
+      } else if (this.chewTime > 0) {
+        if (this.speaking || this.to.name !== 'sit_chair_toast') this.chewTime = 0;
+        this.chewTime = Math.max(0, this.chewTime - dt);
+        const chew = 0.5 + 0.5 * Math.cos(this.chewTime * Math.PI * 3.75);
+        const release = THREE.MathUtils.smoothstep(this.chewTime, 1.42, 1.6);
+        this.add('jaw', -THREE.MathUtils.lerp(7 * chew, 3, release) * Math.min(1, this.chewTime * 4), 0, 0);
+      }
     }
     this.armScale = 1;
     this.updateLook(dt);
@@ -1330,6 +1365,7 @@ export class Animator {
   }
 
   private startBlend(target: CompiledPose, dur: number): void {
+    this.mealFrom = this.mealReach;
     copyPose(this.current, this.from);
     this.from.name = this.to.name;
     this.to = target;

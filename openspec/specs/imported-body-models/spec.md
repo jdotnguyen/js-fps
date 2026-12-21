@@ -6,6 +6,18 @@ Turns imported character models (rigged models and unrigged scans) into skinned 
 
 ## Requirements
 
+### Requirement: Station crew can use individually assigned low-poly bodies
+The nine selected bodies from the 20 NPC Characters Pack SHALL be available as explicit crew model overrides. Each SHALL retain its own diffuse map, map onto the shared skeleton, stand upright facing `-Z`, and keep its head and limb pieces within the crowd budget of fewer than 30,000 prepared triangles per body. They SHALL have no random spawn share.
+
+#### Scenario: A crowd member has a model override
+- **WHEN** a room or a shared location assigns a pack body to a crew member
+- **THEN** the actor uses that body with its existing identity, placement and dialogue
+- **AND** the assignment does not change the default body for other actors with the same look
+
+#### Scenario: A fallen member of the Signals staff rises
+- **WHEN** an inactive floor enemy takes over from the corresponding placed body
+- **THEN** both appearances use the same model and clothing
+
 ### Requirement: Scan bodies move their arms without dragging the torso
 A body built from an unrigged scan SHALL skin each arm (upper arm, forearm, hand) separately from the torso below the shoulder. No triangle SHALL join an arm-weighted vertex to a torso-weighted vertex, and arm and torso weights SHALL NOT blend below the armpit.
 
@@ -58,7 +70,11 @@ A scan body SHALL weight the mouth, lips, chin and jaw line only to the head and
 - **THEN** the lower lip and chin follow the jaw and the upper lip stays with the head
 
 ### Requirement: Every named character's body has finger and twist bones
-The body of every named character SHALL carry weighted finger bones (three per finger, two for the thumb, or one bone per finger where the scan's fingers are fused) and a twist bone in each forearm. Scan bodies prepared on the 24-bone rig SHALL gain these bones when they are prepared. Unnamed crew bodies MAY keep the thinner rig, and so MAY a named character whose scan fuses each hand into a fist or a glove that finger bones would tear (Ruiz, Sung, and Jay, whose gloves are modelled half-curled).
+Named characters SHALL have weighted finger bones (three per finger and two per thumb, or one per digit for fused fingers) and a twist bone in each forearm. Preparation SHALL add these bones to 24-bone scans. Unnamed crew and characters whose fused fists or gloves would tear MAY keep the simpler rig.
+
+#### Scenario: Hands without individual finger joints
+- **WHEN** a pack crew member or a character with fused fists or half-curled gloves such as Ruiz, Sung or Jay uses the simpler rig
+- **THEN** the hand can follow the wrist without adding finger bones
 
 #### Scenario: Rig check
 - **WHEN** the prepared body of each named character with a hand rig is checked

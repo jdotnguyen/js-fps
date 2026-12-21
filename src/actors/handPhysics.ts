@@ -755,7 +755,7 @@ export class HandPhysicsSolver {
       const wx = THREE.MathUtils.clamp(st.wristSpring.x.value, -MAX_WRIST_PITCH, MAX_WRIST_PITCH) * (1 - Math.max(st.ikAlignW, contactW) * 0.65);
       const wy = THREE.MathUtils.clamp(st.wristSpring.y.value, -MAX_WRIST_TWIST, MAX_WRIST_TWIST) * (1 - Math.max(st.ikAlignW, contactW) * 0.65);
       const wz = THREE.MathUtils.clamp(st.wristSpring.z.value, -MAX_WRIST_DEV, MAX_WRIST_DEV) * (1 - Math.max(st.ikAlignW, contactW) * 0.65);
-      if (Math.abs(wx) > 1e-5 || Math.abs(wy) > 1e-5 || Math.abs(wz) > 1e-5) {
+      if (!contact?.seated && (Math.abs(wx) > 1e-5 || Math.abs(wy) > 1e-5 || Math.abs(wz) > 1e-5)) {
         eScratch.set(wx, wy, wz, 'XYZ');
         qDelta.setFromEuler(eScratch);
         hand.quaternion.multiply(qDelta);
@@ -796,7 +796,7 @@ export class HandPhysicsSolver {
           hand.quaternion.slerp(qIkLocal, st.ikAlignW * 0.65);
           dirty = true;
         }
-      } else if (contact && contactW > 0.02 && hand.parent) {
+      } else if (contact && !contact.seated && contactW > 0.02 && hand.parent) {
         hand.getWorldQuaternion(qHandWorld);
         vPalmW.copy(st.palmNormal).applyQuaternion(qHandWorld).normalize();
         vWantPalmW.copy(contact.normal).negate().normalize();
@@ -955,8 +955,9 @@ export class HandPhysicsSolver {
           const def = fs.defs[pi];
           if (!bone || !def) continue;
           // Compensate gently for curl already baked into the GLB rest pose.
-          // The pane arrests the last bit of spring travel as the palm takes weight.
-          const rawAngle = curls[pi]! * (1 - (brace ?? 0)) * maxArr[pi]! - def.restCurl * 0.65;
+          // A supporting plane arrests the curl as the palm takes weight.
+          const support = contact?.seated ? 0.85 * contactW : (brace ?? 0);
+          const rawAngle = curls[pi]! * (1 - support) * maxArr[pi]! - def.restCurl * 0.65;
           const angle = THREE.MathUtils.clamp(rawAngle, -0.25, maxArr[pi]!);
           qCurl.setFromAxisAngle(fs.curlAxes[pi]!, angle);
           if (pi === 0 && Math.abs(sp) > 1e-4) {

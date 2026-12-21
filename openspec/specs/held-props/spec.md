@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Covers the small items characters hold in a hand (a coffee mug, the dock guard's scanning wand): which poses show them, how they sit in the hand, how they stay steady while the body moves, and how the fingers grip them.
+Covers the mug, toast, scanning wand and pistol, the poses that show them, and how each item stays in the character's grip during motion.
 
 ## Requirements
 
@@ -36,6 +36,24 @@ In a drink pose (`drink`, `lean_back_mug_drink`, `lean_counter_drink`, and the s
 #### Scenario: Lowering the mug
 - **WHEN** a character goes from `lean_back_mug_drink` back to `lean_back_mug`
 - **THEN** the mug's tilt changes by no more than 15° between two consecutive frames at 60 fps, and ends within 10° of vertical
+
+### Requirement: Seated diners carry one prop through the entire gesture
+The right hand SHALL retain the same prop across the hold, lift, mouth contact and return, including a reversal partway through the lift. The reach SHALL use the individual body's mouth position.
+
+#### Scenario: A chair or sofa sip
+- **WHEN** `sit_chair_mug` or `sit_sofa_mug` blends into its `_drink` variant and back
+- **THEN** the mug starts upright, tips its near rim to the lips and returns upright without a jump or a change of grip
+
+#### Scenario: A bite of toast
+- **WHEN** `sit_chair_toast` blends into `sit_chair_toast_bite`
+- **THEN** the thumb and fingers pinch opposite faces of the slice and the spare fingers curl loosely
+- **AND** the elbow lifts the hand, the wrist stays roughly aligned with the forearm and a corner of crust meets the lips clear of the nose
+- **AND** the jaw closes on the bite before the slice withdraws and the diner chews
+
+#### Scenario: Releasing a slice on a body without finger joints
+- **WHEN** either Commons toast diner releases the slice
+- **THEN** the hand recovers its original shape even after repeated grips
+- **AND** other actors using the same model keep their own hand shapes
 
 ### Requirement: Fingers wrap a held mug without entering it
 For a character whose body has finger bones, holding a mug in any mug or drink pose, no finger or thumb SHALL pass into the mug. Each phalanx SHALL stay outside the mug's wall, allowing at most 3 mm of skin overlap, and no part of a finger SHALL pass through the mug's handle.

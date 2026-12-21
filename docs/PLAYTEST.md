@@ -247,6 +247,16 @@ Check all six interactions for visible first-person hands or forearms, including
 - As Jay comes through the door the view leaves the route, swings to the left side of the room, pans right across the tables without stopping, then turns back left to Bram, who greets as it lands (about 5 s). It never carries on round to the right past the pan's right end, whether Jay has reached `kitchen_stand` or is still near the door. No line turns the view before that.
 - The kitchen radio fades out between 20 and 25 m: still there across the Commons (faint in the far corners), gone from the med deck, for example at the R07 to R09 door.
 
+### Commons breakfast
+
+Start a private Episode 1 build with `npm run playtest:serve -- ep01`. Use its scratch URL, skip the intro and stay in R02 before doing the rounds. Watch for at least two lifts from the aisle, then move beside each diner to see the wrist and the mouth together.
+
+- **Toast.** Find the hoodie at the lounge table (`diner_6`) and the vest at the bar table (`diner_7`). Check both faces of the slice for thumb and finger contact. The elbow lifts, the wrist stays close to the forearm's line, and a corner meets the lips below the nose. Look for a bite, withdrawal and chewing.
+- **Coffee.** Watch `diner_3`, `tea_1` and `crew_3` on the sofa. Each mug stays in the right hand, tips to the mouth and settles upright. The diners should act at different times.
+- **Rest and conversation.** Check the empty hands on the tables and counter, and the sofa diner's free hand on the thigh. Watch through breathing and glances. During chatter the meal pauses, the free hand can gesture, and the prop stays in the other hand. Check that a passer-by cannot pull a diner's face away mid-bite.
+
+See [seated crew and meals](cast-motion-sandbox.md#reviewing-seated-crew-and-meals) for the pose names and grip checks.
+
 **Commons talk** (openspec commons-overheard-chatter; wear headphones, New game with `?slot=scratch`)
 - During the intro the table groups murmur under the story lines and neither pair says a written line.
 - After the intro, stand about 3 m from the two at the bar: they say four lines in turn, each from its own mouth, their murmur stops and the others drop back. Subtitles ("Crew") show only within about 6 m. Do the same with the pair by the wall; between the two, only the nearer one speaks.

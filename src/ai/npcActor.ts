@@ -66,6 +66,9 @@ const AMBIENT_GESTURES: Readonly<Record<string, readonly string[]>> = {
   // ADR-0029 seated and leaning bodies: each gesture extends its base pose, so the legs stay put.
   // Drink gestures only where the base already holds a mug, so a mug never pops into an empty hand.
   sit_chair: ['sit_chair_glance', 'sit_chair_glance_other', 'sit_chair_look_down', 'sit_chair_lean', 'sit_chair_hands'],
+  sit_chair_toast: ['sit_chair_toast_bite'],
+  sit_chair_mug: ['sit_chair_mug_drink'],
+  sit_sofa_mug: ['sit_sofa_mug_drink'],
   sit_stool: ['sit_stool_glance', 'sit_stool_glance_other', 'sit_stool_look_down'],
   sit_sofa: ['sit_sofa_glance', 'sit_sofa_glance_other', 'sit_sofa_look_down'],
   lean_wall: ['lean_wall_glance', 'lean_wall_glance_other', 'lean_wall_look_down', 'lean_wall_hands'],
@@ -76,6 +79,7 @@ const AMBIENT_GESTURES: Readonly<Record<string, readonly string[]>> = {
 
 /** ADR-0029: sitting or leaning on something. Such a body never steps aside and is not shoved. */
 export const PLACED_POSE = /^(sit_|lean_)/;
+const MEAL = /^sit_(chair_toast|chair_mug|sofa_mug)$/;
 
 export const NPC_TUNING = {
   walk: 1.3,
@@ -281,7 +285,7 @@ export class NpcActor {
     this.motor = motor ?? { x: p.x, y: p.y, z: p.z, vy: 0, grounded: true };
     this.basePose = body.idlePose;
     this.rng = new Rng(`npc:${id}`);
-    this.gestureT = this.rng.range(NPC_TUNING.gestureEvery[0], NPC_TUNING.gestureEvery[1]);
+    this.gestureT = MEAL.test(this.basePose) ? this.rng.range(1.2, 8) : this.rng.range(...NPC_TUNING.gestureEvery);
   }
 
   /** Held in a `mauled` attacker's hand (infection-kills spec): the kill places this body, nothing pushes it. */
@@ -889,6 +893,8 @@ export class NpcActor {
 
     // A post NPC's held gaze (a scripted look, a spoken line) wins over its idle head gestures (D4).
     if (!dead && this.ambient && !this.busy && !this.offering) this.ambientGesture(dt, this.post !== null && (scripted !== null || talk !== null));
+    // Face the food during the lift instead of tracking a passer-by with the cup at the lips.
+    if (this.gesture && MEAL.test(this.basePose) && !scripted && !talk) this.body.lookTarget = null;
 
     // A body in a scripted kill never sleeps: it may be on a camera feed far from Jay (the stinger's surgery feed).
     if (camD < NPC_TUNING.sleepDistance || !env.camera || this.body.killing || this.radio) this.body.update(dt, env.camera);
@@ -1106,9 +1112,10 @@ export class NpcActor {
   }
 
   private ambientGesture(dt: number, gazeHeld = false): void {
+    const meal = MEAL.test(this.basePose);
     if (this.gesture) {
       this.gesture.left -= dt;
-      if (this.gesture.left <= 0 || (gazeHeld && HEAD_GESTURE.test(this.gesture.pose))) {
+      if (this.gesture.left <= 0 || (meal && this.body.speaking) || (gazeHeld && HEAD_GESTURE.test(this.gesture.pose))) {
         this.gesture = null;
         this.body.setPose(this.basePose, 0.6);
       }
@@ -1116,14 +1123,16 @@ export class NpcActor {
     }
     this.gestureT -= dt;
     if (this.gestureT > 0) return;
-    this.gestureT = this.rng.range(NPC_TUNING.gestureEvery[0], NPC_TUNING.gestureEvery[1]);
+    if (meal && this.body.speaking) return;
+    this.gestureT = this.rng.range(...NPC_TUNING.gestureEvery);
     const all = AMBIENT_GESTURES[this.basePose];
     const options = gazeHeld ? all?.filter((o) => !HEAD_GESTURE.test(o)) : all;
     if (!options?.length) return;
     const fresh = options.filter((o) => o !== this.lastGesture);
     const pose = this.rng.pick(fresh.length ? fresh : options);
     this.lastGesture = pose;
-    this.gesture = { pose, left: this.rng.range(1.4, 3.2) };
-    this.body.setPose(pose, 0.6);
+    const hold = pose.endsWith('_bite') ? this.rng.range(0.95, 1.15) : this.rng.range(1.4, meal ? 2 : 3.2);
+    this.gesture = { pose, left: hold };
+    this.body.setPose(pose, meal ? 0.75 : 0.6);
   }
 }

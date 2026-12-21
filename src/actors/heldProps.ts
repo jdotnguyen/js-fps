@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { Rng } from '../core/rng.ts';
 import { makeHeldPistol, PISTOL_FORWARD, PISTOL_GRIP_HALF_WIDTH, PISTOL_MARKERS, PISTOL_RAISE } from './squadPistol.ts';
 
 /**
- * Small things a body holds in the right hand (ADR-0029): a coffee mug, the dock guard's scanning wand (dock-checkpoint spec),
+ * Small things a body holds in the right hand (ADR-0029): a coffee mug, toast, the dock guard's scanning wand (dock-checkpoint spec),
  * or a squad mate's pistol (squad-sidearms). Which one shows follows the body's pose: mug and drink poses (`idle_mug`,
  * `offer_mug`, `drink`, `lean_back_mug_drink`, ...) hold the mug, wand poses (`idle_wand`, `wand_up`, `wand_down`) the wand,
  * pistol poses (`aim_pistol`) the pistol, so a sequence or the ambient gestures only have to pick the pose. One shared
@@ -10,7 +11,7 @@ import { makeHeldPistol, PISTOL_FORWARD, PISTOL_GRIP_HALF_WIDTH, PISTOL_MARKERS,
  */
 
 /** Radius (m) of what each held item's grip wraps around: the hand wraps it no tighter than this (no finger inside the mug). */
-export const HELD_GRIP_RADIUS: Readonly<Record<HeldItem, number>> = { mug: 0.043, wand: 0.019, pistol: 0.016 };
+export const HELD_GRIP_RADIUS: Readonly<Record<HeldItem, number>> = { mug: 0.043, wand: 0.019, pistol: 0.016, toast: 0.011 };
 
 /** Poses that have a mug in the right hand. */
 export const MUG_POSE = /(^|_)(mug|drink)(_|$)/;
@@ -19,7 +20,7 @@ export const WAND_POSE = /(^|_)wand(_|$)/;
 /** Poses that have the pistol in the right hand (squad-sidearms D2). */
 export const PISTOL_POSE = /(^|_)pistol(_|$)/;
 
-export type HeldItem = 'mug' | 'wand' | 'pistol';
+export type HeldItem = 'mug' | 'wand' | 'pistol' | 'toast';
 
 /** A pistol appears once the blend into its pose is this far done, and goes once the blend out is (squad-sidearms D2). */
 export const HELD_SWAP_AT = 0.5;
@@ -36,6 +37,7 @@ export function heldDuringBlend(from: HeldItem | null, to: HeldItem | null, blen
 
 /** The item a pose holds in the right hand, if any. */
 export function heldItemFor(pose: string): HeldItem | null {
+  if (pose.startsWith('sit_chair_toast')) return 'toast';
   if (MUG_POSE.test(pose)) return 'mug';
   if (WAND_POSE.test(pose)) return 'wand';
   if (PISTOL_POSE.test(pose)) return 'pistol';
@@ -414,8 +416,83 @@ export function makeHeldPistolIn(grip: GripFrame | null): THREE.Object3D {
   return makeHeldPistol({ position: g.position.clone(), quaternion: pistolRotation(g) });
 }
 
+/** A half slice with a toasted crust. Local +Y runs from the palm to the edge that meets the lips. */
+export const TOAST_EDGE = 0.063;
+// The intact corner reaches the lips first. Aiming the centre buries this corner in the chin.
+export const TOAST_BITE = new THREE.Vector3(0.026, 0.06, 0);
+let toast: THREE.Mesh | undefined;
+
+/** A shared toasted surface with small air pockets and a darker edge inside the crust. */
+function toastCrumb(): THREE.DataTexture {
+  const rng = new Rng('toast');
+  const data = new Uint8ClampedArray(80 * 112 * 4);
+  for (let y = 0; y < 112; y++) {
+    for (let x = 0; x < 80; x++) {
+      const edge = Math.min(x - 4, 75 - x, y, 111 - y);
+      const brown = THREE.MathUtils.smoothstep(edge, 0, 10);
+      const grain = rng.range(-16, 16) - (rng.chance(0.08) ? 48 : 0);
+      const i = 4 * (y * 80 + x);
+      data[i] = 173 + 62 * brown + grain;
+      data[i + 1] = 90 + 87 * brown + grain;
+      data[i + 2] = 33 + 68 * brown + grain;
+      data[i + 3] = 255;
+    }
+  }
+  const map = new THREE.DataTexture(new Uint8Array(data.buffer), 80, 112);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
+function makeToast(model: string | null): THREE.Mesh {
+  if (!toast) {
+    const slice = new THREE.Shape();
+    slice.moveTo(-0.036, -0.049);
+    slice.lineTo(0.036, -0.049);
+    slice.lineTo(0.036, 0.033);
+    slice.bezierCurveTo(0.052, 0.054, 0.032, TOAST_EDGE, 0, TOAST_EDGE);
+    // A bite already taken out of one corner.
+    slice.quadraticCurveTo(-0.004, 0.051, -0.014, 0.053);
+    slice.quadraticCurveTo(-0.018, 0.041, -0.027, 0.043);
+    slice.quadraticCurveTo(-0.028, 0.035, -0.036, 0.033);
+    slice.closePath();
+    const geometry = new THREE.ExtrudeGeometry(slice, {
+      depth: 0.016, bevelSize: 0.003, bevelThickness: 0.002, bevelSegments: 1, curveSegments: 6,
+    });
+    geometry.translate(0, 0, -0.008);
+    const pos = geometry.getAttribute('position');
+    const uv = geometry.getAttribute('uv');
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 0.08 + 0.5, (pos.getY(i) + 0.049) / 0.112);
+    toast = new THREE.Mesh(geometry, [
+      new THREE.MeshStandardMaterial({ map: toastCrumb(), roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: 0x9b4e22, roughness: 0.88 }),
+    ]);
+    toast.name = 'held_toast';
+    toast.position.set(-0.03, -0.134, -0.042);
+    toast.quaternion.copy(MUG_ROTATION);
+    toast.castShadow = true;
+  }
+  const held = toast.clone();
+  // These rigid hands have no finger joints. Fit opposite faces of the slice to
+  // the thumb and index pads in each scan's hand space, including the finger curl.
+  if (model === 'npc02') {
+    held.position.set(-0.015, -0.156, -0.048);
+    held.rotateY(Math.PI / 2 - 0.1).rotateX(0.1).rotateZ(0.7);
+  } else if (model === 'office1') {
+    held.position.set(-0.043, -0.148, -0.06);
+    held.rotateY(Math.PI / 2 + 0.5).rotateX(-0.1).rotateZ(0.7);
+  } else {
+    held.rotateY(1.35);
+  }
+  return held;
+}
+
 /** A fresh object for a held item; uses the rig's grip frame when given one. */
-export function makeHeld(item: HeldItem, grip: GripFrame | null = null): THREE.Object3D {
+export function makeHeld(item: HeldItem, grip: GripFrame | null = null, model: string | null = null): THREE.Object3D {
+  if (item === 'toast') return makeToast(model);
   if (item === 'mug') return makeHeldMug(grip);
   if (item === 'pistol') return makeHeldPistolIn(grip);
   return makeHeldWand(grip);

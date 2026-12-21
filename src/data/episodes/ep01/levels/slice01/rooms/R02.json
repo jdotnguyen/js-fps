@@ -354,7 +354,8 @@
         "look": "maintenance",
         "at": [29.9, 0, 22.6],
         "spot": "sit_sofa",
-        "model": "office1"
+        "pose": "sit_sofa_mug",
+        "model": "npc01"
       },
       {
         "id": "diner_1",
@@ -369,6 +370,7 @@
         "look": "crew",
         "at": [21.45, 0, 20.55],
         "spot": "sit_chair",
+        "pose": "sit_chair_mug",
         "chat": "commons_t17",
         "model": "assistant"
       },
@@ -377,6 +379,7 @@
         "look": "crew",
         "at": [22.45, 0, 19.55],
         "spot": "sit_chair",
+        "pose": "sit_chair_toast",
         "chat": "commons_t17",
         "model": "office1"
       },
@@ -385,8 +388,9 @@
         "look": "crew",
         "at": [26.05, 0, 19.55],
         "spot": "sit_chair",
+        "pose": "sit_chair_toast",
         "chat": "commons_t19",
-        "model": "botanist3"
+        "model": "npc02"
       },
       {
         "id": "diner_2",
@@ -401,6 +405,7 @@
         "look": "lab",
         "at": [30.55, 0, 17.78],
         "spot": "sit_chair",
+        "pose": "sit_chair_mug",
         "model": "botanist1"
       },
       {
@@ -410,7 +415,7 @@
         "spot": "lean_wall",
         "yaw": 270,
         "chat": "commons_wall",
-        "model": "office3"
+        "model": "npc08"
       },
       {
         "id": "chat_5",
@@ -418,7 +423,7 @@
         "at": [19.55, 0, 23.05],
         "yaw": 90,
         "chat": "commons_wall",
-        "model": "botanist1",
+        "model": "npc03",
         "pose": "idle"
       }
     ]

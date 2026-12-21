@@ -545,6 +545,39 @@
     ]
    }
   },
+  "sit_chair_mug": {
+   "extends": "sit_chair",
+   "joints": {
+    "upperArm_R": [12, 12, 6],
+    "foreArm_R": [103, 8, 0],
+    "hand_R": [-21, 0, -14]
+   }
+  },
+  "sit_chair_mug_drink": {
+   "extends": "sit_chair_drink",
+   "joints": {
+    "upperArm_R": [30, 14, 8],
+    "hand_R": [-20, 0, -11]
+   }
+  },
+  "sit_chair_toast": {
+   "extends": "sit_chair",
+   "joints": {
+    "upperArm_R": [37, 5, 9],
+    "foreArm_R": [73, 4, 0],
+    "hand_R": [-18, 0, -3]
+   }
+  },
+  "sit_chair_toast_bite": {
+   "extends": "sit_chair_toast",
+   "joints": {
+    "upperArm_R": [28, 14, 10],
+    "foreArm_R": [120, 20, 0],
+    "hand_R": [0, 0, 0],
+    "neck": [-5, 0, 0],
+    "head": [-4, 0, 0]
+   }
+  },
   "sit_chair_drink": {
    "extends": "sit_chair",
    "joints": {
@@ -913,6 +946,21 @@
      0,
      -20
     ]
+   }
+  },
+  "sit_sofa_mug": {
+   "extends": "sit_sofa",
+   "joints": {
+    "upperArm_R": [17, 13, 5],
+    "foreArm_R": [105, 12, 0],
+    "hand_R": [-22, 0, -12]
+   }
+  },
+  "sit_sofa_mug_drink": {
+   "extends": "sit_sofa_drink",
+   "joints": {
+    "upperArm_R": [30, 14, 8],
+    "hand_R": [-20, 0, -11]
    }
   },
   "sit_sofa_drink": {

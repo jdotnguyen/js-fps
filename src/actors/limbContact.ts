@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { solveTwoBone } from './ik.ts';
+import type { PartGeometry } from './bodyGeometry.ts';
+import { fitRest, restHand, type RestFit } from './seatedHands.ts';
 import type { Aabb, ColliderQuery } from './motor.ts';
 import type { JointName, Side } from './skeleton.ts';
 
@@ -20,6 +22,8 @@ export interface HandContact {
   /** Outward surface normal in world space (e.g. (0, 1, 0) on a tabletop or seated thigh). */
   readonly normal: THREE.Vector3;
   kind: ContactKind;
+  /** The seated solve already oriented this palm against the support. */
+  seated?: boolean;
 }
 
 export interface BodyCapsuleRef {
@@ -65,6 +69,9 @@ export interface LimbContactInput {
    * placed the elbow on purpose (hands on hips with the elbows out wide, or arms crossed). Off by default.
    */
   keepElbows?: boolean;
+  parts?: readonly PartGeometry[];
+  restL?: number;
+  restR?: number;
 }
 
 interface WorldCapsule {
@@ -76,6 +83,7 @@ interface WorldCapsule {
 }
 
 interface SideContactState {
+  fit?: RestFit;
   readonly smoothPush: THREE.Vector3;
   readonly contact: HandContact;
   primed: boolean;
@@ -422,6 +430,7 @@ export class LimbContactSolver {
       st.contact.weight = 0;
       st.contact.normal.set(0, 1, 0);
       st.contact.kind = 'none';
+      st.contact.seated = false;
       st.primed = false;
     }
   }
@@ -511,6 +520,7 @@ export class LimbContactSolver {
       const st = this.sides[side];
       const attached = side === 'L' ? input.attachedL : input.attachedR;
       const skip = side === 'L' ? input.skipL : input.skipR;
+      st.contact.seated = false;
       if (!attached || skip) {
         st.smoothPush.set(0, 0, 0);
         st.contact.weight = 0;
@@ -525,6 +535,16 @@ export class LimbContactSolver {
       upper.getWorldPosition(vShoulder);
       fore.getWorldPosition(vElbow);
       hand.getWorldPosition(vWrist);
+
+      const rest = side === 'L' ? input.restL : input.restR;
+      if (rest && input.parts) {
+        st.fit ??= fitRest(input.parts, side);
+        restHand(input, side, rest, st.fit, this.filteredBoxes, vShoulder, vElbow, vWrist, st.contact);
+        st.smoothPush.set(0, 0, 0);
+        st.primed = false;
+        solvedAny = true;
+        continue;
+      }
 
       // Three probes per arm: wrist crease, knuckles/palm center, and forearm midpoint (catches crossed-arm chest clipping).
       vLocalProbe.set(0, -0.02, 0);

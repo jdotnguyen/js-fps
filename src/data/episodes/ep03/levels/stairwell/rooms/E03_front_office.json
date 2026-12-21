@@ -387,7 +387,7 @@
     {
       "id": "signals_staff_5",
       "look": "exec",
-      "model": "office1",
+      "model": "npc05",
       "at": [
         -0.72,
         32.038,
@@ -401,7 +401,7 @@
     {
       "id": "signals_staff_6",
       "look": "assistant",
-      "model": "office3",
+      "model": "npc06",
       "at": [
         1.04,
         32,
@@ -415,7 +415,7 @@
     {
       "id": "signals_staff_7",
       "look": "assistant",
-      "model": "office2",
+      "model": "npc08",
       "at": [
         3.61,
         32.01,
@@ -441,7 +441,7 @@
       "variant": "shambler",
       "yaw": -88,
       "look": "exec",
-      "model": "office1",
+      "model": "npc05",
       "start": "rise",
       "pose": "corpseProneFold",
       "blood": "heavy",
@@ -461,7 +461,7 @@
       "variant": "shambler",
       "yaw": -99,
       "look": "assistant",
-      "model": "office3",
+      "model": "npc06",
       "start": "rise",
       "pose": "corpseSupineSplayed",
       "blood": "heavy",
@@ -481,7 +481,7 @@
       "variant": "shambler",
       "yaw": 83,
       "look": "assistant",
-      "model": "office2",
+      "model": "npc08",
       "start": "rise",
       "pose": "corpseSupineBent",
       "blood": "heavy",

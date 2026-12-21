@@ -9,7 +9,7 @@ import { bodyModelsJson } from '../data/bodyModelFiles.ts';
 
 /**
  * Crowd variety bodies (ADR-0026, ADR-0029): three Renderpeople scans (office1-3, bones renamed by scripts/prep-crew-glb.py),
- * a security guard and an SCP scientist (Mixamo rigs). Each must map, stand straight facing -Z and keep its limbs.
+ * a security guard and the low-poly NPC pack. Each must map, stand straight facing -Z and keep its limbs.
  */
 
 /** Node has no image decoding: drop textures from the GLB's JSON chunk before parsing. */
@@ -51,9 +51,9 @@ function worldJoints(m: PreparedBodyModel): Record<JointName, THREE.Vector3> {
 }
 
 const TABLE = bodyModelsJson as Record<string, { url: string; credit?: { license?: string } }>;
-const NEW = ['office1', 'office2', 'office3', 'guard1'];
+const pack = Object.keys(TABLE).filter((id) => TABLE[id]!.url.startsWith('assets/models/crew/npc/'));
 
-for (const id of NEW) {
+for (const id of ['office1', 'office2', 'office3', 'guard1', ...pack]) {
   test(`${id} model: rig maps, stands straight facing -Z, keeps every limb piece`, async () => {
     const entry = TABLE[id];
     assert.ok(entry, `${id} is in the body model table`);
@@ -70,7 +70,8 @@ for (const id of NEW) {
       for (const limb of ['foot', 'shin', 'thigh', 'foreArm', 'upperArm'] as const) assert.ok(m.parts.some((p) => p.joint === `${limb}_${s}`), `${limb}_${s} has pieces`);
     }
     assert.ok(m.parts.some((p) => p.joint === 'head'), 'head has pieces');
-    assert.ok(m.triangles > 10_000 && m.triangles < 30_000, `${m.triangles} triangles, within the crowd budget`);
+    const minimum = pack.includes(id) ? 0 : 10_000;
+    assert.ok(m.triangles > minimum && m.triangles < 30_000, `${m.triangles} triangles, within the crowd budget`);
     for (const p of m.parts) {
       const s = new THREE.Box3().setFromBufferAttribute(p.geometry.getAttribute('position') as THREE.BufferAttribute).getSize(new THREE.Vector3());
       assert.ok(Math.max(s.x, s.y, s.z) < 0.7, `${p.joint}/${p.surface} is ${s.toArray().map((x) => x.toFixed(2)).join(' x ')} m`);

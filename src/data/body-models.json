@@ -141,6 +141,114 @@
       "license": "CC-BY-4.0"
     }
   },
+  "npc01": {
+    "url": "assets/models/crew/npc/npc_01.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc02": {
+    "url": "assets/models/crew/npc/npc_02.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc03": {
+    "url": "assets/models/crew/npc/npc_03.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc04": {
+    "url": "assets/models/crew/npc/npc_04.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc05": {
+    "url": "assets/models/crew/npc/npc_05.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc06": {
+    "url": "assets/models/crew/npc/npc_06.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "f",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc08": {
+    "url": "assets/models/crew/npc/npc_08.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "f",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc13": {
+    "url": "assets/models/crew/npc/npc_13.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "npc15": {
+    "url": "assets/models/crew/npc/npc_15.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "credit": {
+      "title": "20 NPC Characters Pack - Lowpoly",
+      "author": "ANTISEMITIC",
+      "source": "https://sketchfab.com/3d-models/20-npc-characters-pack-lowpoly-be953ba983844586895ef8caf303e3f4",
+      "license": "CC-BY-4.0"
+    }
+  },
   "guard1": {
     "url": "assets/models/crew/guard_1.glb",
     "variants": [],
