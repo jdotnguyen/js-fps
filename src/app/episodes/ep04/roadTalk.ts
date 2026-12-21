@@ -67,9 +67,11 @@ export function roadTalk(s: SessionServices) {
     current = id;
     group = name;
     const stamp = ++serial;
-    const nick = s.dialogue.line(id).speaker === 'nick' && name !== 'old';
+    const line = s.dialogue.line(id);
+    const nick = line.speaker === 'nick' && line.channel === 'local';
     const request = s.speech?.say(id, {
       channel: 'road',
+      recording: line.channel === 'radio',
       stillValid: () => stamp === serial,
       ...(nick && pos && { at: () => s.npcs?.head('nick') ?? null }),
     });

@@ -170,6 +170,12 @@ export function roadNick(s: SessionServices) {
       stage = stageOf(flags);
     flags.road_raised = false;
     const seconds = Number(flags.road_car) || 0;
+    // His first local lines come from the landing, before Josh opens the door.
+    if (stage === 'bell') {
+      if (!outfit) spawn(false, stops.outside, 0, 'nickCarry');
+      items.update(actor()?.body, false, true, false);
+      return;
+    }
     if (!atLeast(stage, 'dinner') || stage === 'return' || seconds >= 6) {
       remove();
       items.update(undefined, false, false, false);

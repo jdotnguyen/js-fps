@@ -15,7 +15,7 @@ import { CREW_PREFIX } from '../data/types/dialogue.ts';
  */
 const SPEAKER_NPC: Readonly<Record<string, string>> = {
   engineer: 'giles', medic: 'okafor', nurse: 'priya', chief: 'heins', crew_lab: 'researcher_b', director: 'hale', crew_maint: 'maint_1', crew_botanist: 'botanist_2',
-  crew_freight_sci: 'freight_sci_a', mina: 'mina', elias: 'elias',
+  crew_freight_sci: 'freight_sci_a', mina: 'mina', elias: 'elias', nick: 'nick',
 };
 
 /** Speakers voiced by whichever of several NPCs is nearest when the line starts (the hydroponics botanists). */
@@ -70,11 +70,12 @@ export function wireListenLook(
   addresseeOf: (to: string | undefined) => string | null,
 ): () => void {
   const offA = bus.on('speech:started', (info: SpeechInfo) => {
-    if (info.priority === 'background') return;
+    if (info.recording || info.priority === 'background') return;
     const id = talkerOf(info.speaker);
     if (id && (id === 'player' || npcs.has(id))) npcs.lineStarted(id, addresseeOf(info.to));
   });
-  const offB = bus.on('speech:ended', (e: { speaker: string }) => {
+  const offB = bus.on('speech:ended', (e) => {
+    if (e.recording) return;
     const id = talkerOf(e.speaker);
     if (id) npcs.lineEnded(id);
   });
@@ -90,13 +91,13 @@ export function wireListenLook(
  */
 export function wireSpeechActing(bus: EventBus, bodyOf: (speaker: string) => Humanoid | null): () => void {
   const started = (info: SpeechInfo): void => {
+    if (info.recording) return;
     bodyOf(info.speaker)?.speak(info.text, info.emote, info.duration, info.id, info.loudness);
   };
-  const ended = (e: { id: string; speaker: string }): void => {
-    bodyOf(e.speaker)?.stopSpeaking();
-  };
   const offA = bus.on('speech:started', started);
-  const offB = bus.on('speech:ended', ended);
+  const offB = bus.on('speech:ended', (e) => {
+    if (!e.recording) bodyOf(e.speaker)?.stopSpeaking();
+  });
   return () => {
     offA();
     offB();

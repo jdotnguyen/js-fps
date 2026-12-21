@@ -35,6 +35,8 @@ export interface Vec3Like {
 export type EndReason = 'finished' | 'interrupted' | 'dropped' | 'stopped';
 
 export interface SpeechInfo {
+  /** Playback of a saved message while its speaker may also be in the room. */
+  recording?: boolean;
   id: string;
   speaker: string;
   /** Optional explicit addressee ('player', an NPC id, or a speaker id) for speaker gaze. */
@@ -57,7 +59,7 @@ export interface SpeechInfo {
 declare module '../core/events.ts' {
   interface EventMap {
     'speech:started': SpeechInfo;
-    'speech:ended': { id: string; speaker: string; reason: EndReason };
+    'speech:ended': { id: string; speaker: string; reason: EndReason; recording?: boolean };
     'speech:dropped': { id: string; speaker: string; waited: number };
     /** A playing line came into or went out of earshot. */
     'speech:audible': { id: string; priority: Priority; audible: boolean };
@@ -68,6 +70,8 @@ declare module '../core/events.ts' {
 }
 
 export interface SayOptions {
+  /** A saved message must not animate its speaker or direct listeners' gaze at them. */
+  recording?: boolean;
   /** Read at playback start for a PA fixture, or per frame for a local speaker. */
   at?: () => Vec3Like | null;
   /** Play now on a channel of its own, beside whatever is speaking, without queuing (intro-sequence spec). */
@@ -533,7 +537,7 @@ export class SpeechManager {
   }
 
   private end(e: Entry, reason: EndReason): void {
-    this.bus.emit('speech:ended', { id: e.line.id, speaker: e.line.speaker, reason });
+    this.bus.emit('speech:ended', { id: e.line.id, speaker: e.line.speaker, reason, ...(e.opts.recording && { recording: true }) });
     e.resolve(reason);
   }
 
@@ -556,6 +560,7 @@ export class SpeechManager {
       speaker: e.line.speaker,
       ...(to !== undefined ? { to } : {}),
       name: e.profile.name,
+      ...(e.opts.recording && { recording: true }),
       text: e.line.text,
       emote: e.line.emote,
       channel: e.line.channel,

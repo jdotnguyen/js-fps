@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { Vector3 } from 'three';
+import type { Humanoid } from '../../../actors/humanoid.ts';
+import { npcIdForSpeaker, wireListenLook, wireSpeechActing } from '../../../ai/speakerBodies.ts';
+import { EventBus } from '../../../core/events.ts';
+import speakers from '../../../data/dialogue/speakers.json' with { type: 'json' };
+import { DialogueLibrary } from '../../../dialogue/library.ts';
+import { SpeechManager, type PlayRequest } from '../../../dialogue/speech.ts';
 import type { SessionServices } from '../../episodeSession.ts';
 import type { Flags } from '../../../script/types.ts';
 import chapter from '../../../data/episodes/ep04/dialogue/one_for_the_road.json' with { type: 'json' };
@@ -73,6 +79,40 @@ test('essential speech preempts a passing comment, waits for Josh and resumes on
   restored.talk.update(0.05);
   assert.deepEqual(restored.played, ['road_letter_02']);
   assert.equal(saved.road_talk, 'letter');
+});
+
+test("Nick's live voice follows him, but his saved message leaves his body and listeners alone", () => {
+  const bus = new EventBus();
+  const dialogue = new DialogueLibrary(speakers, { 'one_for_the_road.json': chapter });
+  const plays: PlayRequest[] = [];
+  const speech = new SpeechManager(bus, dialogue, {
+    play(req) { plays.push(req); return { stop() {} }; },
+  }, { gap: 0 });
+  const events: string[] = [];
+  const body = { speak: () => events.push('speak'), stopSpeaking: () => events.push('stop') } as unknown as Humanoid;
+  wireSpeechActing(bus, speaker => npcIdForSpeaker(speaker) === 'nick' ? body : null);
+  wireListenLook(bus, {
+    has: id => id === 'nick',
+    lineStarted: () => events.push('look'),
+    lineEnded: () => events.push('release'),
+  }, npcIdForSpeaker, () => null);
+  let head = new Vector3();
+  const talk = roadTalk({
+    game: { flags: {} }, dialogue, speech, camera: { position: new Vector3() },
+    npcs: { actor: () => ({ position: head }), head: () => head },
+  } as unknown as SessionServices);
+  talk.say('bell');
+  talk.update(0);
+  head = new Vector3(1, 2, 3);
+  assert.equal(plays[0]!.at?.(), head);
+  talk.interrupt();
+  assert.deepEqual(events, ['speak', 'look', 'stop', 'release']);
+  events.length = 0;
+  talk.say('old');
+  talk.update(0);
+  assert.equal(plays[1]!.at, undefined);
+  talk.interrupt();
+  assert.deepEqual(events, []);
 });
 
 test('a cancelled message can be played again, a completed optional exchange only fires once', async () => {

@@ -14,7 +14,7 @@ import { roadNick } from './roadNick.ts';
 
 test('Nick can reach each required stop and recover an interrupted walk through the apartment and stairs', () => {
   const { level, events } = loadLevel('josh_evening');
-  const flags: Flags = { road_stage: 'dinner', road_door: true };
+  const flags: Flags = { road_stage: 'bell' };
   const body = new Vector3(...ROAD.seat);
   const position = body.clone();
   const npcs = new NpcDirector({
@@ -36,6 +36,13 @@ test('Nick can reach each required stop and recover an interrupted walk through 
     assert.fail('Unreachable stop ' + JSON.stringify({ flags, turn, group, pos: nick.position() }));
   }
   try {
+    nick.update(1 / 30, 'bell', null);
+    const visitor = npcs.actor('nick', false);
+    assert.ok(visitor && visitor.position.z > ROAD.door[2], 'Nick speaks from outside the closed door');
+    flags.road_stage = 'dinner';
+    flags.road_door = true;
+    nick.update(1 / 30, 'welcome', null);
+    assert.equal(npcs.actor('nick', false), visitor, 'opening the door keeps the speaker');
     advance(() => !flags.road_door);
     // Closing the entrance doesn't mean the bags have reached the counter.
     nick.reset();

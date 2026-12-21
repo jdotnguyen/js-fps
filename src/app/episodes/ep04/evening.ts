@@ -870,8 +870,8 @@ export function wire(s: SessionServices): SessionHooks {
       }
       if (!has('home') || has('darts')) f().road_raised = false;
       games.update(dt);
-      talk.update(dt);
       nick.update(dt, talk.group, games.darts());
+      talk.update(dt);
       audio.update(dt, talk.busy());
       cues(dt);
       result();
