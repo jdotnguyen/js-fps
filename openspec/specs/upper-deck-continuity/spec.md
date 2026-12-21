@@ -6,14 +6,14 @@ Keep the return to Departure, residential search and pursuit connected across ep
 ## Requirements
 
 ### Requirement: The route begins on Car B
-The episode SHALL begin with Katie at Departure and keep the full-access card missing until Laundry.
+After Josh’s evening, Jay’s station route SHALL begin in Car B with Katie at Departure. The full-access card SHALL remain missing until Laundry.
 
 #### Scenario: Return to the platform
-- **WHEN** Jay starts Episode 04
+- **WHEN** Jay starts his Episode 04 route in the `ud_start` browser check
 - **THEN** he can follow Katie into Muster with her existing clearance
 
 #### Scenario: The watch rises
-- **WHEN** Katie checks Ellis in Muster
+- **WHEN** Katie checks Ellis in Muster during the `ud_start` browser check
 - **THEN** the survival objective waits until the first guard starts to rise
 
 ### Requirement: The voices follow the people
