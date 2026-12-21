@@ -6,6 +6,7 @@ import ep01Json from '../data/episodes/ep01/credits.json' with { type: 'json' };
 import ep02Json from '../data/episodes/ep02/credits.json' with { type: 'json' };
 import ep03Json from '../data/episodes/ep03/credits.json' with { type: 'json' };
 import ep04Json from '../data/episodes/ep04/credits.json' with { type: 'json' };
+import descent from '../data/episodes/ep02/cinematic/sub_descent.json' with { type: 'json' };
 import receiver from '../data/episodes/ep04/cinematic/surface_packets.json' with { type: 'json' };
 import ep05Json from '../data/episodes/ep05/credits.json' with { type: 'json' };
 import { validateCredits } from '../data/types/credits.ts';
@@ -64,6 +65,7 @@ test("Episode 3's relay receipt follows the roll", async () => {
 test('Nick receives all seven packets after the roll without fetching voice takes', async t => {
   assert.equal(creditsStaging(ep04Json.postCredits).afterRoll, true);
   assert.equal(receiver.packets.length, 7);
+  assert.equal(receiver.warning, descent.personal.message.text);
   const paths: string[] = [];
   t.mock.method(globalThis, 'fetch', async (url: string) => { paths.push(url); return { ok: false }; });
   const scene = createSurfacePackets({ baseUrl: '' } as Parameters<typeof createSurfacePackets>[0]);
@@ -105,7 +107,9 @@ test('reduced motion shows the complete receipt immediately and skip releases th
   const playing = scene.afterCards!(skip.signal);
   await new Promise<void>(resolve => setImmediate(resolve));
   assert.ok(text.includes('07 / 07'));
-  render(performance.now() + 15000);
+  render(performance.now() + 18000);
+  assert.ok(text.includes('SENDING…'));
+  render(performance.now() + 21000);
   assert.ok(text.includes(receiver.delivery));
   skip.abort();
   await playing;

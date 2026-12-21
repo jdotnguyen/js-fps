@@ -555,7 +555,7 @@ const levelShape = {
    * `flashlight: false`: no flashlight for the whole act (ep02-audit-fixes D6). `loadout`: the act's own weapons and rounds,
    * with what the player carries set aside meanwhile (ep03-left-outside D7).
    */
-  acts: optional(arr(obj({ id, flag: optional(id), body: optional(id), armed: optional(bool), flashlight: optional(bool), loadout: optional(obj(loadoutShape)) }))),
+  acts: optional(arr(obj({ id, flag: optional(id), body: optional(id), armed: optional(bool), flashlight: optional(bool), hideArms: optional(bool), loadout: optional(obj(loadoutShape)) }))),
 };
 
 export type LevelData = Infer<typeof levelShape>;

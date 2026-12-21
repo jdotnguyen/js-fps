@@ -24,6 +24,8 @@
 
 ## 2. Reference voice cast — dialogue (Gemini TTS)
 
+One for the Road keeps Josh on Iapetus. Nick Cousineau uses Algieba for both the evening and his answering machine message. The landlord, recruitment officer, newsreader and documentary narrator use Gacrux, Kore, Erinome and Schedar respectively. All six use `gemini-3.1-flash-tts-preview`. Record only the `road_` line ids from Episode 4.
+
 Every speaker ID in `src/data/dialogue/*.json` and `src/data/episodes/*/dialogue/*.json` maps to one locked Gemini prebuilt voice (`prebuiltVoiceConfig.voiceName`) and one pinned model. The "Off-model clips" column is what `scripts/vo-trace.ts` reported after the 2026-11-21 re-record (openspec change `pin-tts-model-per-speaker`); rerun it for the current state.
 
 | Speaker ID | Character | Subtitle name (`speakers.json`) | Gemini voice | Pinned model | Off-model clips (2026-11-21) | Acting profile |

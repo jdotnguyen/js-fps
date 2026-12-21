@@ -18,8 +18,14 @@ export interface PlayerAct {
   armed?: boolean | undefined;
   /** False: no flashlight for the whole act, off and unswitchable (ep02-audit-fixes D6). Default true. */
   flashlight?: boolean | undefined;
+  /** Suppress first-person arms even when the weapon is holstered. */
+  hideArms?: boolean | undefined;
   /** The act's own weapons and rounds, in place of what the player carries (openspec ep03-left-outside D7). */
   loadout?: Loadout | undefined;
+}
+
+export function armsHidden(act: PlayerAct | null, viewmodelArms: boolean): boolean {
+  return act?.hideArms === true || viewmodelArms;
 }
 
 /** When an act puts the player in Okafor's body, there must be no second medic on the squad. */

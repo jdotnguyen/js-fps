@@ -368,6 +368,14 @@ export const CAST: Readonly<Record<string, CastMember>> = {
     model: 'gemini-3.8-flash-tts',
     profile: '30s male dive-bay sample handler muttering quietly over cold-store manifests in Sample Store; methodical, dry.',
   },
+  nick: {
+    label: 'Nick', voice: 'Algieba', model: 'gemini-3.1-flash-tts-preview',
+    profile: 'Detective Nick Cousineau, mid-thirties. Warm, low, conversational British English. Dry understated wit with his oldest friend. Quiet sincerity, no police manner at home.',
+  },
+  road_landlord: { label: 'Landlord', voice: 'Gacrux', model: 'gemini-3.1-flash-tts-preview', profile: 'Friendly, apologetic middle-aged landlord on a local call.' },
+  road_recruit: { label: 'Recruitment', voice: 'Kore', model: 'gemini-3.1-flash-tts-preview', profile: 'Measured and efficient recruitment officer leaving a voicemail.' },
+  road_news: { label: 'Newsreader', voice: 'Erinome', model: 'gemini-3.1-flash-tts-preview', profile: 'British local news presenter, neutral studio delivery.' },
+  road_narrator: { label: 'Narrator', voice: 'Schedar', model: 'gemini-3.1-flash-tts-preview', profile: 'Quietly fascinated older nature documentary narrator.' },
   josh: {
     label: 'Josh',
     voice: 'Iapetus',

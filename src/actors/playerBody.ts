@@ -62,8 +62,10 @@ export interface PlayerBodyView {
   yaw: number;
   /** The camera is the player's eye: head and neck collapse (false in the debug fly camera, which shows the whole body). */
   firstPerson: boolean;
-  /** The viewmodel shows its own arms (a gun or a held prop): the body's upper arms collapse too, in first person. */
+  /** The current act or a visible viewmodel requires both first-person upper arms to collapse. */
   armsHidden: boolean;
+  /** Use the cast chair pose for an explicit seated view. */
+  seated?: boolean;
   /** Drawn at all (false while downed, dead or outside play). It keeps updating either way. */
   shown: boolean;
   /** The body sandbox's placement knobs (not used in the game): pushed back this far (m) before the anchor, default 0. */
@@ -117,6 +119,7 @@ export class PlayerBody {
   /** How far the neck bone was ahead of the eye (m, along the view) before the anchor moved it, last update. */
   neckAhead = 0;
 
+  private seated = false;
   private readonly moveDir = new THREE.Vector3();
   private readonly fwd = new THREE.Vector3();
   private readonly tmp = new THREE.Vector3();
@@ -144,7 +147,12 @@ export class PlayerBody {
     const t = this.tuning;
     this.fwd.set(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
     const snap = this.lastFeet.distanceTo(this.tmp.set(v.x, v.y, v.z)) > SNAP_DISTANCE;
-    if (dt <= 0 && !snap) {
+    const poseChange = this.seated !== !!v.seated;
+    if (poseChange) {
+      this.seated = !!v.seated;
+      h.setPose(this.seated ? 'sit_idle' : 'idle', 0);
+    }
+    if (dt <= 0 && !snap && !poseChange) {
       h.group.visible = v.shown;
       return;
     }

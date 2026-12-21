@@ -73,6 +73,7 @@ Add the file to `samples` in the area file it belongs to, under `src/audio/sound
 | `power.ts` | The station blackout and the R11 power bay |
 | `roomLife.ts` | Living-station room beds, emitters and room-life foley |
 | `squad.ts` | Giles and Okafor breaking free of the infected: the stomp, the shove and the ankle-latch scrabble (their hit impacts reuse `player.ts`) |
+| `road.ts` | Episode 4 evening. `roadWindowRain` plays at the glass, `roadQuay` rises through the open balcony and `roadDrizzle` continues onto the pavement. `roadCarPass` plays intermittently. All four use the ambience bus and the matching IDs in `scripts/ambience-generate.ts`. The stereo and horn use `scripts/road-records.ts`. |
 | `stairwell.ts` | Episode 3's Main Stairwell: the Deck 1 bulkhead's hits, its breach boom and crumbling debris, the alarm loop, and the chase's music (a chase loop and the aftermath drone, ElevenLabs music, their prompts beside them) |
 | `transit.ts` | The departure bay, the transit ride and the R16 arrival |
 | `ui.ts` | Menu sounds |

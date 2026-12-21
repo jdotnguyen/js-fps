@@ -119,6 +119,7 @@ export class Game {
   checkpoint: string | null = null;
   location = '';
   flags: Record<string, string | number | boolean> = {};
+  evening: SaveData['evening'];
   /** Map state of every level visited this playthrough, by level id (ADR-0024). */
   private mapSaves: Record<string, { seen: string[]; revealed: string[] }> = {};
   /** Debug fly camera instead of the player. */
@@ -163,6 +164,7 @@ export class Game {
     this.flags = {};
     this.d.inventory.clear();
     this.mapSaves = {};
+    this.evening = undefined;
     this.d.map?.clear();
     this.d.world.resetToData?.();
     this.spawnAtStart();
@@ -184,17 +186,28 @@ export class Game {
    */
   startNextEpisode(save: SaveData): void {
     if (!save.next) throw new Error(`slot ${save.slot + 1}: no next episode to continue into`);
+    this.startCarried(save, save.next);
+  }
+
+  /** Start a fresh visit from the current slot without completing the episode or writing a transition save. */
+  startNextLevel(save: SaveData): void {
+    if (save.next) throw new Error('An episode end save cannot advance within the episode');
+    this.startCarried(save, save.episode);
+  }
+
+  private startCarried(save: SaveData, episode: string): void {
     this.d.audio.discardHeld();
     this.d.timers.clear();
     this.cancelRestart();
     this.slot = save.slot;
     this.difficulty = save.difficulty;
-    this.episode = save.next;
+    this.episode = episode;
     this.playTime = save.playTime;
     this.checkpoint = null;
     this.location = '';
     this.flags = {};
-    this.mapSaves = {};
+    this.mapSaves = episode === save.episode ? { ...save.map } : {};
+    this.evening = episode === save.episode ? save.evening : undefined;
     this.d.map?.clear();
     this.d.world.resetToData?.();
     this.spawnAtStart();
@@ -235,6 +248,7 @@ export class Game {
     this.checkpoint = save.checkpoint;
     this.location = save.location;
     this.flags = { ...save.flags };
+    this.evening = save.evening;
     this.d.inventory.restore(save.items);
     this.mapSaves = { ...save.map };
     this.d.map?.restore(save.map[this.d.world.id] ?? null);
@@ -275,6 +289,7 @@ export class Game {
         flashlightOn: this.d.flashlight.on,
       },
       flags: { ...this.flags },
+      ...(this.evening && { evening: this.evening }),
       items: this.d.inventory.list(),
       map: this.d.map ? { ...this.mapSaves, [this.d.world.id]: this.d.map.save() } : { ...this.mapSaves },
       loadout: this.captureLoadout(),

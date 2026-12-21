@@ -27,6 +27,41 @@ function sample(over: Partial<SaveData> = {}): SaveData {
   };
 }
 
+test('a mid-evening save restores each one-time action and the pending conversation independently', () => {
+  const saves = new SaveStore(memoryStore());
+  const flags = {
+    road_stage: 'pack', road_feed: true, road_champagne: true, road_silent: true,
+    road_drink: 'wine', road_plates: true, road_food: true, road_toast: 'silent',
+    heard_box: true, road_case: true, road_talk: 'favour', line_favour: 6,
+  };
+  const evening = sample({ episode: 'ep04', level: 'josh_evening', flags });
+  saves.write(evening);
+  saves.write({ ...evening, kind: 'manual', flags: { ...flags, road_champagne: false } });
+  assert.deepEqual(saves.read(0, 'auto').data?.flags, flags);
+  assert.equal(saves.read(0, 'manual').data?.flags.road_champagne, false);
+});
+
+test('evening results belong to the saved branch and malformed pictures are disposable', () => {
+  const store = memoryStore();
+  const saves = new SaveStore(store);
+  const evening = { version: 1, josh: 39, nick: 38, opened: true, portrait: 'solo', offset: .1 } as const;
+  saves.write(sample({ episode: 'ep04', evening }));
+  saves.write(sample({ episode: 'ep04', kind: 'manual', evening: { ...evening, josh: 40 } }));
+  assert.deepEqual(saves.read(0, 'auto').data?.evening, evening);
+  assert.equal(saves.read(0, 'manual').data?.evening?.josh, 40);
+  assert.equal(saves.read(1, 'auto').data, null);
+  for (const still of ['bad', 'data:image/jpeg;base64,/9j/' + 'a'.repeat(70000)]) {
+    assert.deepEqual(parseSave(JSON.stringify(sample({ evening: { ...evening, still } })), 'picture').evening, evening);
+  }
+  const limited = new SaveStore({ ...store, set(key, data) {
+    if (data.includes('base64')) throw new Error('full');
+    store.set(key, data);
+  } });
+  limited.write(sample({ evening: { ...evening, still: 'data:image/jpeg;base64,/9j/AA==' } }));
+  assert.deepEqual(limited.read(0, 'auto').data?.evening, evening);
+  assert.equal(parseSave(JSON.stringify(sample()), 'old').evening, undefined);
+});
+
 test('old Dispatch saves land inside the smaller office and retain progression on reload', () => {
   const original = sample({ level: 'slice01', version: 4, items: ['station_radio'] });
   const load = (x: number) => parseSave(JSON.stringify({

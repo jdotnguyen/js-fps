@@ -1,4 +1,16 @@
 {
+  "obj_road_start": { "title": "Complete trial 047 at the study bench", "required": true },
+  "obj_road_bell": { "title": "Let Nick in", "required": true },
+  "obj_road_dinner": { "title": "Set the table and join Nick for dinner", "required": true },
+  "obj_road_home": { "title": "Have dinner with Nick", "required": true },
+  "obj_road_darts": { "title": "Play darts or start packing", "required": true },
+  "obj_road_pack": { "title": "Pack for Thalassa", "required": true },
+  "obj_road_favour": { "title": "Talk to Nick about TAG", "required": true },
+  "obj_road_photo": { "title": "Wear your pass and get in the photograph", "required": true },
+  "obj_road_ready": { "title": "Walk Nick to his car", "required": true },
+  "obj_road_stairs": { "title": "Follow Nick downstairs", "required": true },
+  "obj_road_street": { "title": "See Nick off by the car", "required": true },
+  "obj_road_return": { "title": "Head back inside", "required": true },
   "obj_ud_departure": {
     "title": "Follow Katie off Car B to Upper Deck Access",
     "required": true,

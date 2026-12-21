@@ -20,7 +20,13 @@ test('a focused run selects exactly its own world before following imports', () 
     assert.ok(scoped.includes('../data/episodes/' + id + '/levels/*/*.level.ts'));
     assert.ok(!scoped.includes('episodes/*/levels/'));
     assert.ok(scoped.includes('../data/levels/*.json'));
-    assert.ok(playtestLevel(id));
+    const root = new URL('../src/data/episodes/' + id + '/', import.meta.url);
+    const manifest = JSON.parse(readFileSync(new URL('episode.json', root), 'utf8'));
+    const start = playtestLevel(id);
+    if (manifest.status === 'playable') assert.equal(start, manifest.level);
+    for (const { level } of [{ level: start }, ...(manifest.additionalLevels ?? [])]) {
+      assert.ok(existsSync(new URL(`levels/${level}/${level}.level.ts`, root)), `${id} needs a lazy entry for ${level}`);
+    }
   }
 });
 

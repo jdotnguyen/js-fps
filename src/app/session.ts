@@ -168,7 +168,7 @@ import { Inventory } from '../game/inventory.ts';
 import { buildMapModel, MapState, type MapModel } from '../ui/mapModel.ts';
 import { Guidance } from '../game/guidance.ts';
 import { sidearmAllowed } from '../game/sidearm.ts';
-import { actBodies, actFlashlight, benchPlayerDouble, currentAct } from '../game/playerActs.ts';
+import { actBodies, actFlashlight, armsHidden, benchPlayerDouble, currentAct } from '../game/playerActs.ts';
 import { loadDialogueLibrary } from '../dialogue/load.ts';
 import { SpeechManager, type Hearing, type SayOptions } from '../dialogue/speech.ts';
 import { projectionGain } from '../dialogue/projection.ts';
@@ -181,7 +181,8 @@ import { AmbientPaDirector } from '../ai/ambientPa.ts';
 import { RoomFoleyDirector } from '../audio/roomFoley.ts';
 import { ActLoadout } from '../game/actLoadout.ts';
 import { episodeStart, stockLoadout, weaponsFromFlags } from '../game/loadout.ts';
-import { EPISODES, episode as episodeManifest, episodeAfter, episodeForLevel, loadEpisodeCredits } from './episodes.ts';
+import { EPISODES, episode as episodeManifest, episodeAfter, loadEpisodeCredits } from './episodes.ts';
+import { sessionDestination } from './sessionDestination.ts';
 import { openingHeadline } from './openingHeadline.ts';
 import { OpeningRun, openingCinematicFor } from './openingCinematic.ts';
 import { createOpeningBlack, createOpeningSkip } from './openingCinematicDom.ts';
@@ -192,7 +193,7 @@ import roomFoleyJson from '../data/roomFoley.json';
 import { validateRoomFoley } from '../data/types/roomFoley.ts';
 import { Subtitles } from '../ui/hud/subtitles.ts';
 import type { LoadingScreen } from '../ui/loadingScreen.ts';
-import { DEFAULT_LEVEL, type AutoLoadPlan, type LaunchPlan } from './launch.ts';
+import type { AutoLoadPlan, LaunchPlan } from './launch.ts';
 import { ContactShadows, contactBodies } from '../render/contactShadows.ts';
 import { snap as snapPauseLook, step as stepPauseLook } from '../ui/pauseLook.ts';
 
@@ -206,6 +207,8 @@ export type SessionIntent =
    */
   | { kind: 'newGame'; slot: number; difficulty: DifficultyId; episode?: string; levelParam?: string | null; coldOpen?: boolean; held?: boolean }
   | { kind: 'load'; save: SaveData }
+  /** Internal handoff. This snapshot is carried in memory only. */
+  | { kind: 'transition'; levelId: string; save: SaveData; cinematic: string | null }
   /** Continue into the episode after a finished one (`save.next`), from its end-of-episode autosave (D7). */
   | { kind: 'nextEpisode'; save: SaveData }
   | { kind: 'autoLoad'; plan: AutoLoadPlan };
@@ -236,6 +239,7 @@ export interface SessionShellDeps {
   /** The player's episode record (add-episode-select D4), shared with the title menu. */
   profile?: Pick<ProfileStore, 'complete'>;
   onQuitToTitle: () => void;
+  onTransitionLevel: (game: Game, levelId: string) => void;
   setActiveScore: (score: ScorePlayer | null) => void;
   /** Called on session dispose; returns true if the shell keeps the score looping under end credits. */
   releaseActiveScore: (score: ScorePlayer) => boolean;
@@ -351,7 +355,7 @@ function resolveEntryAudioState(
   if (intent.kind === 'load') {
     Object.assign(flags, intent.save.flags);
     ownsShotgun = intent.save.loadout.weapons.includes('shotgun') || flags['weapon:shotgun'] === true;
-  } else if (intent.kind === 'nextEpisode') {
+  } else if (intent.kind === 'nextEpisode' || intent.kind === 'transition') {
     ownsShotgun = intent.save.loadout.weapons.includes('shotgun');
   } else if (intent.kind === 'newGame') {
     if (opts.episodeStartWeapons) ownsShotgun = opts.episodeStartWeapons.includes('shotgun');
@@ -396,7 +400,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
   // An episode's opening cinematic (opening-cinematic spec): played from `start`, over the held session, on its own renderer.
   const openingId = openingCinematicFor(intent, (id) => EPISODES.find((e) => e.id === id) ?? null, DEFAULT_EPISODE);
   let opening: OpeningRun | null = null;
-  let held = intent.kind === 'newGame' && (intent.held === true || openingId !== null);
+  let held = openingId !== null || (intent.kind === 'newGame' && intent.held === true);
   if (held) audio.setHeld(true);
   /** A prepared item when the title made one (title-preload spec), otherwise the session's own load. Shared items ignore the key. */
   const adopt = <T>(item: string, own: () => Promise<T>): Promise<T> => {
@@ -406,26 +410,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     return preload.take(item, key, own);
   };
 
-  // The level this load targets, from the intent.
-  const levelParam =
-    intent.kind === 'autoLoad'
-      ? intent.plan.levelParam
-      : intent.kind === 'newGame'
-        ? (intent.levelParam ?? null)
-        : intent.kind === 'nextEpisode'
-          ? (episodeManifest(intent.save.next ?? '').level ?? null)
-          : intent.save.level;
-  const levelId = levelParam === 'demo' || levelParam === 'lab' || levelParam === 'corner' ? null : (levelParam ?? DEFAULT_LEVEL);
-  // The episode this load plays (the game is told the same one further down) and the body its player has (player-body-in-game
-  // D4). `?body=off` plays with no body and no eye nod, to compare against the old view (D10).
-  const sessionEpisode =
-    intent.kind === 'newGame'
-      ? (intent.episode ?? DEFAULT_EPISODE)
-      : intent.kind === 'nextEpisode'
-        ? (intent.save.next ?? DEFAULT_EPISODE)
-        : intent.kind === 'load'
-          ? intent.save.episode
-          : (levelId ? episodeForLevel(levelId)?.id : undefined) ?? DEFAULT_EPISODE;
+  const { levelParam, levelId, sessionEpisode } = sessionDestination(intent, EPISODES);
   // A level's acts may name another body, act by act (first-person-body spec; openspec ep02-josh-arrival D1, D2).
   const bodyOff = new URLSearchParams(location.search).get('body') === 'off';
   const episodeBodyId = bodyOff ? undefined : EPISODES.find((e) => e.id === sessionEpisode)?.playerBody;
@@ -909,7 +894,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // The rifle's model only where it can be held (ep04-scar-rifle D2): its pickup or rounds in the level, a loadout carrying it,
     // or `?debug&rifle`.
     const carriedWeapons: readonly string[] =
-      intent.kind === 'load' || intent.kind === 'nextEpisode'
+      intent.kind === 'load' || intent.kind === 'nextEpisode' || intent.kind === 'transition'
         ? intent.save.loadout.weapons
         : intent.kind === 'newGame'
           ? (episodeManifest(intent.episode ?? DEFAULT_EPISODE).startLoadout?.weapons ?? [])
@@ -923,7 +908,9 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     const validatedKills = validate(validateKillTable, killsJson, 'data/kills.json');
     const validatedRoomFoley = validate(validateRoomFoley, roomFoleyJson, 'data/roomFoley.json');
     const restoring = intent.kind === 'load' && episodeModules.entries.some(e => e.ignoreJumpOnLoad);
-    const entryJump = launch.debug.enabled && !restoring ? new URLSearchParams(location.search).get('jump') : null;
+    // URL jumps and sequences target the initial level only, never its onward transition.
+    const entryJump = launch.debug.enabled && !restoring && intent.kind !== 'transition' ? new URLSearchParams(location.search).get('jump') : null;
+    const entrySeq = intent.kind === 'transition' ? null : launch.debug.seq;
     await episodeModules.load({
       levelId: level?.source.id ?? '', events, launch, jump: entryJump, search: location.search,
       flags: intent.kind === 'load' ? intent.save.flags : null,
@@ -950,7 +937,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const epManifest = intent.kind === 'newGame' ? episodeManifest(intent.episode ?? DEFAULT_EPISODE) : null;
       const entryAudioState = resolveEntryAudioState(lvl, intent, {
         jump: entryJump,
-        seq: launch.debug.seq,
+        seq: entrySeq,
         hasDebugEnemies,
         episodeStartWeapons: epManifest?.startLoadout?.weapons,
         search: location.search,
@@ -1048,7 +1035,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       const jump = entryJump;
       const startRoom = sessionStartRoom(lvl, intent, jump, episodeModules);
       const start = streaming.startSet(startRoom);
-      if (launch.debug.seq) for (const m of range.scenes.get(launch.debug.seq) ?? []) start.add(m);
+      if (entrySeq) for (const m of range.scenes.get(entrySeq) ?? []) start.add(m);
       for (const model of pinnedModels) start.add(model);
       await lib.loadSet(start);
       // Warmed with the rest by the loading screen below.
@@ -1205,7 +1192,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       () => currentAct(level?.source.acts, game.flags),
     );
     const game: Game = new Game({
-      ownsPointer: () => episodeModules.ownsPointer(),
+      ownsPointer: () => held || episodeModules.ownsPointer(),
       events,
       settings,
       saves,
@@ -1450,6 +1437,26 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         get creature() { return juggernaut; },
         rifleModel: weaponModels.rifle?.model,
         prepareCredits: () => shell.credits?.prepare(sessionEpisode),
+        transitionLevel(to) {
+          if (held || disposed || !episodeManifest(sessionEpisode).additionalLevels?.some(v => v.level === to) || to === levelId) return;
+          const flags = game.flags;
+          // Finish this tick before stopping the loop. A reload or disposal cancels the pending cut.
+          queueMicrotask(() => {
+            if (held || disposed || game.flags !== flags || game.mode !== 'playing') return;
+            held = true;
+            loop?.stop();
+            sceneFreeze.sync();
+            hud.setFade(1, 0.35);
+            timers.push(setTimeout(() => {
+              if (disposed) return;
+              if (game.flags === flags) shell.onTransitionLevel(game, to);
+              else {
+                hud.setFade(0, 0.35);
+                release();
+              }
+            }, 350));
+          });
+        },
         ending() {
           const id = finishEpisode();
           shell.credits?.startCarry(id, 1.2);
@@ -1474,7 +1481,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         },
         get ragdollWorld() { return physics.switches.ragdoll ? physicsWorld : null; },
         events, audio, level, camera, player, game, hud, settings, interactions, flashlight, collisionWorld, physicsProps,
-        debugJump: launch.debug.enabled ? new URLSearchParams(location.search).get('jump') : null,
+        debugJump: entryJump,
         get input() { return input; },
         get toasts() { return toasts; },
         get ambience() { return ambience; },
@@ -2872,7 +2879,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       addEventListener('keydown', onF1);
       cleanups.push(() => removeEventListener('keydown', onF1));
 
-      const seqId = launch.debug.seq;
+      const seqId = entrySeq;
       if (seqId) {
         const off = events.on('game:mode', ({ mode }) => {
           if (mode !== 'playing') return;
@@ -3191,7 +3198,10 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
         if (playerBody) {
           // D6: hidden while downed or dead and outside play; whole (head included) in the fly camera.
           // A frozen scene (sceneDt 0) leaves it as it is, once it has been put at the feet.
+          // Sitting lowers the eye even when the actor's own arms remain visible.
+          const seatedBody = !!player.control.state.seated && !player.crouching;
           playerBody.update(sceneDt, {
+            seated: seatedBody,
             x: player.body.x,
             y: player.body.y,
             z: player.body.z,
@@ -3200,11 +3210,11 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
             grounded: player.body.grounded,
             yaw: player.yaw,
             firstPerson: !game.flying,
-            armsHidden: viewmodel!.armsShown,
+            armsHidden: armsHidden(actNow(), viewmodel!.armsShown),
             // The body has no crouch: it is hidden from the moment he crouches until his eye is back at full height,
             // so the lowered eye never sits inside it.
             // The bio-synthesizer's close-up takes the camera away from the eye: no body there (ep02-synth-lab D4).
-            shown: game.mode !== 'title' && player.alive && player.atFullHeight && episodeModules.playerBody() && !(chemOperate?.active ?? false),
+            shown: game.mode !== 'title' && player.alive && (player.atFullHeight || seatedBody) && episodeModules.playerBody() && !(chemOperate?.active ?? false),
           });
         }
         const moduleView = episodeModules.view({ dt: sceneDt, time: simTime, flying: game.flying });
@@ -3423,6 +3433,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     await yieldFrame();
     if (intent.kind === 'load') {
       game.load(intent.save);
+    } else if (intent.kind === 'transition') {
+      game.startNextLevel(intent.save);
     } else if (intent.kind === 'nextEpisode') {
       // The next episode from its beginning, carrying the loadout, health and items (episode-progression spec).
       game.startNextEpisode(intent.save);
@@ -3432,14 +3444,16 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       game.newGame(intent.slot, intent.difficulty, ep.id, ep.startLoadout ? episodeStart(ep.startLoadout) : null);
     } else {
       const slot = saves.firstEmptySlot() ?? 0;
-      // A developer URL plays its level as the episode that starts there, so its ending rolls that episode's credits
+      // A developer URL plays its level as the episode that owns it, so its ending rolls that episode's credits
       // (ep02-ending-and-credits: `jump=jay_ending`); a test level stays Episode 1's.
       game.newGame(slot, 'standard', episodeModules.entries.find(e => e.debugEpisode)?.debugEpisode ?? sessionEpisode);
     }
     // Step sequence once at dt=0 so opening camera placement (e.g. intro_shift_change post_front) is active for warm.
     sequences.update(0);
     game.render(0);
-    world.update(0, 1 / 60, camera.position, settings.get().reducedFlashing);
+    // The destination's first set-piece event can commit a checkpoint. Leave it for play after the film.
+    const warmWorld = () => world!.update(0, 1 / 60, camera.position, settings.get().reducedFlashing, undefined, intent.kind === 'transition');
+    warmWorld();
     viewmodel.update(1 / 60);
 
     // Models and textures the kit and the cast started loading on their own are all in before anything is uploaded.
@@ -3528,7 +3542,7 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
     // Warm render passes through the real post-processing + shadow + water chain while loading screen is still opaque.
     loading.setProgress(0.98, 'Starting station…');
     await yieldFrame();
-    world.update(0, 1 / 60, camera.position, settings.get().reducedFlashing);
+    warmWorld();
     viewmodel.update(1 / 60);
     renderer.shadowMap.needsUpdate = true;
     world.renderShadows?.(renderer, camera);
@@ -3609,7 +3623,8 @@ export async function createPlaySession(shell: SessionShellDeps, intent: Session
       if (!held || disposed) return;
       // The film holds the game loop, so mouse movement can accumulate
       // during playback. Start at the authored heading on both skip and finish.
-      if (opening) input?.consumeLook();
+      if (intent.kind === 'transition') input?.discardActions();
+      else if (opening) input?.consumeLook();
       held = false;
       sceneFreeze.sync();
       loop!.start();

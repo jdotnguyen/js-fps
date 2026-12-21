@@ -50,15 +50,15 @@ export const OPENING_SCENES: Readonly<Record<string, OpeningFactory>> = {
 };
 
 /**
- * The opening cinematic a load plays, or null (opening-cinematic spec, "It plays on New Game only"): only a new game from
- * the title menu, of an episode that names one. Continue, Load game, a restart after death (a load), Continue from the
- * credits and developer URLs (an auto-load) never play it.
+ * An episode's opening plays on New Game only. A later visit can instead name a film for the live
+ * transition into it. Restores, Continue and developer URLs always enter without playing either film.
  */
 export function openingCinematicFor(
-  intent: { kind: string; episode?: string | undefined },
+  intent: { kind: string; episode?: string | undefined; cinematic?: string | null },
   episode: (id: string) => { openingCinematic?: string | undefined } | null,
   defaultEpisode: string,
 ): string | null {
+  if (intent.kind === 'transition') return intent.cinematic ?? null;
   if (intent.kind !== 'newGame') return null;
   return episode(intent.episode ?? defaultEpisode)?.openingCinematic ?? null;
 }

@@ -13,6 +13,8 @@ export interface ControlState {
   weapons: boolean;
   flashlight: boolean;
   interact: boolean;
+  /** A seated viewpoint leaves the standing motor and saved eye position intact. */
+  seated?: boolean;
 }
 
 export const FREE_CONTROL: Readonly<ControlState> = Object.freeze({

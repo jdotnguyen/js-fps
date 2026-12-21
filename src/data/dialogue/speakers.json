@@ -39,6 +39,26 @@
     "name": "Guard", "kind": "voice", "f0": 108, "formants": 0.93, "tempo": 0.95, "attack": 1.2,
     "breath": 0.16, "rasp": 0.08, "drive": 0.2, "detune": 0, "brightness": 4600, "channel": "local"
   },
+  "nick": {
+    "name": "Nick", "kind": "voice", "f0": 110, "formants": 0.97, "tempo": 1.0, "attack": 1.0,
+    "breath": 0.16, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 5000, "channel": "local"
+  },
+  "road_landlord": {
+    "name": "Landlord", "kind": "voice", "f0": 110, "formants": 0.97, "tempo": 1.0, "attack": 1.0,
+    "breath": 0.16, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 5000, "channel": "local"
+  },
+  "road_recruit": {
+    "name": "Recruitment", "kind": "voice", "f0": 110, "formants": 0.97, "tempo": 1.0, "attack": 1.0,
+    "breath": 0.16, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 5000, "channel": "local"
+  },
+  "road_news": {
+    "name": "Newsreader", "kind": "voice", "f0": 110, "formants": 0.97, "tempo": 1.0, "attack": 1.0,
+    "breath": 0.16, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 5000, "channel": "local"
+  },
+  "road_narrator": {
+    "name": "Narrator", "kind": "voice", "f0": 110, "formants": 0.97, "tempo": 1.0, "attack": 1.0,
+    "breath": 0.16, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 5000, "channel": "local"
+  },
   "josh": {
     "name": "Josh", "kind": "voice", "f0": 120, "formants": 0.98, "tempo": 1.0, "attack": 1.0,
     "breath": 0.16, "rasp": 0.03, "drive": 0.15, "detune": 0, "brightness": 5000, "channel": "local"

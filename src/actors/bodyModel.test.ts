@@ -205,6 +205,8 @@ const RIGGED_BODIES: Array<{ name: string; url: string; unmapped: RegExp | null 
   { name: 'doctor', url: 'squad/doctor.glb', unmapped: /^(_rootJoint|RL_BoneRoot|HipRoot|Waist|NeckUpper|FacialBone|MouthRoot|UpperJaw|Tongue|Teeth|(Left|Right)(Breast|Eye))/ },
   { name: 'priya', url: 'squad/priya.glb', unmapped: /^(_rootJoint|BoneRoot|HipRoot|Waist|NeckUpper|FacialBone|UpperJaw|Tongue|Teeth|(Left|Right)(Breast|Eye))/ },
   { name: 'sung', url: 'squad/sung.glb', unmapped: null },
+  { name: 'nick', url: 'squad/nick.glb', unmapped: null },
+  { name: 'nick_home', url: 'squad/nick_home.glb', unmapped: null },
   { name: 'bram', url: 'squad/bram.glb', unmapped: null },
   { name: 'ruiz', url: 'squad/ruiz.glb', unmapped: null },
   { name: 'heins', url: 'squad/heins.glb', unmapped: null },

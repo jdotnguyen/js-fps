@@ -103,7 +103,7 @@ test('after an update, the neck bone is neckBack behind the eye along the view, 
   body.dispose();
 });
 
-test('first person collapses the head and neck, and the arms only while the viewmodel shows its own', () => {
+test('first person collapses the head and neck, and suppresses both arms when requested', () => {
   const body = new PlayerBody({ seed: 'player-body-test', outfit: 'security', height: 1.85 }, ctx());
   const scale = (j: 'head' | 'neck' | 'upperArm_L' | 'upperArm_R'): number => body.humanoid.bones[j].scale.x;
   body.update(DT, view());
@@ -111,9 +111,24 @@ test('first person collapses the head and neck, and the arms only while the view
   assert.equal(scale('upperArm_L'), 1, 'arms drawn with no viewmodel arms');
   body.update(DT, view({ armsHidden: true }));
   assert.ok(scale('upperArm_L') < 1e-3 && scale('upperArm_R') < 1e-3, 'arms hidden under the viewmodel');
+  body.update(DT, view({ armsHidden: false }));
+  assert.equal(scale('upperArm_R'), 1, 'ordinary unarmed play resumes');
   body.update(DT, view({ firstPerson: false, armsHidden: true }));
   assert.equal(scale('head'), 1, 'the fly camera shows the head');
   assert.equal(scale('upperArm_L'), 1, 'and the arms');
+  body.dispose();
+});
+
+test('a seated restore keeps both arms suppressed through the first standing frame', () => {
+  const body = new PlayerBody({ seed: 'player-body-test', outfit: 'security', height: 1.85 }, ctx());
+  body.update(0, view({ seated: true, armsHidden: true }));
+  assert.ok(body.humanoid.poseIs('sit_idle'));
+  for (const dt of [0, DT]) {
+    body.update(dt, view({ armsHidden: true }));
+    assert.ok(body.humanoid.poseIs('idle'));
+    assert.ok(body.humanoid.bones.upperArm_L.scale.x < 1e-3);
+    assert.ok(body.humanoid.bones.upperArm_R.scale.x < 1e-3);
+  }
   body.dispose();
 });
 

@@ -15,6 +15,9 @@ export type CastLook = Pick<HumanoidSpec, 'seed' | 'outfit' | 'height' | 'build'
 const NAMED: Record<string, CastLook> = {
   giles: GILES,
   okafor: OKAFOR,
+  // The same rig and motion seed outdoors and after Nick hangs up his jacket.
+  nick: { seed: 'nick', model: 'nick', profile: 'nick', outfit: 'crew', height: 1.82, gender: 'm' },
+  nick_home: { seed: 'nick', model: 'nick_home', profile: 'nick', outfit: 'crew', height: 1.82, gender: 'm' },
   /**
    * Jay, Episode 1's player: the body under the first-person camera (first-person-body spec, player-body-in-game D4).
    * Imported body (data/cast/jay/body.json): the "Black Squad Soldier" model. 1.85 m to the top of the helmet puts his eyes

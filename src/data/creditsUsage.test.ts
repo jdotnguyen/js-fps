@@ -59,6 +59,8 @@ const LOADED_IN_CODE: Readonly<Record<string, readonly CodeLoad[]>> = {
   ep02: [...EVERY_SESSION],
   ep04: [
     ...EVERY_SESSION,
+    { file: 'assets/models/squad/nick.glb', reason: 'Nick arrives in his jacket and wears it when he leaves' },
+    { file: 'assets/models/squad/nick_home.glb', reason: 'Nick hangs up his jacket inside the flat' },
     { file: 'assets/models/weapons/rifle.glb', reason: 'Upper Deck gives Jay the rifle at the Security lockers' },
     { file: 'assets/models/squad/jay.glb', reason: 'Muster watch and Novak wear the security uniform' },
     { file: 'assets/models/squad/heins.glb', reason: 'Upper Deck sections spawn Katie as Jay’s companion' },

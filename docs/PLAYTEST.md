@@ -93,6 +93,29 @@ Use the scratch URL printed by `npm run playtest:serve`, with `level`, `debug`, 
 
 Return to the title and switch episodes within one campaign session. Check the previous visit's blackout, ongoing dialogue, open doors and moved coach have cleared. With a pre-migration scratch save, check the destination against the migration table, save again and reload to check the position stays fixed.
 
+## Episode 4 · One for the Road
+
+Use the private ep04 scratch URL and append `&jump=road_start`. Preserve a second pass from New Game for the Anvil call and one from Episode 3 Continue for the carried loadout.
+
+| Jump | What to check |
+| --- | --- |
+| road_start | Look down while seated and standing. Try failed traces, assistance and filing. Leave Nick at the door, then admit him. |
+| road_dinner | Share the trial, set dinner in either order, leave during the letter and toast or remain silent. |
+| road_home | Visit the aquarium, photos, television, balcony, telescope, answering machine, board, desktop and Breakwater, fridge, box, washer and mirror. Revisit with Nick. |
+| road_darts | Practise, decline, cross the line, time a throw, use direct throw, suspend, restore, finish and rematch. Check lane and cumulative score. |
+| road_pack | Inspect papers, seal, case first and last, change jumper, reload mid-conversation. The phone stays low. |
+| road_photo | Look away, miss the timer, retry and take a solo shot. Compare live framing, inspection, reduced flash and restored photo. |
+| road_street | Listen at the car, wait for the horn and linger. Use the latch. Jay begins aboard Car B with one Katie and the first title in Muster. |
+| upper_deck / ud_lift | Check the daylight receiver with untouched defaults, then from a normal visit with a photo, a match and opened wine. Skip during preparation and after sending. Check Episode 5 Continue. |
+
+Across the entire visit check steep pitch and screen edges on narrow and wide screens with mouse and controller, while entering, cancelling and restoring focused controls. Josh’s arms and hands must stay absent from every frame including mirrors, phone and photographs. Keep his torso, legs and feet.
+
+In scratch mode, compare the seated view at trial 047, the standing view after backing out of the chair and the first frame after a mid-meal reload. At steep pitch Josh's upper arms should stay collapsed on both sides. At `research_wing` / `wing_dock` the ordinary unarmed body should still have both arms. Check the photographed badge reads left to right. Pause mid-count, look away for a miss, then stand on the mark before Nick arrives and face the kitchen phone. Repeat with reduced flashing and the untimed solo option.
+
+For the after-roll check, make separate saves before and after opening the bottle. Finish a match on one branch and leave the other at 38–38. Compare the drink, scoreboard and photograph in daylight with the branch used to enter Car B. A direct `ud_lift` jump has no earlier visit and uses defaults. A missing image keeps the saved composition. An unavailable daylight set still plays the receipt and failed reply. Skip once during preparation and once after sending. Check the end save still offers Episode 5 according to its current manifest. With `&memprobe`, compare the flat, Car B and the title after the coda using `__memprobe.sample()`.
+
+The follow-up scratch audit covered all 35 interaction locations at 768×432 and 460×472 with keyboard and mouse and a simulated Xbox pad. Rechecked the desk, earbuds, balcony and telescope from a second position. Reviewed the frame edges, glass, mirror, all four desktop photographs, both prints, solo and paired images, pause, cancellation and reload. Four three-round matches covered 72 dart impacts. Josh’s hands were absent from the reviewed views, and neither arm exceeded the visibility threshold in 12,225 frames. The [verification record](../openspec/changes/archive/2026-12-21-ep04-one-for-the-road/verification.md) describes the fixtures and input simulation.
+
 ## Episode 3 Main Stairwell
 
 On High and Low, look back from the landing in `stairwell_climb`. Check the Stalker's grip against the bending rail, the loose arm and the hair lifting clear of the teeth. Listen for the snap, hand strike, slip and distant impact. The drone should drop under the ringing and return as Giles speaks. Turn away mid-fall and check that movement and look stay free.

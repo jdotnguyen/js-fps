@@ -26,7 +26,7 @@ export function episodeAfter(id: string): EpisodeManifest | null {
   return nextEpisode(EPISODES, id);
 }
 
-/** The episode that starts on `levelId`, or null (a test level). */
+/** The episode that owns `levelId`, or null (a test level). */
 export function episodeForLevel(levelId: string): EpisodeManifest | null {
   return episodeOfLevel(EPISODES, levelId);
 }

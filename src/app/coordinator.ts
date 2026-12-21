@@ -34,7 +34,11 @@ export interface SessionLifecycleHost {
   /** A fresh holder for the title being entered, with its preparation started; null when nothing should be prepared. */
   createPreload?(): TitlePreload | null;
   /** An episode's starting level and whether New Game plays its cold open (its manifest; add-episode-select D2). */
-  episode?(id: string): { level?: string | undefined; coldOpen?: boolean | undefined } | null;
+  episode?(id: string): {
+    level?: string | undefined;
+    coldOpen?: boolean | undefined;
+    additionalLevels?: readonly { level: string; cinematic?: string | undefined }[] | undefined;
+  } | null;
 }
 
 /**
@@ -88,6 +92,14 @@ export class SessionCoordinator {
     this.host.setTitleMusic();
     this.host.showTitleBackdrop();
     this.host.showTitleMenu();
+  }
+
+  /** A live session alone can advance. Keep the last playable checkpoint on disk until the new visit makes its own. */
+  transitionLevel(game: PlaySession['game'], levelId: string): Promise<boolean> {
+    if (this.loading || this.session?.game !== game || this.session.levelId === levelId) return Promise.resolve(false);
+    const visit = this.host.episode?.(game.episode)?.additionalLevels?.find(v => v.level === levelId);
+    if (!visit) return Promise.resolve(false);
+    return this.start({ kind: 'transition', levelId, save: game.snapshot('auto'), cinematic: visit.cinematic ?? null });
   }
 
   /** Start a new game, load a save, or auto-launch a debug/sandbox session. */

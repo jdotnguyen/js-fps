@@ -1,0 +1,21 @@
+{
+  "id": "josh_evening",
+  "name": "One for the Road",
+  "seed": 1347,
+  "playerStart": { "room": "JE_FLAT", "pos": [0, 0, -0.23], "yaw": 0 },
+  "acts": [{ "id": "josh", "body": "josh", "armed": false, "hideArms": true, "flashlight": false, "loadout": { "weapons": [], "ammo": {} } }],
+  "areas": { "harbour": "Harbour District" },
+  "rooms": ["JE_FLAT", "JE_STAIR", "JE_STREET"],
+  "checkpoints": [
+    { "id": "cp_road_start", "room": "JE_FLAT", "pos": [0, 0, -0.23], "yaw": 0, "scripted": true },
+    { "id": "cp_road_dinner", "room": "JE_FLAT", "pos": [-4, 0, 4], "yaw": 90, "scripted": true },
+    { "id": "cp_road_home", "room": "JE_FLAT", "pos": [-5.45, 0, 1.6], "yaw": 0, "scripted": true },
+    { "id": "cp_road_darts", "room": "JE_FLAT", "pos": [-7.33, 0, 0], "yaw": 90, "scripted": true },
+    { "id": "cp_road_pack", "room": "JE_FLAT", "pos": [3.45, 0, 4], "yaw": -90, "scripted": true },
+    { "id": "cp_road_photo", "room": "JE_FLAT", "pos": [-3.72, 0, 2.69], "yaw": 124, "scripted": true },
+    { "id": "cp_road_street", "room": "JE_STREET", "pos": [0, -12, 35.4], "yaw": -110, "scripted": true },
+    { "id": "cp_road_return", "room": "JE_STREET", "pos": [0, -12, 35.4], "yaw": 0, "scripted": true }
+  ],
+  "pickups": [],
+  "mapStations": []
+}

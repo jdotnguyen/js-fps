@@ -1,0 +1,95 @@
+{
+  "poses": {
+    "nickPockets": {
+      "extends": "idle",
+      "joints": {
+        "spine": [-6, 0, 0],
+        "head": [-12, -7, 0],
+        "upperArm_L": [-21, 0, -13],
+        "upperArm_R": [-20, 0, 18],
+        "foreArm_L": [52, -23, 0],
+        "foreArm_R": [54, 26, 0]
+      }
+    },
+    "nickCollect": {
+      "extends": "idle",
+      "joints": {
+        "spine": [-34, -4, 0],
+        "chest": [-17, -6, 0],
+        "head": [-5, 0, 0],
+        "upperArm_L": [23, 0, -12],
+        "upperArm_R": [76, 0, 5],
+        "foreArm_R": [8, 15, 0]
+      }
+    },
+    "nickCarry": {
+      "extends": "idle",
+      "joints": {
+        "spine": [-4, 0, 0],
+        "upperArm_L": [5, 0, -13],
+        "upperArm_R": [8, 0, 14],
+        "foreArm_L": [16, -8, 0],
+        "foreArm_R": [13, 8, 0]
+      }
+    },
+    "nickDinner": {
+      "extends": "sit_chair",
+      "joints": {
+        "spine": [-8, 0, 0],
+        "chest": [-4, 0, 0],
+        "head": [5, 0, 0],
+        "upperArm_L": [24, 0, -7],
+        "upperArm_R": [27, 0, 8],
+        "foreArm_L": [75, -26, 0],
+        "foreArm_R": [76, 24, 0]
+      }
+    },
+    "nickToast_mug": {
+      "extends": "nickDinner",
+      "joints": {
+        "upperArm_R": [54, 3, 12],
+        "foreArm_R": [90, 24, 0],
+        "hand_R": [-23, 0, 0]
+      }
+    },
+    "nickRead": {
+      "extends": "nickDinner",
+      "joints": {
+        "head": [-18, 0, 0],
+        "upperArm_L": [26, 0, -3],
+        "upperArm_R": [26, 0, 3],
+        "foreArm_L": [93, -35, 0],
+        "foreArm_R": [93, 35, 0]
+      }
+    },
+    "nickPhone": {
+      "extends": "idle",
+      "joints": {
+        "head": [-17, -3, 0],
+        "upperArm_R": [22, 0, 4],
+        "foreArm_R": [105, 28, 0],
+        "hand_R": [10, 8, 0]
+      }
+    },
+    "nickDartAim": {
+      "extends": "idle",
+      "joints": {
+        "spine": [-4, -12, 0],
+        "head": [3, 12, 0],
+        "upperArm_R": [89, 0, 9],
+        "foreArm_R": [101, 8, -5],
+        "hand_R": [-24, 47, 0],
+        "foreArm_L": [75, -31, 0]
+      }
+    },
+    "nickDartRelease": {
+      "extends": "nickDartAim",
+      "joints": {
+        "upperArm_R": [96, 0, 5],
+        "foreArm_R": [10, 3, -5],
+        "hand_R": [-14, 0, 0]
+      }
+    }
+  },
+  "sequences": {}
+}

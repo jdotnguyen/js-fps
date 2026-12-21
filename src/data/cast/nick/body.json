@@ -1,0 +1,30 @@
+{
+  "nick": {
+    "url": "assets/models/squad/nick.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "sickTint": 0,
+    "handRig": true,
+    "credit": {
+      "title": "Secret Agent Male Character – High Poly Version",
+      "author": "Sho 80",
+      "source": "https://sketchfab.com/3d-models/secret-agent-male-character-high-poly-version-cef933b56ef04021bbd323327f121887",
+      "license": "CC-BY-4.0"
+    }
+  },
+  "nick_home": {
+    "url": "assets/models/squad/nick_home.glb",
+    "variants": [],
+    "share": 0,
+    "gender": "m",
+    "sickTint": 0,
+    "handRig": true,
+    "credit": {
+      "title": "Secret Agent Male Character – High Poly Version",
+      "author": "Sho 80",
+      "source": "https://sketchfab.com/3d-models/secret-agent-male-character-high-poly-version-cef933b56ef04021bbd323327f121887",
+      "license": "CC-BY-4.0"
+    }
+  }
+}

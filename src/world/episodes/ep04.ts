@@ -1,3 +1,5 @@
+import { ROAD_PIECES } from '../kit/ep04/road.ts';
+import { roadJumps } from '../../game/joshEvening.ts';
 import { UPPER_COMMONS_PIECES } from '../kit/upperCommons.ts';
 import { UPPER_OPENING_PIECES } from '../kit/upperOpening.ts';
 import { UPPER_OFFICE_PIECES } from '../kit/upperOffice.ts';
@@ -12,6 +14,7 @@ import { UPPER_RESIDENTIAL_PIECES } from '../kit/upperResidential.ts';
 import { priyaArmFight } from '../setpieces/priyaArmFight.ts';
 
 export const pieces = [
+  ...ROAD_PIECES,
   ...UPPER_OPENING_PIECES, ...UPPER_OFFICE_PIECES,
   ...UPPER_COURT_PIECES, ...UPPER_RESIDENTIAL_PIECES, ...UPPER_COMMONS_PIECES,
   ...UPPER_SERVICES_PIECES, ...UPPER_ANNEX_PIECES,
@@ -19,6 +22,11 @@ export const pieces = [
 ];
 export const scenes = [priyaArmFight];
 export const sessionModules: readonly import('../../app/episodeSession.ts').SessionModuleEntry[] = [{
+  id: 'ep04.evening',
+  applies: level => level.source.id === 'josh_evening',
+  jumps: roadJumps, ignoreJumpOnLoad: true, squad: 'hidden', voicePrefix: 'road_',
+  load: () => import('../../app/episodes/ep04/evening.ts'),
+}, {
   id: 'ep04.upper',
   applies: level => level.source.id === 'upper_deck',
   load: async start => (await import('../../app/episodes/ep04/session.ts')).create(start),

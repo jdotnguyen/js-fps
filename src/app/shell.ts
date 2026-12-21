@@ -209,9 +209,10 @@ export async function bootApp(): Promise<void> {
           reducedMotion: sceneReducedMotion,
         });
       },
-      surface_packets: async () => {
+      surface_packets: async (sessionGone, evening) => {
         const [{ createSurfacePackets }, overlay] = await Promise.all([import('../cinematic/surfacePackets.ts'), loadCredits()]);
         return createSurfacePackets({
+          sessionGone, evening,
           parent: overlay.root,
           ctx: menuAudio.ctx,
           voice: menuAudio.buses.voice,
@@ -237,7 +238,8 @@ export async function bootApp(): Promise<void> {
       load: loadCredits,
       credits: loadEpisodeCredits,
       rollEnded: (finished) => offerNextEpisode(finished),
-      createScene: (id, sessionGone) => createCreditsScene(creditsScenes, id, sessionGone),
+      evening: () => coordinator.active?.game.evening,
+      createScene: (id, sessionGone, evening) => createCreditsScene(creditsScenes, id, sessionGone, evening),
       menuMusic,
       score: () => activeScore,
       forgetScore: () => void (activeScore = null),
@@ -427,7 +429,11 @@ export async function bootApp(): Promise<void> {
             });
       },
       hideLoading: () => loadingScreen.hide(),
-      showLoadError: (msg, onBack) => loadingScreen.showError(msg, onBack),
+      showLoadError: (msg, onBack) => {
+        // A live visit may still own the shared canvas when its destination fails to load.
+        if (document.pointerLockElement) document.exitPointerLock();
+        loadingScreen.showError(msg, onBack);
+      },
       createPreload: () => arming.create(),
       setTitleMusic: () => {
         if (!creditsRun.carriesScore) activeScore?.stopAll();
@@ -457,6 +463,7 @@ export async function bootApp(): Promise<void> {
             credits: creditsRun,
             profile,
             onQuitToTitle: () => coordinator.enterTitle(),
+            onTransitionLevel: (game, levelId) => void coordinator.transitionLevel(game, levelId),
             setActiveScore: (s) => {
               if (activeScore && activeScore !== s) activeScore.stopAll();
               activeScore = s;

@@ -17,7 +17,7 @@ interface Opts {
 }
 
 /** Each episode's credits scene, as its `credits.json` names it. */
-const POST_CREDITS: Record<string, string> = { ep01: 'topside_call', ep02: 'security_room', ep05: 'kessler_call' };
+const POST_CREDITS: Record<string, string> = { ep01: 'topside_call', ep02: 'security_room', ep04: 'surface_packets', ep05: 'kessler_call' };
 
 /** The shell's side of the credits, with every call it receives logged in order. */
 function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneFails?: boolean; loadFails?: boolean; sceneLoads?: Promise<void>; roomFade?: number } = {}) {
@@ -77,7 +77,9 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
         },
       };
     },
-    createScene: async (id, sessionGone) => {
+    evening: () => inSession ? {version:1, josh:40, nick:38, opened:true, portrait:'solo', offset:.3} : undefined,
+    createScene: async (id, sessionGone, evening) => {
+      if (evening) log.push('wins ' + evening.josh);
       built.push(id);
       if (id === 'security_room') {
         log.push('room:create');
@@ -139,6 +141,15 @@ function rig(t: TestContext, setup: { session?: boolean; score?: boolean; sceneF
     take: (): string[] => log.splice(0),
   };
 }
+
+test('a pending receipt owns the outgoing save even after the session leaves', async t => {
+  const r = rig(t, {session:true});
+  r.run.prepare('ep04');
+  r.leaveSession();
+  await r.flush();
+  assert.ok(r.log.includes('wins 40'));
+  r.run.discard();
+});
 
 /** Run the interlude as `EndCredits` does, handing back how it ended. */
 function playInterlude(interlude: CreditsInterlude, signal = new AbortController().signal) {

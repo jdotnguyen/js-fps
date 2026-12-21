@@ -25,6 +25,7 @@ import { sharedMotionProfiles } from '../actors/motionProfiles.ts';
 import { needFor, ownCovers } from '../actors/castMotionCoverage.ts';
 import { detailPass } from '../actors/detailPass.ts';
 import { loadSquadPistolModel } from '../actors/squadPistol.ts';
+import { nickProps } from '../app/episodes/ep04/nickProps.ts';
 
 /**
  * Cast motion sandbox (character-motion spec, design D10): one row per named character plus the two crew defaults, one column
@@ -67,6 +68,9 @@ const COLUMNS: Column[] = [
   { id: 'lean_back', pose: 'lean_back_mug' },
   { id: 'lean_counter', pose: 'lean_counter' },
 ];
+
+const NICK_COLUMNS: Column[] = ['nickCarry', 'nickDinner', 'nickRead', 'nickToast_mug', 'nickPhone', 'nickDartAim', 'nickDartRelease', 'nickPockets', 'nickCollect']
+  .map(pose => ({ id: pose, pose }));
 
 /** The infected rows' columns (infected-floor-mocap task 6.1). */
 const INFECTED_COLUMNS: Column[] = [
@@ -120,6 +124,8 @@ const ROWS: RowDef[] = [
   { id: 'dock_guard', label: 'Dock guard', spec: castSpec('security', 'dock_guard') },
   // Josh Burrill, Episode 2's lead, as the Sub Descent stages him (cinematic/subDescentStage.ts).
   { id: 'josh', label: 'Josh', spec: { seed: 'josh', outfit: 'crew', model: 'josh', profile: 'josh', height: 1.8 } },
+  { id: 'nick', label: 'Nick', spec: CAST.nick! },
+  { id: 'nick_home', label: 'Nick (home)', spec: CAST.nick_home! },
   { id: 'crew_m', label: 'Crew (m)', spec: { seed: 'crew:sandbox_m', outfit: 'crew', model: 'office1' } },
   { id: 'crew_f', label: 'Crew (f)', spec: { seed: 'crew:sandbox_f', outfit: 'crew', model: 'office2' } },
   { id: 'infected_necromorph', label: 'Infected (necromorph)', spec: { seed: 'infected:sandbox_n', outfit: 'crew', model: 'necromorphCrowd', infection: 2, height: 1.78 }, infected: true },
@@ -138,6 +144,7 @@ interface Cell {
   home: THREE.Vector3;
   dir: number;
   label: THREE.Sprite;
+  props?: ReturnType<typeof nickProps>;
   /** Seconds into an infected rise cell's loop (lying, rising, standing). */
   t: number;
 }
@@ -151,7 +158,7 @@ function labelSprite(text: string, fallback: boolean): THREE.Sprite {
   g.fillRect(0, 0, 256, 48);
   g.fillStyle = '#fff';
   g.font = '22px system-ui, sans-serif';
-  g.fillText(text, 8, 31);
+  g.fillText(text, 8, 31, c.width - 16);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
   s.scale.set(1.2, 0.225, 1);
   return s;
@@ -209,7 +216,7 @@ async function boot(): Promise<void> {
       <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option></select></div>
     <label>Scrub (paused) <input id="scrub" type="range" min="0" max="5" step="0.05" value="0"></label>
     <div class="row"><select id="soloRow"><option value="">all rows</option>${ROWS.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}</select>
-      <select id="soloCol"><option value="">all columns</option>${[...COLUMNS, ...SQUAD_COLUMNS, ...INFECTED_COLUMNS].map((c) => `<option value="${c.id}">${c.id}</option>`).join('')}</select></div>
+      <select id="soloCol"><option value="">all columns</option>${[...COLUMNS, ...SQUAD_COLUMNS, ...NICK_COLUMNS, ...INFECTED_COLUMNS].map((c) => `<option value="${c.id}">${c.id}</option>`).join('')}</select></div>
     <label><input id="detail" type="checkbox" checked> detail pass (fingers, twist, trunk)</label>
     <div>Red label: falls back to the default motion. Click to look, WASD to fly.</div>`;
   const $ = <T extends HTMLElement>(id: string): T => panel.querySelector<T>(`#${id}`)!;
@@ -221,7 +228,8 @@ async function boot(): Promise<void> {
   const buildRow = (ri: number): void => {
     const row = ROWS[ri]!;
     loaded.add(row.id);
-    (row.infected ? INFECTED_COLUMNS : row.squad ? [...COLUMNS, ...SQUAD_COLUMNS] : COLUMNS).forEach((col, ci) => {
+    const extra = row.squad ? SQUAD_COLUMNS : row.spec.profile === 'nick' ? NICK_COLUMNS : [];
+    (row.infected ? INFECTED_COLUMNS : [...COLUMNS, ...extra]).forEach((col, ci) => {
       const home = new THREE.Vector3(ci * SPACING_X * (row.infected ? 2 : 1), 0, rowZ(ri));
       const h = new Humanoid({ ...row.spec, role: row.infected ? 'enemy' : 'npc', pose: col.pose }, { poses, gore, bodyModels });
       h.group.position.copy(home);
@@ -238,12 +246,18 @@ async function boot(): Promise<void> {
       const label = labelSprite(`${row.label} · ${col.id}`, fallback);
       label.position.set(home.x, 0.05, home.z + 0.55);
       scene.add(label);
-      cells.push({ row, col, h, home, dir: 1, label, t: 0 });
+      const cell: Cell = { row, col, h, home, dir: 1, label, t: 0 };
+      if (row.spec.profile === 'nick' && ['nickCarry','nickRead','nickPhone','nickDartAim'].includes(col.id)) {
+        h.setHeading(Math.PI);
+        cell.props = nickProps(scene);
+      }
+      cells.push(cell);
     });
   };
   const restart = (): void => {
     for (const c of cells) {
       scene.remove(c.h.group, c.label);
+      c.props?.dispose();
       c.h.dispose();
     }
     cells.length = 0;
@@ -305,6 +319,16 @@ async function boot(): Promise<void> {
     for (; scrubAt < t; scrubAt += 1 / 30) stepCells(1 / 30);
   };
   // Picking a row flies the camera to it (rows only load near the camera, so a row far back would otherwise never appear).
+  const frameSolo = (): void => {
+    const nickRow = ROWS.findIndex(r => r.spec.profile === 'nick' && r.id === state.soloRow);
+    const nickCol = [...COLUMNS, ...NICK_COLUMNS].findIndex(c => c.id === state.soloCol);
+    if (nickRow >= 0 && nickCol >= 0) {
+      camera.position.set(nickCol * SPACING_X, 1.15, rowZ(nickRow) + 2.45);
+      freeCam.yaw = 0;
+      freeCam.pitch = -0.09;
+      camera.rotation.set(freeCam.pitch, 0, 0);
+    }
+  };
   $<HTMLSelectElement>('soloRow').onchange = (e) => {
     state.soloRow = (e.target as HTMLSelectElement).value;
     const i = ROWS.findIndex((r) => r.id === state.soloRow);
@@ -313,8 +337,12 @@ async function boot(): Promise<void> {
     freeCam.yaw = 0;
     freeCam.pitch = -0.12;
     camera.rotation.set(freeCam.pitch, freeCam.yaw, 0);
+    frameSolo();
   };
-  $<HTMLSelectElement>('soloCol').onchange = (e) => (state.soloCol = (e.target as HTMLSelectElement).value);
+  $<HTMLSelectElement>('soloCol').onchange = (e) => {
+    state.soloCol = (e.target as HTMLSelectElement).value;
+    frameSolo();
+  };
   $<HTMLInputElement>('detail').onchange = (e) => (detailPass.enabled = (e.target as HTMLInputElement).checked);
 
   let last = performance.now();
@@ -333,6 +361,7 @@ async function boot(): Promise<void> {
       c.label.visible = show;
     }
     if (!state.paused) stepCells(dt * state.speed);
+    for (const c of cells) c.props?.update(c.h, false, c.col.id === 'nickCarry', c.col.id === 'nickDartAim');
     gore.update(dt);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);

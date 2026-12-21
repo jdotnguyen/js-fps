@@ -9951,5 +9951,911 @@
     ],
     "at": "2026-12-20T18:39:02.961Z",
     "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_start_01",
+      "road_notice_04",
+      "road_pass_02",
+      "road_pass_04",
+      "road_pass_06",
+      "road_navy_02",
+      "road_grey_02",
+      "road_grey_04",
+      "road_notice_02",
+      "road_buds_04",
+      "road_phone_04"
+    ],
+    "at": "2026-12-21T19:49:18.209Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_02",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_latch_01",
+      "road_favour_02",
+      "road_favour_04",
+      "road_favour_06",
+      "road_favour_08",
+      "road_favour_10",
+      "road_favour_13",
+      "road_phone_02",
+      "road_favour_15",
+      "road_mirror_01",
+      "road_refusals_02",
+      "road_six_weeks_04"
+    ],
+    "at": "2026-12-21T19:49:55.622Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_03",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_six_weeks_06",
+      "road_nick_miss_01",
+      "road_detective_01",
+      "road_detective_03",
+      "road_detective_06",
+      "road_window_02",
+      "road_window_04",
+      "road_refusals_04",
+      "road_ahead_02",
+      "road_level_02",
+      "road_tied_02",
+      "road_josh_wins_02"
+    ],
+    "at": "2026-12-21T19:50:20.868Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_04",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_josh_wins_04",
+      "road_nick_wins_02",
+      "road_nick_wins_04",
+      "road_packing_02",
+      "road_packing_04",
+      "road_behind_02",
+      "road_favour_17",
+      "road_favour_19"
+    ],
+    "at": "2026-12-21T19:50:42.771Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_06",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_box_02",
+      "road_box_04",
+      "road_laundry_02",
+      "road_balcony_04",
+      "road_bye_11",
+      "road_bye_09",
+      "road_bye_06",
+      "road_favour_22",
+      "road_favour_24",
+      "road_favour_26",
+      "road_badge_02",
+      "road_badge_04"
+    ],
+    "at": "2026-12-21T19:52:16.484Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_07",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_picture_01",
+      "road_picture_03",
+      "road_picture_05",
+      "road_miss_02",
+      "road_employed_02",
+      "road_delete_01",
+      "road_late_02",
+      "road_keys_03",
+      "road_keys_05",
+      "road_stairs_02",
+      "road_stairs_04",
+      "road_stairs_06"
+    ],
+    "at": "2026-12-21T19:52:39.317Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_08",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_bye_02",
+      "road_bye_04",
+      "road_six_weeks_02",
+      "road_first_throw_02",
+      "road_letter_10",
+      "road_letter_06",
+      "road_letter_17",
+      "road_letter_27",
+      "road_invite_02",
+      "road_letter_08"
+    ],
+    "at": "2026-12-21T19:53:11.475Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_09",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_letter_12",
+      "road_show_06",
+      "road_opening_01",
+      "road_welcome_09",
+      "road_letter_15",
+      "road_drawer_02"
+    ],
+    "at": "2026-12-21T19:53:37.888Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_10",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_darts_invitation_02"
+    ],
+    "at": "2026-12-21T19:54:09.137Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_11",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_decline_03",
+      "road_trial_win_02",
+      "road_letter_24",
+      "road_trial_miss_01",
+      "road_darts_invitation_04",
+      "road_letter_04"
+    ],
+    "at": "2026-12-21T19:54:33.415Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_buds_02"
+    ],
+    "at": "2026-12-21T19:49:08.678Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_08",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_read_01",
+      "road_research_01"
+    ],
+    "at": "2026-12-21T19:52:58.942Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_11",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_decline_01"
+    ],
+    "at": "2026-12-21T19:54:15.812Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_10",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_drawer_04",
+      "road_letter_02",
+      "road_letter_22",
+      "road_show_03",
+      "road_trial_hint_01",
+      "road_trial_rebound_01",
+      "road_trial_win_01",
+      "road_welcome_07"
+    ],
+    "at": "2026-12-21T19:53:56.636Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_04",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_favour_21",
+      "road_fish_02",
+      "road_fish_04",
+      "road_fish_06"
+    ],
+    "at": "2026-12-21T19:50:31.394Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_09",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_letter_20",
+      "road_letter_28",
+      "road_paid_01",
+      "road_show_08",
+      "road_welcome_02",
+      "road_welcome_04"
+    ],
+    "at": "2026-12-21T19:53:26.802Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_01",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_bell_01",
+      "road_bell_02",
+      "road_wait_door_01",
+      "road_hungry_01",
+      "road_welcome_01",
+      "road_welcome_03",
+      "road_welcome_05",
+      "road_welcome_06",
+      "road_welcome_08",
+      "road_drawer_01",
+      "road_drawer_03"
+    ],
+    "at": "2026-12-21T20:57:54.443Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_02",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_drawer_05",
+      "road_show_02",
+      "road_show_04",
+      "road_show_05",
+      "road_show_07",
+      "road_show_09",
+      "road_show_11",
+      "road_music1_01",
+      "road_music2_01",
+      "road_music3_01",
+      "road_music0_01",
+      "road_letter_01"
+    ],
+    "at": "2026-12-21T20:58:12.560Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_03",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_letter_03",
+      "road_letter_05",
+      "road_letter_07",
+      "road_letter_09",
+      "road_letter_11",
+      "road_letter_13",
+      "road_letter_14",
+      "road_letter_16",
+      "road_letter_18",
+      "road_letter_19",
+      "road_letter_21"
+    ],
+    "at": "2026-12-21T20:58:52.889Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_04",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_letter_25",
+      "road_letter_26",
+      "road_letter_29",
+      "road_letter_30",
+      "road_research_02",
+      "road_opening_02",
+      "road_paid_02",
+      "road_invite_01",
+      "road_invite_03",
+      "road_darts_invitation_01",
+      "road_darts_invitation_03",
+      "road_darts_invitation_05"
+    ],
+    "at": "2026-12-21T20:59:16.582Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_05",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_decline_02",
+      "road_first_throw_01",
+      "road_first_throw_03",
+      "road_wall_01",
+      "road_wall_again_01",
+      "road_one_01",
+      "road_treble_01",
+      "road_bull_01",
+      "road_strong_01",
+      "road_feet_01",
+      "road_wait_01",
+      "road_six_weeks_01"
+    ],
+    "at": "2026-12-21T20:59:56.721Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_01",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_welcome_10"
+    ],
+    "at": "2026-12-21T20:57:45.416Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_03",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_letter_23"
+    ],
+    "at": "2026-12-21T20:58:43.753Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_06",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_six_weeks_03",
+      "road_six_weeks_05",
+      "road_six_weeks_07",
+      "road_nick_miss_02",
+      "road_detective_02",
+      "road_detective_04",
+      "road_detective_05",
+      "road_detective_07",
+      "road_window_01",
+      "road_window_03",
+      "road_window_05",
+      "road_ahead_01"
+    ],
+    "at": "2026-12-21T21:01:27.743Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_07",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_ahead_03",
+      "road_behind_01",
+      "road_level_01",
+      "road_level_03",
+      "road_tied_01"
+    ],
+    "at": "2026-12-21T21:02:10.828Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_08",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_packing_03",
+      "road_packing_05",
+      "road_refusals_01",
+      "road_refusals_03",
+      "road_refusals_05",
+      "road_notice_01",
+      "road_notice_03",
+      "road_notice_05",
+      "road_pass_01",
+      "road_pass_03",
+      "road_pass_05",
+      "road_navy_01"
+    ],
+    "at": "2026-12-21T21:02:56.448Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_07",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_josh_wins_01",
+      "road_josh_wins_03",
+      "road_josh_wins_05",
+      "road_nick_wins_01",
+      "road_nick_wins_03",
+      "road_rematch_01"
+    ],
+    "at": "2026-12-21T21:01:51.873Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_09",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_navy_03",
+      "road_grey_01",
+      "road_grey_03",
+      "road_buds_01",
+      "road_buds_03",
+      "road_buds_05",
+      "road_phone_01",
+      "road_phone_03",
+      "road_favour_01",
+      "road_favour_03",
+      "road_favour_05",
+      "road_favour_07"
+    ],
+    "at": "2026-12-21T21:03:45.075Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_10",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_favour_09",
+      "road_favour_11",
+      "road_favour_12",
+      "road_favour_14",
+      "road_favour_16",
+      "road_favour_18",
+      "road_favour_20",
+      "road_favour_25",
+      "road_favour_28",
+      "road_badge_01"
+    ],
+    "at": "2026-12-21T21:04:57.313Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_10",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_favour_23",
+      "road_favour_27"
+    ],
+    "at": "2026-12-21T21:04:33.066Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_05",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_grad_01",
+      "road_grad_03",
+      "road_tide_01",
+      "road_tide_03",
+      "road_tide_05",
+      "road_bye_13",
+      "road_balcony_02",
+      "road_kept_02",
+      "road_record18500_01",
+      "road_record18500_03",
+      "road_wine_02",
+      "road_wine_04"
+    ],
+    "at": "2026-12-21T19:51:43.047Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_josh_01",
+    "speakers": [
+      "josh"
+    ],
+    "voices": [
+      "Iapetus"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_trial_centre_01",
+      "road_show_01",
+      "road_show_10",
+      "road_music0_02"
+    ],
+    "at": "2026-12-21T21:34:16.843Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_01",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_packing_01",
+      "road_badge_03",
+      "road_picture_02",
+      "road_picture_04",
+      "road_picture_06",
+      "road_perfect_01",
+      "road_turn_01",
+      "road_close_01",
+      "road_miss_01",
+      "road_miss_03",
+      "road_employed_01",
+      "road_delete_02",
+      "road_delete_03",
+      "road_late_01"
+    ],
+    "at": "2026-12-21T21:34:59.931Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_02",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_late_03",
+      "road_keys_01",
+      "road_keys_02",
+      "road_keys_04",
+      "road_stairs_01",
+      "road_stairs_03",
+      "road_stairs_05",
+      "road_stairs_07",
+      "road_bye_01",
+      "road_bye_08",
+      "road_bye_10"
+    ],
+    "at": "2026-12-21T21:35:18.918Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_03",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_bye_12",
+      "road_fish_01",
+      "road_fish_03",
+      "road_fish_05",
+      "road_fish_07",
+      "road_grad_02",
+      "road_tide_02",
+      "road_tide_04",
+      "road_tide_06",
+      "road_football_01",
+      "road_football_02",
+      "road_marine_02",
+      "road_balcony_01"
+    ],
+    "at": "2026-12-21T21:35:55.935Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_04",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_balcony_03",
+      "road_old_01",
+      "road_kept_01",
+      "road_record18500_02",
+      "road_record18500_04",
+      "road_wine_01",
+      "road_wine_03",
+      "road_wine_05",
+      "road_box_01",
+      "road_box_03",
+      "road_laundry_01"
+    ],
+    "at": "2026-12-21T21:36:18.948Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_road_narrator_01",
+    "speakers": [
+      "road_narrator"
+    ],
+    "voices": [
+      "Schedar"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_marine_01"
+    ],
+    "at": "2026-12-21T21:36:44.218Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_02",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_bye_03",
+      "road_bye_05"
+    ],
+    "at": "2026-12-21T21:35:09.220Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_road_landlord_01",
+    "speakers": [
+      "road_landlord"
+    ],
+    "voices": [
+      "Gacrux"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_landlord_01"
+    ],
+    "at": "2026-12-21T21:37:07.788Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_road_recruit_01",
+    "speakers": [
+      "road_recruit"
+    ],
+    "voices": [
+      "Kore"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_recruit_01"
+    ],
+    "at": "2026-12-21T21:37:29.299Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_road_news_01",
+    "speakers": [
+      "road_news"
+    ],
+    "voices": [
+      "Erinome"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_news_01"
+    ],
+    "at": "2026-12-21T21:36:37.340Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_02",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_bye_07"
+    ],
+    "at": "2026-12-21T21:35:09.220Z",
+    "source": "generated"
+  },
+  {
+    "batch": "retake_nick_01",
+    "speakers": [
+      "nick"
+    ],
+    "voices": [
+      "Algieba"
+    ],
+    "model": "gemini-3.1-flash-tts-preview",
+    "lines": [
+      "road_grad_04"
+    ],
+    "at": "2026-12-21T21:38:07.683Z",
+    "source": "generated"
   }
 ]

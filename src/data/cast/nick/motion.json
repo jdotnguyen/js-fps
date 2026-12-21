@@ -1,0 +1,18 @@
+{
+  "nick": {
+    "gender": "m",
+    "inherits": "crew_m",
+    "style": {
+      "tempo": 0.96,
+      "talkArms": 0,
+      "armCarry": 1.15,
+      "fidgetRate": 0.75
+    },
+    "hands": {
+      "tension": 0.38,
+      "stiffness": 1.08,
+      "fidget": 0.45,
+      "restCurl": 0.32
+    }
+  }
+}

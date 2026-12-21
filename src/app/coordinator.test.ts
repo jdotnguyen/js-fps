@@ -1,7 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SessionCoordinator, type SessionLifecycleHost } from './coordinator.ts';
-import type { PlaySession } from './session.ts';
+import type { PlaySession, SessionIntent } from './session.ts';
+import type { SaveData } from '../game/save.ts';
+import upperJson from '../data/episodes/ep04/episode.json' with { type: 'json' };
+import { episodeValidator } from '../data/types/episode.ts';
+import { sessionDestination } from './sessionDestination.ts';
+import { parseLaunchPlan } from './launch.ts';
+
+const bridge = { episode: 'ep03', level: 'stairwell', next: null } as SaveData;
+
+test('Upper Deck preserves direct station jumps, old visits and both evening entry routes', () => {
+  const upper = episodeValidator('ep04')(upperJson, 'ep04/episode.json');
+  const target = (intent: SessionIntent) => sessionDestination(intent, [upper]).levelId;
+  assert.equal(target({ kind: 'newGame', slot: 0, difficulty: 'story', episode: upper.id }), 'josh_evening');
+  assert.equal(target({ kind: 'nextEpisode', save: { ...bridge, next: upper.id } }), 'josh_evening');
+  assert.equal(target({ kind: 'load', save: { ...bridge, episode: upper.id, level: 'upper_deck' } }), 'upper_deck');
+  for (const q of ['jump=ud_start', 'level=josh_evening&jump=ud_lift', 'level=upper_deck']) {
+    assert.equal(target({ kind: 'autoLoad', plan: parseLaunchPlan('?debug&slot=scratch&' + q).autoLoad! }), 'upper_deck');
+  }
+});
 
 // session-loading "A teardown error still reaches the title".
 

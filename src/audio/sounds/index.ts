@@ -28,6 +28,7 @@ import * as conservatory from './conservatory.ts';
 import * as stairwell from './stairwell.ts';
 import * as examine from './examine.ts';
 import * as signals from './signals.ts';
+import * as road from './road.ts';
 
 export type { SoundSpec } from '../synth.ts';
 export { ZOMBIE_SPLASH_VARIANT } from './creatures.ts';
@@ -80,6 +81,7 @@ export const SAMPLE_URLS = {
   ...stairwell.samples,
   ...examine.samples,
   ...signals.samples,
+  ...road.samples,
 };
 
 /**

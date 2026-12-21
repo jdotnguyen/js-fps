@@ -63,3 +63,16 @@ test('discardMovement with a neutral stick takes the next push at once', (t) => 
   input.setGamepad(stick(1, 0));
   assert.equal(input.isDown('moveRight'), true);
 });
+
+test('a film releases held movement and interaction edges before the next view starts', t => {
+  const { input, key } = setup(t);
+  key('keydown', 'moveForward');
+  key('keydown', 'interact');
+  input.discardActions();
+  assert.equal(input.isDown('moveForward'), false);
+  assert.equal(input.wasPressed('interact'), false);
+  assert.equal(input.isDown('interact'), false);
+  key('keyup', 'interact');
+  key('keydown', 'interact');
+  assert.equal(input.wasPressed('interact'), true);
+});

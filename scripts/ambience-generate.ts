@@ -53,6 +53,26 @@ export interface AmbienceAssetSpec {
 
 export const AMBIENCE_MANIFEST: readonly AmbienceAssetSpec[] = [
   {
+    id: 'roadWindowRain', file: 'emitter-road-window-rain.mp3', category: 'emitter', loop: true,
+    duration: 12, promptInfluence: 0.55, mono: true, loopCrossfade: 0.3,
+    prompt: 'Steady rain on a window. Thousands of tiny raindrops pattering softly against glass, even continuous soothing rainfall white noise, close clean recording of rain only.',
+  },
+  {
+    id: 'roadQuay', file: 'bed-road-quay.mp3', category: 'bed', loop: true,
+    duration: 18, promptInfluence: 0.47, loopCrossfade: 0.4,
+    prompt: 'Quiet working harbour at night from a stone quay. Small waves slosh gently against the seawall, a very distant low ferry engine hums across the inlet, faint irregular wooden boat creaks. Spacious soft continuous field recording under conversation. Sheltered water, no crashing surf, horns, gulls, voices or music.',
+  },
+  {
+    id: 'roadDrizzle', file: 'bed-road-drizzle.mp3', category: 'bed', loop: true,
+    duration: 13, promptInfluence: 0.45, loopCrossfade: 0.3,
+    prompt: 'Very light drizzle outdoors after evening rain. A soft breeze moves through a wet street tree, with sparse leftover raindrops falling from leaves onto damp pavement. Airy, understated, steady background texture, seamless field recording, no thunder, traffic, voices or music.',
+  },
+  {
+    id: 'roadCarPass', file: 'oneshot-road-car-pass.mp3', category: 'oneshot', loop: false,
+    duration: 5, promptInfluence: 0.65, mono: true,
+    prompt: 'One ordinary small car approaches, passes at residential speed on a wet asphalt street, then recedes into silence. Soft engine under a clear swell and retreat of tire spray. Sidewalk field recording, no horn, no other traffic, no voices, no music.',
+  },
+  {
     id: 'freightLift', file: 'oneshot-freight-lift.mp3', category: 'oneshot', loop: false,
     duration: 1.7, promptInfluence: 0.65, mono: true, bassBoostDb: 6,
     trim: { startThresholdDb: -38, maxSeconds: 1.7, fadeOut: 0.12 },

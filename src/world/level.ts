@@ -3681,7 +3681,7 @@ export class Level implements World, CaptureHost {
 
   // ---------------------------------------------------------------- per frame
 
-  update(t: number, dt: number, eye: THREE.Vector3, reducedFlashing: boolean, camera?: THREE.Camera): void {
+  update(t: number, dt: number, eye: THREE.Vector3, reducedFlashing: boolean, camera?: THREE.Camera, visualOnly = false): void {
     this.feetY = eye.y - EYE_HEIGHT;
     if (camera) this.viewCamera = camera;
     const room = this.roomAt(eye);
@@ -3695,12 +3695,12 @@ export class Level implements World, CaptureHost {
       });
     }
     this.updateDoors(dt, eye);
-    this.updateTriggers(eye);
+    if (!visualOnly) this.updateTriggers(eye);
     if (this.propTweens.size) this.updatePropTweens(dt);
     if (this.doorRattles.size) this.updateDoorRattles(dt);
     this.water.update(dt);
     const feet = { x: eye.x, y: this.feetY, z: eye.z };
-    for (const piece of this.setPieces) piece.update?.(dt, feet);
+    if (!visualOnly) for (const piece of this.setPieces) piece.update?.(dt, feet);
     if (this.roomFogTweens.size) this.updateRoomFog(dt);
 
     // Frustum-clipped multi-hop portal culling.

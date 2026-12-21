@@ -54,6 +54,7 @@ declare module '../core/events.ts' {
  */
 export const PLAYER_TUNING = {
   eyeHeight: 1.7,
+  seatedEyeHeight: 1.24,
   downedEyeHeight: 0.35,
   walkSpeed: 3.2,
   sprintSpeed: 5.0,
@@ -1042,10 +1043,14 @@ export class Player {
 
     // Downed in water, the view stays just above the surface (player-movement spec).
     const alive = this.vitals.state === 'alive';
-    const eyeGoal = !alive ? downedEye(T.downedEyeHeight, this.depth) : this.crouching ? T.crouchEyeHeight : T.eyeHeight;
+    const seated = this.control.state.seated && alive && !this.crouching;
+    const eyeGoal = !alive ? downedEye(T.downedEyeHeight, this.depth)
+      : this.crouching ? T.crouchEyeHeight : seated ? T.seatedEyeHeight : T.eyeHeight;
+    // Start an already seated scene at the desk, without a downward camera sweep.
+    if (seated) this.eyeHeight = eyeGoal;
     // Into and out of a crouch the eye moves quickly; getting up off the floor keeps its slower rise.
     if (!alive) this.crouchEye = false;
-    else if (this.crouching) this.crouchEye = true;
+    else if (this.crouching || seated) this.crouchEye = true;
     const rate = this.crouchEye ? T.crouchEyeRate : eyeGoal < this.eyeHeight ? 5 : 3;
     this.eyeHeight += (eyeGoal - this.eyeHeight) * Math.min(1, dt * rate);
     if (alive && !this.crouching && this.eyeHeight >= T.eyeHeight - 0.005) {

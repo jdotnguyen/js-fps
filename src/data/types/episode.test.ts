@@ -13,8 +13,10 @@ test('episodes: the shipped manifests validate, in number order, and the next ep
   assert.deepEqual(list.map((e) => e.number), list.map((_, i) => i + 1));
   for (let i = 0; i < list.length - 1; i++) assert.equal(nextEpisode(list, list[i]!.id)?.id, list[i + 1]!.id);
   assert.equal(nextEpisode(list, list[list.length - 1]!.id), null);
-  // A developer URL names a level: it plays as the episode that starts there, so its ending rolls that episode's credits.
-  for (const e of list) if (e.level) assert.equal(episodeOfLevel(list, e.level)?.id, e.id);
+  for (const e of list) {
+    if (e.level) assert.equal(episodeOfLevel(list, e.level)?.id, e.id);
+    for (const visit of e.additionalLevels ?? []) assert.equal(episodeOfLevel(list, visit.level)?.id, e.id);
+  }
   assert.equal(episodeOfLevel(list, 'kit_test'), null);
 });
 
@@ -23,6 +25,13 @@ test('episodes: the D1 checks fail with a readable path', () => {
   const soon = { id: 'ep02', number: 2, title: 'Soon', status: 'comingSoon', art: 'a.webp' };
   const one = (raw: unknown, extra: Record<string, unknown> = {}) => validateEpisodes({ 'data/episodes/ep01/episode.json': raw, ...extra }, new Set(['slice01']));
   assert.throws(() => one({ ...ok, level: 'nope' }), /level: no level "nope"/);
+  assert.throws(() => one({ ...ok, additionalLevels: [{ level: 'nope' }] }), /additionalLevels.*no level "nope"/);
+  assert.throws(() => one({ ...ok, additionalLevels: [{ level: 'slice01' }] }), /duplicate level "slice01"/);
+  assert.throws(() => one(ok, { 'data/episodes/ep02/episode.json': { ...soon, additionalLevels: [] } }), /additionalLevels: a Coming soon episode has none/);
+  assert.throws(() => validateEpisodes({
+    'ep01/episode.json': { ...ok, additionalLevels: [{ level: 'second' }] },
+    'ep02/episode.json': { ...ok, id: 'ep02', number: 2, level: 'second' },
+  }), /level "second" already belongs to ep01/);
   assert.throws(() => one({ ...ok, card: undefined }), /card: a playable episode needs one/);
   assert.throws(() => one({ ...ok, id: 'ep09' }), /does not match its folder "ep01"/);
   assert.throws(() => one(ok, { 'data/episodes/ep02/episode.json': { ...soon, level: 'slice01' } }), /level: a Coming soon episode has none/);

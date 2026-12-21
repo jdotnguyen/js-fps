@@ -16,6 +16,7 @@ import type { MenuMusic } from '../audio/menuMusic.ts';
 import type { ScorePlayer } from '../audio/scorePlayer.ts';
 import type { EventBus } from '../core/events.ts';
 import type { CreditsInterlude, CreditsShowOptions as OverlayOptions, EndCredits, EpisodeCredits } from '../ui/credits.ts';
+import { eveningResult, type EveningResult } from '../game/eveningResult.ts';
 import { creditsStaging } from './creditsScenes.ts';
 
 type SceneParts = Pick<OverlayOptions, 'prelude' | 'fadeIn' | 'interlude' | 'midRoll' | 'coda'>;
@@ -55,7 +56,8 @@ export interface CreditsRunDeps {
    * The scene a `postCredits` id names, not yet prepared (a lazy chunk), or null for an id the shell does not know.
    * `sessionGone` resolves once no session holds `#game`.
    */
-  createScene(id: string, sessionGone: () => Promise<void>): Promise<CreditsScene | null>;
+  evening?(): EveningResult | undefined;
+  createScene(id: string, sessionGone: () => Promise<void>, evening?: EveningResult): Promise<CreditsScene | null>;
   menuMusic: Pick<MenuMusic, 'hold'>;
   /** The score the last session left behind, if any. */
   score(): Pick<ScorePlayer, 'playing' | 'fadeOutAll'> | null;
@@ -126,20 +128,24 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
     deps.menuMusic.hold(false, CREDITS_SCORE_FADE);
   };
 
-  const sessionGone = (): Promise<void> =>
-    new Promise((resolve) => {
-      if (!deps.inSession()) return resolve();
-      const off = deps.events.on('game:mode', ({ mode }) => {
-        if (mode !== 'title' || deps.inSession()) return;
-        off();
-        resolve();
-      });
-    });
-
   /** Make `episode`'s credits scene (the one its `postCredits` names) and start preparing it at once. */
   function makeSlot(episode: string): Slot {
+    const evening = episode === 'ep04' ? eveningResult(deps.evening?.()) : undefined;
     const release = deps.holdPreparation();
     let released = false;
+    let releaseWait: (() => void) | undefined;
+    let waiting: Promise<void> | undefined;
+    const sessionGone = () => waiting ??= new Promise<void>(resolve => {
+      if (!deps.inSession() || released) return resolve();
+      const off = deps.events.on('game:mode', ({ mode }) => {
+        if (mode === 'title' && !deps.inSession()) releaseWait?.();
+      });
+      releaseWait = () => {
+        off();
+        releaseWait = undefined;
+        resolve();
+      };
+    });
     const slot: Slot = {
       episode,
       made: null,
@@ -147,7 +153,7 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
       carrying: false,
       ready: deps
         .credits(episode)
-        .then((data) => (data.postCredits ? deps.createScene(data.postCredits, sessionGone) : null))
+        .then((data) => (data.postCredits ? deps.createScene(data.postCredits, sessionGone, evening) : null))
         .then((made) => {
           slot.made = made;
           if (!made) return null;
@@ -166,6 +172,7 @@ export function createCreditsRun(deps: CreditsRunDeps): CreditsRun {
         slot.disposed = true;
         // Also silences a bass hit still ringing under the scroll, and the carried radio.
         slot.made?.dispose();
+        releaseWait?.();
         slot.releasePreparation();
       },
     };

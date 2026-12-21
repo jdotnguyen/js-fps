@@ -14,6 +14,10 @@ The page is a background-throttled WebGL page: when its tab is hidden, the brows
 
 ## Held items
 
+Select **Nick** (jacket) or **Nick (home)** (cardigan) and a column to frame a single action. Check the same face, height and gait with both outfits. Nick’s extra columns show the bag carry, seated dinner, letter, toast, phone, dart aim and release, pocket check and collection. The bags, paper, phone and dart use the same attachments as the visit. Inspect the cuff and shoulder across each throw, especially from the side.
+
+For Episode 4, `scripts/fix-nick-glb.mjs` takes the supplied 103,497,380-byte GLB and original ZIP in that order. The GLB supplies 497,758 triangles and the ZIP supplies the higher-resolution colour and normal maps. The cast shader uses both maps with flipped V. Nick stands 1.82 m tall. Both outfits retain the same 54-bone rig and 34,380 triangles (36,544 with the runtime limb cuts). The jacket uses 38,608 vertices and the cardigan uses 39,115, below the scan packer’s 65,535-vertex limit. The prepared GLBs weigh 1,358,340 and 1,338,884 bytes respectively, within the existing squad directory’s 0.35–10.25 MB range.
+
 What a body holds in the right hand follows its pose (`src/actors/heldProps.ts`, ADR-0029), so the drink, lean-with-mug and aim columns show the grips:
 
 - **Mug** (`*_mug`, `drink` poses): sits against each rig's own knuckle row, fingers wrapped by the solve in `heldGrip.ts`, kept upright or tipped to the mouth (upright-mug-grip).

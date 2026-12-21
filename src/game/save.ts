@@ -3,6 +3,7 @@ import { arr, bool, nullable, num, numRange, obj, oneOf, optional, record, scala
 import { DIFFICULTY_IDS } from '../data/types/difficulty.ts';
 import { stockLoadout, weaponsFromFlags } from './loadout.ts';
 import { loadoutShape } from './loadoutShape.ts';
+import { eveningResult } from './eveningResult.ts';
 
 /** Save system (ADR-0016): 3 slots, each with its latest autosave and last manual save. */
 export const SAVE_VERSION = 5;
@@ -11,6 +12,7 @@ export const SAVE_KINDS = ['auto', 'manual'] as const;
 export type SaveKind = (typeof SAVE_KINDS)[number];
 
 const saveShape = {
+  evening: optional(eveningResult),
   /** Old position to check against the visit's new collision on load. */
   stationAnchor: optional(str),
   version: num,
@@ -147,7 +149,17 @@ export class SaveStore {
   }
 
   write(save: SaveData): void {
-    this.store.set(this.key(save.slot, save.kind), JSON.stringify(save));
+    const key = this.key(save.slot, save.kind);
+    try {
+      const data = JSON.stringify(save);
+      this.store.set(key, data);
+      // browserStore logs a quota failure instead of throwing.
+      if (save.evening?.still && this.store.get(key) !== data) throw new Error('Photo exceeds save quota');
+    } catch (error) {
+      if (!save.evening?.still) throw error;
+      const { still: _pixels, ...composition } = save.evening;
+      this.store.set(key, JSON.stringify({ ...save, evening: composition }));
+    }
     this.store.set(`${this.ns}:lastSlot`, String(save.slot));
   }
 

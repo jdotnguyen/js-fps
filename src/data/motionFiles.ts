@@ -7,6 +7,7 @@ import giles from './cast/giles/motion.json' with { type: 'json' };
 import hale from './cast/hale/motion.json' with { type: 'json' };
 import heins from './cast/heins/motion.json' with { type: 'json' };
 import josh from './cast/josh/motion.json' with { type: 'json' };
+import nick from './cast/nick/motion.json' with { type: 'json' };
 import mina from './cast/mina/motion.json' with { type: 'json' };
 import okafor from './cast/okafor/motion.json' with { type: 'json' };
 import priya from './cast/priya/motion.json' with { type: 'json' };
@@ -30,6 +31,7 @@ export const MOTION_FILES = [
   ['data/cast/hale/motion.json', hale],
   ['data/cast/heins/motion.json', heins],
   ['data/cast/josh/motion.json', josh],
+  ['data/cast/nick/motion.json', nick],
   ['data/cast/mina/motion.json', mina],
   ['data/cast/okafor/motion.json', okafor],
   ['data/cast/priya/motion.json', priya],

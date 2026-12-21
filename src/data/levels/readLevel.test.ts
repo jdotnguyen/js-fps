@@ -7,8 +7,9 @@ import type { LevelData } from '../types/level.ts';
 import { levelFileIds, readLevel, readLevelParts } from './readLevel.ts';
 
 test('each lazy level imports exactly the definitions read from disk, in either reader', () => {
-  for (const [episode, id] of Object.entries({
-    ep01: 'slice01', ep02: 'research_wing', ep04: 'upper_deck', ep05: 'south_line',
+  for (const [id, episode] of Object.entries({
+    slice01: 'ep01', research_wing: 'ep02',
+    josh_evening: 'ep04', upper_deck: 'ep04', south_line: 'ep05',
   })) {
     const parts = readLevelParts(id);
     const entry = new URL('../episodes/' + episode + '/levels/' + id + '/' + id + '.level.ts', import.meta.url);

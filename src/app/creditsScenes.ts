@@ -34,13 +34,14 @@ export function isCreditsScene(id: string): id is CreditsSceneId {
 }
 
 /** How the shell makes each scene: a lazy import, then the scene for one showing. */
-export type CreditsSceneMakers = Readonly<Record<CreditsSceneId, (sessionGone: () => Promise<void>) => Promise<CreditsScene>>>;
+type Evening = import('../game/eveningResult.ts').EveningResult;
+export type CreditsSceneMakers = Readonly<Record<CreditsSceneId, (sessionGone: () => Promise<void>, evening?: Evening) => Promise<CreditsScene>>>;
 
 /** The scene `id` names, made by its maker, or null (nothing loaded) for an id the shell does not know. */
-export function createCreditsScene(makers: CreditsSceneMakers, id: string, sessionGone: () => Promise<void>): Promise<CreditsScene | null> {
+export function createCreditsScene(makers: CreditsSceneMakers, id: string, sessionGone: () => Promise<void>, evening?: Evening): Promise<CreditsScene | null> {
   if (!isCreditsScene(id)) {
     console.warn(`[credits] no credits scene "${id}"`);
     return Promise.resolve(null);
   }
-  return makers[id](sessionGone);
+  return makers[id](sessionGone, evening);
 }

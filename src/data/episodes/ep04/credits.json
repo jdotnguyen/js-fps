@@ -9,12 +9,15 @@
     {
       "title": "Likeness",
       "entries": [
+        { "role": "Research Scientist Dr. Josh Burrill", "name": "Josh Burrill" },
         { "role": "Security Chief Katie Heins", "name": "Katie Heins" }
       ]
     },
     {
       "title": "3D Models",
       "models": [
+        { "asset": "Secret Agent Male Character – High Poly Version", "author": "Sho 80", "licence": "CC BY 4.0", "usedAs": "Nick Cousineau · adapted, simplified and rigged" },
+        { "asset": "Nathan Animated 003 - Walking 3D Man", "author": "Renderpeople", "licence": "CC BY 4.0", "usedAs": "Josh Burrill's Body" },
         { "asset": "zombie monster slasher necromorph", "author": "wojciechmiedziocha", "licence": "CC BY 4.0", "usedAs": "Common Infected" },
         { "asset": "Zombie (Game character)", "author": "barnusmodels", "licence": "CC BY 4.0", "usedAs": "Common Infected" },
         { "asset": "Necromorph Slasher Varient 1 Rig", "author": "NO.DONT.EAT.ME.CASEOH", "licence": "CC BY 4.0", "usedAs": "Hero Infected" },

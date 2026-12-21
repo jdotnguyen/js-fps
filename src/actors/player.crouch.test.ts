@@ -46,6 +46,22 @@ function rig(extra: Aabb[] = []) {
   return { p, camera, pressed, held, steps, run };
 }
 
+test('a seated view leaves the saved eye standing and releases independently of a dialogue lock', () => {
+  const { p, camera, run } = rig();
+  const stand = p.control.push({ seated: true });
+  const finish = p.control.push({ move: 'locked' });
+  run(1);
+  assert.ok(camera.position.y < PLAYER_TUNING.eyeHeight);
+  assert.ok(camera.position.y > PLAYER_TUNING.crouchEyeHeight);
+  assert.equal(p.crouching, false);
+  assert.equal(p.standingEye().y, PLAYER_TUNING.eyeHeight);
+  stand();
+  run(60);
+  assert.equal(camera.position.y, PLAYER_TUNING.eyeHeight);
+  assert.equal(p.control.state.move, 'locked');
+  finish();
+});
+
 test('crouch toggles: a lower eye, a creep, and soft crouched footsteps; press again to stand', () => {
   const { p, camera, pressed, held, steps, run } = rig();
   pressed.add('crouch');

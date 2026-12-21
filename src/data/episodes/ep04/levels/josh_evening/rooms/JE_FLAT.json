@@ -1,0 +1,31 @@
+{
+  "id": "JE_FLAT",
+  "hull": false,
+  "name": "Josh’s flat",
+  "area": "harbour",
+  "height": 3.2,
+  "visibleFrom": ["JE_STAIR"],
+  "atmosphere": { "fog": "#44485f", "fogDensity": 0.006, "ambient": "commons", "ambience": "silent", "reverb": "corridor", "capture": [-5.5, 1.5, 1] },
+  "layout": {
+    "cells": [[-2,-1],[-1,-1],[-2,0],[-1,0],[0,0],[1,0],[-2,1],[-1,1],[0,1],[1,1]],
+    "floor": "floor_road",
+    "floorParams": { "-2,-1": { "paving": true }, "-1,-1": { "paving": true } },
+    "walls": ["wall_road"],
+    "wallParams": { "0,0,n": { "window": true }, "1,0,n": { "tile": true } },
+    "open": ["0,1,s","-2,-1,n","-2,-1,w","-1,-1,n","-1,-1,e"],
+    "ceiling": "ceiling_road",
+    "ceilingParams": { "-2,-1": { "outside": true }, "-1,-1": { "outside": true } }
+  },
+  "props": [{ "kit": "road_flat", "pos": [0,0,0] }],
+  "lights": [
+    { "id": "je_desk", "slot": 0, "pattern": "steady", "color": "#ffca84", "intensity": 1.4, "range": 5 },
+    { "id": "je_study", "slot": 1, "pattern": "steady", "color": "#ffd4a1", "intensity": 6.5, "range": 6 },
+    { "id": "je_supper", "slot": 2, "pattern": "steady", "color": "#ffc077", "intensity": 8.3, "range": 6 },
+    { "id": "je_lounge", "slot": 3, "pattern": "steady", "color": "#ffdfb5", "intensity": 12, "range": 7 },
+    { "id": "je_hall", "slot": 4, "pattern": "steady", "color": "#ffbd7e", "intensity": 7, "range": 6 },
+    { "id": "je_bed", "slot": 5, "pattern": "steady", "color": "#ffbd7e", "intensity": 9, "range": 6 },
+    { "id": "je_bath", "slot": 6, "pattern": "steady", "color": "#b4dbff", "intensity": 7.5, "range": 6 },
+    { "id": "je_deck", "slot": 7, "pattern": "steady", "color": "#93b6ff", "intensity": 11, "range": 7 },
+    { "id": "je_sink", "slot": 8, "pattern": "steady", "color": "#ffc685", "intensity": 2.9, "range": 5 }
+  ]
+}

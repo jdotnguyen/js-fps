@@ -28,6 +28,8 @@ export class Input {
 
   constructor(target: HTMLElement, keymap: Keymap, events: EventBus, gamepad?: GamepadInput) {
     this.target = target;
+    // A same-canvas visit change can inherit an existing lock without another pointerlockchange.
+    this.locked = document.pointerLockElement === target;
     this.keymap = keymap;
     this.gamepad = gamepad;
 
@@ -90,6 +92,13 @@ export class Input {
     }
     this.clearControllerSprint();
     this.waitForNeutral = this.pad.move.x !== 0 || this.pad.move.y !== 0;
+  }
+
+  /** Ignore keys and clicks that happened while the previous view still owned control. */
+  discardActions(): void {
+    this.reset();
+    this.wheelDelta = 0;
+    this.endStep();
   }
 
   setGamepad(frame: GamepadFrame, cutscene = false): void {

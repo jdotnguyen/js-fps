@@ -328,6 +328,46 @@ test('continuing into the next episode keeps the slot, difficulty, loadout, heal
   assert.throws(() => game.startNextEpisode({ ...end, next: null }), /no next episode/);
 });
 
+test('advancing within an episode keeps the campaign loadout and the last playable autosave', () => {
+  const { game, saves, player, applied, deps } = withLoadout();
+  const restored: string[][] = [];
+  (deps as unknown as { inventory: { restore: (i: string[]) => void } }).inventory.restore = i => void restored.push(i);
+  const bridge = sample({
+    slot: 2, episode: 'ep03', level: 'mina_morning', difficulty: 'story', items: ['card_l2'],
+    flags: { signed: true }, map: { mina_morning: { seen: ['A'], revealed: [] } },
+    loadout: { weapons: ['pistol', 'shotgun'], ammo: { pistol: { mag: 5, reserve: 7 }, shotgun: { mag: 1, reserve: 2 } } },
+  });
+  saves.write(bridge);
+  game.startNextLevel(bridge);
+  assert.equal(game.episode, bridge.episode);
+  assert.equal(game.slot, bridge.slot);
+  assert.equal(game.playTime, bridge.playTime);
+  assert.equal(game.difficulty, bridge.difficulty);
+  assert.equal(game.checkpoint, null);
+  assert.equal(player.hp, bridge.player.health);
+  assert.deepEqual(game.flags, { 'weapon:shotgun': true });
+  assert.deepEqual(restored.at(-1), bridge.items);
+  assert.deepEqual(applied.at(-1), bridge.loadout);
+  assert.deepEqual(game.snapshot('auto').map.mina_morning, bridge.map.mina_morning);
+  assert.equal(saves.read(bridge.slot, 'auto').data!.level, bridge.level);
+  assert.throws(() => game.startNextLevel({ ...bridge, next: 'ep04' }), /episode end save/);
+});
+
+test('a keepsake survives only the same episode and follows a restored branch', () => {
+  const { game } = withLoadout();
+  const evening = { version: 1, josh: 38, nick: 39, opened: false, portrait: 'pair', offset: 0 } as const;
+  const flat = sample({ episode: 'ep04', level: 'josh_evening', evening });
+  game.startNextLevel(flat);
+  const station = game.snapshot('manual');
+  assert.deepEqual(station.evening, evening);
+  game.startNextEpisode({ ...station, next: 'ep05' });
+  assert.equal(game.snapshot('auto').evening, undefined);
+  game.load(station);
+  assert.deepEqual(game.evening, evening);
+  game.newGame(0, 'standard', 'ep04');
+  assert.equal(game.evening, undefined);
+});
+
 test('Upper Deck manual progress stays in its slot and only the loadout continues to the South Line', () => {
   const { game, saves, deps, applied } = withLoadout();
   const loadout: SaveData['loadout'] = {

@@ -190,6 +190,8 @@ test('cast motion coverage: the slice asks something of every named character', 
     if (look === 'hartley' || look === 'petrakis') continue;
     // Episode 3's Mina and Elias: the stairwell's waiting room seats them, not the slice.
     if (look === 'mina' || look === 'elias') continue;
+    // Both of Nick’s outfits belong to Episode 4’s harbour visit.
+    if (look === 'nick' || look === 'nick_home') continue;
     assert.ok(asked.has(look), `${look} is asked to do something`);
   }
   const giles = requests().filter((r) => r.look === 'giles').map((r) => r.pose);

@@ -1,7 +1,10 @@
 import type { CreditsScene } from '../app/creditsRun.ts';
 import data from '../data/episodes/ep04/cinematic/surface_packets.json' with { type: 'json' };
 
+type Daylight = Awaited<ReturnType<typeof import('./roadDaylight.ts').prepareDaylight>>;
 interface Receiver {
+  sessionGone?: () => Promise<void>;
+  evening?: import('../game/eveningResult.ts').EveningResult | undefined;
   parent: HTMLElement;
   ctx: AudioContext;
   voice: AudioNode;
@@ -11,10 +14,11 @@ interface Receiver {
 }
 
 const staticTrack = 'assets/audio/ambience/bed-radio-static.mp3';
+const feed = 'assets/audio/ambience/oneshot-relay-click-1.mp3';
 const tap = 'assets/audio/ambience/oneshot-phone-speaker.mp3';
 const fail = 'assets/audio/cinematic/phone-call-end.mp3';
 
-function paint(g: CanvasRenderingContext2D, t: number, reduced: boolean) {
+function paint(g: CanvasRenderingContext2D, t: number, reduced: boolean, daylight?: Daylight) {
   const ink = '#dcf5ef';
   const cyan = '#63e1d1';
   const amber = '#ffae68';
@@ -33,7 +37,7 @@ function paint(g: CanvasRenderingContext2D, t: number, reduced: boolean) {
   label(data.operator, 1002, 95, 20, cyan);
   g.fillStyle = '#427078';
   g.fillRect(96, 117, 1088, 2);
-  if (t < 6) {
+  if (t < 7) {
     const count = reduced ? 7 : Math.min(7, 1 + Math.floor(t * 2.5));
     label('DISTRESS   /   SURFACE RELAY', 96, 202, 24, cyan);
     label('0' + count + ' / 07', 96, 365, 108);
@@ -45,17 +49,25 @@ function paint(g: CanvasRenderingContext2D, t: number, reduced: boolean) {
       label(packet.time, x, 535, 22, i < count ? ink : '#588284');
     }
   } else {
-    label('TO    JOSH BURRILL', 240, 191, 28, cyan);
-    for (const [i, message] of data.earlier.entries()) label(message, 240, 256 + i * 46, 24, '#9bb6b8');
-    if (t > 10) {
+    label('TO    JOSH BURRILL', 96, 185, 26, cyan);
+    if (daylight) g.drawImage(daylight.portrait, 817, 166, 364, 228);
+    const earlier = [data.earlier[0]!,data.earlier[1]!, '10 missed calls', data.earlier[2]!];
+    for (const [i,message] of earlier.entries()) {
+      label(['21:48','21:53','23:21','23:30'][i]!,96,248+i*42,21,cyan);
+      label(message,190,248+i*42,23,'#c6d7d9');
+    }
+    label('06:12',96,441,21,cyan);
+    label(data.warning.slice(0,data.warning.indexOf('you said')),190,441,23);
+    label(data.warning.slice(data.warning.indexOf('you said')),190,478,23,amber);
+    if (t >= 16) {
       g.fillStyle = '#163e47';
-      g.fillRect(211, 402, 860, 98);
-      label(data.reply, 240, 457, 26);
-      label(t < 14 ? 'SENDING…' : data.delivery, 824, 561, 30, t < 14 ? cyan : amber);
+      g.fillRect(106, 519, 1070, 78);
+      label(data.reply, 149, 566, 26);
+      label(t < 20 ? 'SENDING…' : data.delivery, 927, 652, 30, t < 20 ? cyan : amber);
     }
   }
-  if (!reduced && t > 19) {
-    g.fillStyle = 'rgba(0,0,0,' + Math.min(1, t - 19) + ')';
+  if (!reduced && t > 23) {
+    g.fillStyle = 'rgba(0,0,0,' + Math.min(1, t - 23) + ')';
     g.fillRect(0, 0, 1280, 720);
   }
 }
@@ -66,11 +78,19 @@ export function createSurfacePackets(o: Receiver): CreditsScene {
   const buffers = new Map<string, AudioBuffer>();
   const loader = new AbortController();
   let prepared: Promise<void> | undefined;
+  let daylight: Daylight | undefined;
+  // Prepare in parallel with the roll. The session may still own its renderer during the lift.
+  if (o.sessionGone) void o.sessionGone().then(async () => {
+    if (loader.signal.aborted) return;
+    const {prepareDaylight} = await import('./roadDaylight.ts');
+    const stills = await prepareDaylight(o.evening,loader.signal);
+    if (!loader.signal.aborted) daylight = stills;
+  }).catch(error => { if (!loader.signal.aborted) console.warn('Daylight set unavailable',error); });
   let bed: AudioBufferSourceNode | undefined;
   let gain: GainNode | undefined;
   let close: (() => void) | undefined;
   const prepare = () => prepared ??= Promise.all([
-    staticTrack, tap, fail,
+    staticTrack, tap, feed, fail,
   ].map(async file => {
     try {
       const response = await fetch(o.baseUrl + file, { signal: loader.signal });
@@ -123,7 +143,8 @@ export function createSurfacePackets(o: Receiver): CreditsScene {
     await new Promise<void>(resolve => {
       const start = performance.now();
       let frame = 0;
-      let sent = false, failed = false;
+      const shots = daylight;
+      let sent = false, failed = false, feeder = false;
       const active = new Set<AudioBufferSourceNode>();
       function phone(file: string) {
         const buffer = buffers.get(file);
@@ -146,10 +167,15 @@ export function createSurfacePackets(o: Receiver): CreditsScene {
       }
       function render(now: number) {
         const t = (now - start) / 1000;
-        if (t >= 20) return finish();
-        if (!sent && t >= 10) { sent = true; phone(tap); }
-        if (!failed && t >= 14) { failed = true; phone(fail); }
-        paint(g!, t, o.reducedMotion());
+        const receipt = t - (shots ? 6 : 0);
+        if (receipt >= 24) return finish();
+        if (!sent && receipt >= 16) { sent = true; phone(tap); }
+        if (!feeder && receipt >= 18) { feeder = true; phone(feed); }
+        if (!failed && receipt >= 20) { failed = true; phone(fail); }
+        if (shots && receipt < 0) {
+          const shot = shots.view(t, o.reducedMotion());
+          g!.drawImage(shot,0,0,1280,720);
+        } else paint(g!, receipt, o.reducedMotion(), shots);
         frame = requestAnimationFrame(render);
       }
       close = finish;
@@ -167,6 +193,7 @@ export function createSurfacePackets(o: Receiver): CreditsScene {
       close?.();
       fadeOut(0);
       buffers.clear();
+      daylight = undefined;
     },
   };
 }

@@ -394,6 +394,11 @@ export function chooseHandShape(
   // Josh in the sub's front seat (data/cast/josh/poses.json; ep02-sub-descent-cinematic D8): both hands rest on his thighs,
   // held there by the pose, palms down and the fingers lying over the curve of the leg.
   if (poseName === 'subSitFront') return 'surface';
+  if (poseName === 'nickCarry') return 'fist';
+  if (poseName === 'nickRead') return 'pinch';
+  if (poseName === 'nickPhone' || poseName === 'nickCollect') return side === 'R' ? 'pinch' : 'relaxed';
+  if (poseName === 'nickDartAim') return side === 'R' ? 'grip' : 'relaxed';
+  if (poseName === 'nickDartRelease') return side === 'R' ? 'open' : 'relaxed';
   if (poseName === 'panel_work') return 'pinch';
   if (ikActive) return 'surface';
   if (poseName === 'flex_hand') return side === 'R' ? 'flex' : 'relaxed';

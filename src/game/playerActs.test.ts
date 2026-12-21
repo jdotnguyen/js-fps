@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actBodies, actFlashlight, actsProblem, currentAct, type PlayerAct } from './playerActs.ts';
+import { actBodies, actFlashlight, actsProblem, armsHidden, currentAct, type PlayerAct } from './playerActs.ts';
+
+test('the current act can suppress unarmed arms without changing its successor', () => {
+  const acts = [{ id: 'home', hideArms: true }, { id: 'station', flag: 'left' }];
+  assert.equal(armsHidden(currentAct(acts, {}), false), true);
+  assert.equal(armsHidden(currentAct(acts, { left: true }), false), false);
+  assert.equal(armsHidden(null, true), true);
+});
 
 // first-person-body spec, "A level's acts name the player" (openspec ep02-josh-arrival D1).
 

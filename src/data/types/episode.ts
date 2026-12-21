@@ -36,6 +36,8 @@ const shape = {
   artShot: optional(obj({ level: optional(str), jump: optional(str), at: tuple3(num), look: tuple3(num), settle: optional(numRange(0, 120)) })),
   /** The starting level. Playable episodes only. */
   level: optional(str),
+  /** Later visits. Their film plays only during a live change of level, never on a restore or direct URL. */
+  additionalLevels: optional(arr(obj({ level: str, cinematic: optional(str) }))),
   /**
    * New Game plays the episode's cold open first (cold-open spec): its text and call are `coldOpen.json` and `coldOpenCall.json`
    * in the episode's folder. A Coming soon episode may carry it, so its opening can be reviewed in a scratch build.
@@ -68,13 +70,20 @@ export function episodeValidator(folder: string, levels?: ReadonlySet<string>): 
     if (e.status === 'playable') {
       for (const k of ['level', 'card', 'startLoadout'] as const) if (e[k] === undefined) throw new ValidationError(`${p} > ${k}`, 'a playable episode needs one');
       if (levels && !levels.has(e.level!)) throw new ValidationError(`${p} > level`, `no level "${e.level}"`);
+      const owned = new Set([e.level!]);
+      for (const [i, visit] of (e.additionalLevels ?? []).entries()) {
+        const path = `${p} > additionalLevels[${i}]`;
+        if (owned.has(visit.level)) throw new ValidationError(path, `duplicate level "${visit.level}"`);
+        if (levels && !levels.has(visit.level)) throw new ValidationError(path, `no level "${visit.level}"`);
+        owned.add(visit.level);
+      }
       if (!e.startLoadout!.weapons.includes('pistol')) throw new ValidationError(`${p} > startLoadout > weapons`, 'the pistol is always carried');
       for (const w of e.startLoadout!.weapons) if (!e.startLoadout!.ammo[w]) throw new ValidationError(`${p} > startLoadout > ammo`, `no ammo for "${w}"`);
       if (e.playerBody !== undefined && !Object.hasOwn(CAST, e.playerBody)) {
         throw new ValidationError(`${p} > playerBody`, `no named look "${e.playerBody}" (src/actors/castLooks.ts)`);
       }
     } else {
-      for (const k of ['level', 'startLoadout', 'card', 'playerBody'] as const) {
+      for (const k of ['level', 'additionalLevels', 'startLoadout', 'card', 'playerBody'] as const) {
         if (e[k] !== undefined) throw new ValidationError(`${p} > ${k}`, 'a Coming soon episode has none');
       }
     }
@@ -89,15 +98,22 @@ export function validateEpisodes(files: Readonly<Record<string, unknown>>, level
     return episodeValidator(folder, levels)(raw, file);
   });
   list.sort((a, b) => a.number - b.number);
+  const owners = new Map<string, string>();
   list.forEach((e, i) => {
     if (e.number !== i + 1) throw new ValidationError(`episodes > ${e.id} > number`, `episode numbers run from 1 without gaps or repeats, expected ${i + 1}, got ${e.number}`);
+    if (e.level !== undefined) {
+      for (const level of [e.level, ...(e.additionalLevels ?? []).map(v => v.level)]) {
+        if (owners.has(level)) throw new ValidationError(`episodes > ${e.id}`, `level "${level}" already belongs to ${owners.get(level)}`);
+        owners.set(level, e.id);
+      }
+    }
   });
   return list;
 }
 
-/** The episode whose manifest starts on `levelId` (a developer URL names only a level), or null. */
+/** The episode owning `levelId` (a developer URL names only a level), or null. */
 export function episodeOfLevel(list: readonly EpisodeManifest[], levelId: string): EpisodeManifest | null {
-  return list.find((e) => e.level === levelId) ?? null;
+  return list.find(e => e.level === levelId || e.additionalLevels?.some(v => v.level === levelId)) ?? null;
 }
 
 /** The episode after `id`, or null. */

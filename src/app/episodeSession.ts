@@ -220,6 +220,8 @@ export interface SessionServices {
   readonly creature: import('../render/fx/juggernaut.ts').Juggernaut | null;
   readonly sceneEnemies: import('../world/setpieces/types.ts').SetPieceEnemies;
   prepareCredits(): void;
+  /** Advance to another visit in this episode, carrying the player's equipment and slot. */
+  transitionLevel(levelId: string): void;
   ending(): void;
   readonly tutorialBlocking: boolean;
   readonly reducedGore: boolean;

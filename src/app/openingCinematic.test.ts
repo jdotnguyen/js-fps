@@ -119,6 +119,8 @@ test('only a new game of an episode that names a cinematic plays it', async () =
   assert.equal(openingCinematicFor({ kind: 'newGame', episode: 'ep02' }, episode, 'ep01'), 'sub_descent');
   assert.equal(openingCinematicFor({ kind: 'newGame', episode: 'ep01' }, episode, 'ep01'), null, 'Episode 1 names none');
   assert.equal(openingCinematicFor({ kind: 'newGame' }, episode, 'ep02'), 'sub_descent', 'the default episode');
+  assert.equal(openingCinematicFor({ kind: 'transition', cinematic: 'second' }, episode, 'ep02'), 'second');
+  assert.equal(openingCinematicFor({ kind: 'transition' }, episode, 'ep02'), null);
   for (const kind of ['load', 'nextEpisode', 'autoLoad']) {
     assert.equal(openingCinematicFor({ kind, episode: 'ep02' }, episode, 'ep01'), null, `${kind}: Continue, Load game, death restarts, Continue from credits, developer URLs`);
   }
@@ -129,8 +131,9 @@ test('every episode\'s opening cinematic is a scene the registry can make', asyn
   const { OPENING_SCENES } = await import('./openingCinematic.ts');
   const root = new URL('../data/episodes/', import.meta.url);
   const named = readdirSync(root).flatMap((dir) => {
-    const manifest = JSON.parse(readFileSync(new URL(`${dir}/episode.json`, root), 'utf8')) as { id: string; openingCinematic?: string };
-    return manifest.openingCinematic ? [[manifest.id, manifest.openingCinematic] as const] : [];
+    const manifest = JSON.parse(readFileSync(new URL(`${dir}/episode.json`, root), 'utf8')) as import('../data/types/episode.ts').EpisodeManifest;
+    const scenes = [manifest.openingCinematic, ...(manifest.additionalLevels ?? []).map(v => v.cinematic)];
+    return scenes.flatMap(scene => scene ? [[manifest.id, scene] as const] : []);
   });
   for (const [id, scene] of named) assert.ok(scene in OPENING_SCENES, `${id} names "${scene}", which no scene registers`);
 });

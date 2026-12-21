@@ -1,0 +1,21 @@
+{
+  "id": "JE_STREET",
+  "hull": false,
+  "name": "The waterfront",
+  "area": "harbour",
+  "height": 10,
+  "visibleFrom": ["JE_STAIR"],
+  "atmosphere": { "fog": "#44485f", "fogDensity": 0.007, "ambient": "commons", "ambience": "silent", "capture": [0,-10.4,36] },
+  "layout": {
+    "cells": [[-2,9],[-1,9],[0,9],[1,9],[2,9]],
+    "deck": -3,
+    "floor": "floor_road", "floorParams": { "-2,9": { "paving": true }, "-1,9": { "paving": true }, "0,9": { "paving": true }, "1,9": { "paving": true }, "2,9": { "paving": true } },
+    "ceiling": "ceiling_road_void", "walls": ["wall_road_void"], "open": ["0,9,n"]
+  },
+  "props": [{ "kit": "road_quay", "pos": [0,0,0] }],
+  "lights": [
+    { "id": "je_street1", "slot": 0, "pattern": "steady", "color": "#ffa459", "intensity": 42, "range": 10 },
+    { "id": "je_street2", "slot": 1, "pattern": "steady", "color": "#ffbc74", "intensity": 49, "range": 10 },
+    { "id": "je_street3", "slot": 2, "pattern": "steady", "color": "#bedaef", "intensity": 6, "range": 6 }
+  ]
+}

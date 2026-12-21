@@ -43,7 +43,8 @@ export interface World {
   resetToData?(): void;
   /** Title-screen camera move. */
   attract(t: number, camera: THREE.PerspectiveCamera): void;
-  update(t: number, dt: number, cameraPosition: THREE.Vector3, reducedFlashing: boolean, camera?: THREE.Camera): void;
+  /** During visual warmup behind a transition, leave gameplay triggers and set pieces untouched. */
+  update(t: number, dt: number, cameraPosition: THREE.Vector3, reducedFlashing: boolean, camera?: THREE.Camera, visualOnly?: boolean): void;
   /** Footstep surface at a body's feet, including standing water (standing-water spec). Worlds without water omit it. */
   surfaceAt?(x: number, y: number, z: number): ColliderSurface | null;
   /** Resize this world's light pools for a quality tier (render-lighting spec). Worlds without pools omit it. */

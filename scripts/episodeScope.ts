@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import pkg from '../package.json' with { type: 'json' };
 
@@ -13,10 +13,13 @@ export function episodeCondition(id: string): string {
 
 export function playtestLevel(id: string): string {
   episodeCondition(id);
-  const root = join('src', 'data', 'episodes', id, 'levels');
-  const [first] = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory());
-  if (!first) throw new Error(`No level in ${root}`);
-  return first.name;
+  const root = join('src', 'data', 'episodes', id);
+  const manifest = JSON.parse(readFileSync(join(root, 'episode.json'), 'utf8'));
+  const levels = readdirSync(join(root, 'levels'), { withFileTypes: true }).filter(entry => entry.isDirectory());
+  // Coming-soon episodes can already have one testable world before the start is published.
+  if (manifest.status === 'comingSoon' && levels.length === 1) return levels[0]!.name;
+  if (!levels.some(entry => entry.name === manifest.level)) throw new Error(`No starting level "${manifest.level}" in ${root}`);
+  return manifest.level;
 }
 
 /** Narrow the browser glob before Vite expands it, keeping the normal level reader and shared fixtures. */
